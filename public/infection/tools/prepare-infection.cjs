@@ -51,4 +51,7 @@ for (const required of [
 }
 const manifest = JSON.parse(fs.readFileSync(path.join(targetDir, 'package.json'), 'utf8'));
 if (manifest.type !== 'module') throw new Error('Le runtime Infection doit conserver son package.json ESM');
+const patchScript = path.resolve(root, '../..', 'tools', 'patch-foot-runtime.cjs');
+execFileSync(process.execPath, [patchScript, targetDir], { stdio: 'inherit' });
+
 console.log(`Infection Survival et Flocko Foot préparés (${chunks.length} blocs vérifiés).`);

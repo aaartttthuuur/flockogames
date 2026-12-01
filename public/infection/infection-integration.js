@@ -34,6 +34,7 @@ async function attachInfection({ app, server }) {
   footWss.on('connection', (ws) => {
     ws.alive = true;
     ws.on('pong', () => { ws.alive = true; });
+    try { ws._socket?.setNoDelay(true); ws._socket?.setKeepAlive(true, 15000); } catch {}
     ws.on('error', () => {});
     foot.connect(ws);
   });

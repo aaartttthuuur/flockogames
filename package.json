@@ -11,7 +11,8 @@
     "start": "node server.js",
     "prestart": "node public/infection/tools/prepare-infection.cjs",
     "dev": "node --watch server.js",
-    "test": "node --test"
+    "test": "node --test",
+    "host:foot:local": "node public/infection/tools/prepare-infection.cjs && node tools/host-foot-local.mjs"
   },
   "dependencies": {
     "express": "^4.21.2",
