@@ -275,3 +275,26 @@ footer span { font-size: 9px; }
   .turnbox { width: 100%; }
   .turnbox button { flex: 1; }
 }
+
+
+/* FlockoJack: jetons, mains partagees et animations de table */
+.chip-wallet{display:flex;align-items:center;justify-content:center;gap:7px;padding:7px 0 9px;border-bottom:1px solid #ffffff18}
+.chip-wallet strong{font:800 12px 'DM Mono',monospace;color:#ffe5a7}
+.chip-wallet small{font-size:8px;letter-spacing:.7px;color:#c5b17f}
+.chip-pile{display:grid;place-items:center;width:22px;height:22px;border:3px dashed #fff0c7;border-radius:50%;background:#c79b42;color:#243b29;font-size:13px;box-shadow:0 2px 6px #0008}
+.player-hands{display:flex;justify-content:center;gap:7px;margin:6px 0}
+.player-hand{min-width:0;flex:1;padding:4px 2px;border-radius:8px}
+.player-hand.current-hand{background:#e2bd7218;box-shadow:inset 0 0 0 1px #e2bd7277,0 0 14px #e2bd7230}
+.player-hands .hand{gap:4px;margin:7px 0;min-height:56px;flex-wrap:wrap}
+.hand-label,.hand-result{display:block;text-align:center;font:700 8px 'DM Mono',monospace;letter-spacing:.5px;color:#e5cc91}
+.hand-result.positive{color:#70edaa}.hand-result.negative{color:#ff8980}.hand-result.neutral{color:#d8bd7d}
+.seat.is-out{opacity:.42;filter:grayscale(.55)}
+.seat.res-win,.seat.res-blackjack{border-color:#6ce8a5;box-shadow:0 0 24px #6ce8a544}
+.seat.res-lose,.seat.res-bust{border-color:#df736b}
+#split{border-color:#d8b46b88;color:#f1d99b}
+#split:not(:disabled){background:#d8b46b;color:#152117}
+.playing-card.new{animation:deal-flip .5s cubic-bezier(.15,.85,.25,1.1)}
+.seat.res-win .seat-info,.seat.res-blackjack .seat-info{color:#75edaf;font-weight:800}
+@keyframes deal-flip{0%{opacity:0;transform:translate(24px,-26px) rotate(12deg) scale(.8)}72%{opacity:1;transform:translate(-2px,2px) rotate(-2deg) scale(1.05)}100%{opacity:1;transform:none}}
+@media(max-width:600px){.player-hands.split-hands{flex-direction:column}.player-hand{width:100%}}
+@media(prefers-reduced-motion:reduce){.playing-card.new{animation:none}}

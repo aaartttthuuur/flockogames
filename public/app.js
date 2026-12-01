@@ -25,6 +25,7 @@
     result: { blackjack: 'Blackjack !', win: 'Gagné', push: 'Égalité', lose: 'Perdu', bust: 'Brûlé' },
     status: {
       waiting: 'Prochaine manche',
+      out: 'Éliminé',
       ready: 'Prêt',
       active: 'À jouer',
       stood: 'Reste',
@@ -113,9 +114,28 @@
     if (isMe) classes.push('me');
     if (!p.connected) classes.push('offline');
     if (p.result) classes.push('res-' + p.result);
+    if (p.status === 'out') classes.push('is-out');
 
-    const hand = h('div', { class: 'hand' });
-    renderHand(hand, p.id, p.hand);
+    const hands = Array.isArray(p.hands) && p.hands.length
+      ? p.hands
+      : [{ cards: p.hand, bet: p.bet, status: p.status, result: p.result, delta: p.delta }];
+    const hand = h('div', { class: 'player-hands' + (hands.length > 1 ? ' split-hands' : '') });
+    hands.forEach((entry, index) => {
+      const current = s.turn === p.id && s.activeHandIndex === index;
+      const handBox = h('div', { class: 'player-hand' + (current ? ' current-hand' : '') });
+      const cards = h('div', { class: 'hand' });
+      renderHand(cards, p.id + ':' + index, entry.cards || p.hand);
+      if (hands.length > 1) {
+        handBox.append(h('small', { class: 'hand-label', text: 'MAIN ' + (index + 1) + ' · MISE ' + entry.bet }));
+      }
+      handBox.append(cards);
+      if (entry.result) {
+        const outcome = (LABELS.result[entry.result] || entry.result) + ' ' +
+          (entry.delta > 0 ? '+' : '') + entry.delta;
+        handBox.append(h('small', { class: 'hand-result ' + (entry.delta > 0 ? 'positive' : entry.delta < 0 ? 'negative' : 'neutral'), text: outcome }));
+      }
+      hand.append(handBox);
+    });
 
     let info;
     if (p.result) {
@@ -131,7 +151,7 @@
       'div',
       { class: classes.join(' ') },
       h('strong', {}, s.hostId === p.id ? '♛ ' : '', p.name, isMe ? h('em', { text: ' (toi)' }) : null),
-      h('small', { text: `${p.chips} jetons · Mise ${p.bet}${p.rebought ? ' · recave' : ''}` }),
+      h('div', { class: 'chip-wallet' }, h('span', { class: 'chip-pile', text: '◉' }), h('strong', { text: p.chips.toLocaleString('fr-FR') + ' jetons' }), h('small', { text: 'MISE ' + p.bet })),
       hand,
       h('small', { class: 'seat-info', text: info + (p.connected ? '' : ' · hors ligne') }),
     );
@@ -160,6 +180,7 @@
 
     $('turnbox').classList.toggle('hidden', !myTurn);
     $('double').disabled = !(mine && mine.canDouble);
+    $('split').disabled = !(mine && mine.canSplit);
 
     const ready = s.players.filter((p) => p.connected && p.chips > 0).length;
     $('start').classList.toggle('hidden', !(s.phase === 'lobby' && host));
@@ -227,6 +248,7 @@
   $('hit').onclick = () => socket.emit('hit');
   $('stand').onclick = () => socket.emit('stand');
   $('double').onclick = () => socket.emit('double');
+  $('split').onclick = () => socket.emit('split');
   $('restart').onclick = () => socket.emit('restart');
 
   // Raccourcis clavier : H = tirer, S = rester, D = doubler
@@ -238,6 +260,7 @@
     if (key === 'h') $('hit').click();
     else if (key === 's') $('stand').click();
     else if (key === 'd' && !$('double').disabled) $('double').click();
+    else if (key === 'p' && !$('split').disabled) $('split').click();
   });
 
   // ---------- socket ----------

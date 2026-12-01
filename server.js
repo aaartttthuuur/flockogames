@@ -6,6 +6,7 @@ const crypto = require('node:crypto');
 const path = require('node:path');
 const { Server } = require('socket.io');
 const { Room } = require('./lib/room');
+require('./lib/room-extension');
 
 const MAX_ROOMS = 200;
 const ROOM_IDLE_MS = 30 * 60 * 1000; // salon inactif
@@ -174,6 +175,7 @@ io.on('connection', (socket) => {
   socket.on('hit', run((room, player) => room.hit(player)));
   socket.on('stand', run((room, player) => room.stand(player)));
   socket.on('double', run((room, player) => room.double(player)));
+  socket.on('split', run((room, player) => room.split(player)));
   socket.on('restart', run((room, player) => room.nextRound(player)));
 
   socket.on('leave', () => {
