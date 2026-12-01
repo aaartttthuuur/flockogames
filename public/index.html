@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#07130f">
-  <meta name="description" content="Blackjack multijoueur en temps réel entre amis. Jetons virtuels, parties privées par code.">
-  <title>FlockoJack — Blackjack Club</title>
+  <meta name="description" content="Blackjack et poker multijoueurs en temps réel. Tables publiques et privées, jetons virtuels.">
+  <title>FlockoJack — Club de jeux</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -18,23 +18,35 @@
 
   <header>
     <a class="brand" href="/"><span class="mark">F</span> FLOCKO<span>JACK</span></a>
-    <div class="live"><i></i> TABLES EN DIRECT</div>
+    <div class="live"><i></i> CLUB MULTIJEUX</div>
   </header>
 
   <main>
     <section class="hero" id="hero">
-      <div class="eyebrow">LE CLUB EST OUVERT · BLACKJACK MULTIJOUEUR</div>
-      <h1>La table est<br><em>à vous.</em></h1>
-      <p>Rejoins tes amis, prends place et tente le 21. Une seule table, jusqu'à six joueurs.</p>
+      <div class="eyebrow">LE CLUB EST OUVERT · BLACKJACK & POKER</div>
+      <h1>Choisis ta<br><em>table.</em></h1>
+      <p>Crée un salon public ou privé, retrouve tes amis et joue avec des jetons virtuels.</p>
     </section>
 
     <section id="gate" class="panel gate" aria-labelledby="gate-title">
       <div class="panel-head">
         <div><small>ACCÈS AU CLUB</small><h2 id="gate-title">Prendre une place</h2></div>
-        <div class="chip">♠ &nbsp; 21</div>
+        <div class="chip">♠ &nbsp; CLUB</div>
       </div>
       <label for="name">TON PSEUDO</label>
       <input id="name" maxlength="16" placeholder="Ex. Arthur" autocomplete="nickname" autocapitalize="words">
+
+      <div class="create-options">
+        <div class="field">
+          <label for="gameChoice">CHOISIR LE JEU</label>
+          <select id="gameChoice">
+            <option value="blackjack">Blackjack</option>
+            <option value="poker">Poker — Texas Hold’em</option>
+          </select>
+        </div>
+        <label class="public-toggle"><input id="isPublic" type="checkbox" checked> Visible dans la liste publique</label>
+      </div>
+
       <div class="actions">
         <button id="create" class="primary" type="button">Créer une table <span aria-hidden="true">↗</span></button>
         <div class="join">
@@ -42,12 +54,27 @@
           <button id="join" type="button">Rejoindre</button>
         </div>
       </div>
-      <p class="hint">Parties privées par code · Jetons virtuels · Aucun argent réel</p>
+      <p class="hint">Les salons privés restent accessibles avec leur code · Jetons virtuels · Aucun argent réel</p>
+
+      <section class="public-lobby" aria-labelledby="public-title">
+        <div class="public-head">
+          <div><small>SALONS OUVERTS</small><h3 id="public-title">Tables publiques</h3></div>
+          <button id="refreshRooms" class="ghost small-btn" type="button">Actualiser</button>
+        </div>
+        <div class="public-filters" role="group" aria-label="Filtrer les salons">
+          <button type="button" class="filter-btn selected" data-filter="all">Tous</button>
+          <button type="button" class="filter-btn" data-filter="blackjack">Blackjack</button>
+          <button type="button" class="filter-btn" data-filter="poker">Poker</button>
+        </div>
+        <div id="publicRooms" class="public-room-list">
+          <p class="empty-rooms">Chargement des tables publiques…</p>
+        </div>
+      </section>
     </section>
 
-    <section id="table" class="table hidden" aria-label="Table de blackjack">
+    <section id="table" class="table hidden" aria-label="Table de jeu">
       <div class="tabletop">
-        <div><small>TABLE PRIVÉE</small><h2>Salon <b id="roomcode"></b></h2></div>
+        <div><small id="gameEyebrow">TABLE PRIVÉE</small><h2><span id="gameTitle">Salon</span> <b id="roomcode"></b></h2></div>
         <div class="toolbar">
           <button id="copy" class="ghost" type="button">Copier le code</button>
           <button id="copylink" class="ghost" type="button">Copier le lien</button>
@@ -56,10 +83,16 @@
       </div>
 
       <div class="felt">
-        <div class="dealer">
+        <div id="dealer" class="dealer">
           <small>LE CROUPIER</small>
           <div id="dealerhand" class="hand"></div>
           <strong id="dealervalue"></strong>
+        </div>
+        <div id="communityBoard" class="community-board hidden">
+          <small>COMMUNITY CARDS</small>
+          <div id="boardhand" class="hand"></div>
+          <div class="pot-display">POT <strong id="potValue">0</strong></div>
+          <small id="pokerStage">PRÉFLOP</small>
         </div>
         <div class="table-message" id="message" aria-live="polite">En attente des joueurs…</div>
         <div id="timer" class="timer hidden" aria-hidden="true"><div id="timerfill"></div><span id="timertext"></span></div>
@@ -78,18 +111,30 @@
             <button type="button" class="ghost small-btn" data-bet="500">Max</button>
           </div>
         </div>
+
         <div id="turnbox" class="turnbox hidden">
           <button id="hit" class="primary" type="button">Tirer <kbd>H</kbd></button>
           <button id="stand" class="ghost" type="button">Rester <kbd>S</kbd></button>
           <button id="double" class="ghost" type="button">Doubler <kbd>D</kbd></button>
           <button id="split" class="ghost" type="button" disabled>Split <kbd>P</kbd></button>
         </div>
+
+        <div id="pokerTurnbox" class="poker-turnbox hidden">
+          <button id="pokerFold" class="danger-btn" type="button">Se coucher</button>
+          <button id="pokerCheckCall" class="primary" type="button">Check</button>
+          <div class="raise-control">
+            <label for="pokerRaise">RELANCER À</label>
+            <input id="pokerRaise" type="number" min="1" step="1" value="40">
+            <button id="pokerRaiseBtn" class="gold-btn" type="button">Relancer</button>
+          </div>
+        </div>
+
         <button id="start" class="primary hidden" type="button">Lancer la manche</button>
         <button id="restart" class="primary hidden" type="button">Nouvelle manche</button>
         <p id="waithost" class="hint hidden">En attente de l'hôte…</p>
       </div>
 
-      <div class="table-foot">BLACKJACK CLUB <span>21 · AS = 1 OU 11 · BLACKJACK PAIE 3:2</span></div>
+      <div id="tableFoot" class="table-foot">BLACKJACK CLUB <span>21 · AS = 1 OU 11 · BLACKJACK PAIE 3:2</span></div>
     </section>
 
     <div id="toast" class="toast" role="alert"></div>

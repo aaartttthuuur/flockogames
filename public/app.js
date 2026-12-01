@@ -24,13 +24,16 @@
   const LABELS = {
     result: { blackjack: 'Blackjack !', win: 'Gagné', push: 'Égalité', lose: 'Perdu', bust: 'Brûlé' },
     status: {
-      waiting: 'Prochaine manche',
+      waiting: 'Main suivante',
       out: 'Éliminé',
       ready: 'Prêt',
       active: 'À jouer',
       stood: 'Reste',
       busted: 'Brûlé',
       blackjack: 'Blackjack',
+      allin: 'Tapis',
+      folded: 'Couché',
+      lost: 'Perdu',
     },
   };
 
@@ -38,6 +41,10 @@
   let me = null; // { code, id, token }
   let turnEndsAt = null; // horloge locale (évite les écarts d'horloge avec le serveur)
   const rendered = new Map(); // nombre de cartes déjà affichées, pour n'animer que les nouvelles
+  let publicRooms = [];
+  let publicFilter = 'all';
+  const revealedCards = new Set();
+  let pokerRoundSeen = null;
 
   // ---------- utilitaires DOM ----------
 
@@ -104,9 +111,67 @@
     rendered.set(key, cards.length);
   }
 
+  function pokerCardEl(card, key, animate = false) {
+    const shown = !!card && revealedCards.has(key);
+    const red = shown && (card.s === '♥' || card.s === '♦');
+    const button = h('button', {
+      class: 'playing-card poker-hole-card' + (shown ? (red ? ' red' : '') : ' back') + (animate ? ' new' : ''),
+      type: 'button',
+      'aria-pressed': String(shown),
+      'aria-label': shown ? (card.r + ' de ' + card.s + ' — cliquer pour masquer') : 'Carte privée — cliquer pour révéler',
+      title: shown ? 'Cliquer pour masquer' : 'Cliquer pour révéler'
+    });
+    if (shown) {
+      button.append(h('span', { text: card.r }), h('span', { class: 'suit', text: card.s }));
+    } else {
+      button.append(h('span', { text: card ? '●' : '?' }));
+    }
+    if (card) button.addEventListener('click', () => {
+      if (revealedCards.has(key)) revealedCards.delete(key);
+      else revealedCards.add(key);
+      button.replaceWith(pokerCardEl(card, key, false));
+    });
+    else button.disabled = true;
+    return button;
+  }
+
+  function pokerSeatEl(p, s) {
+    const isMe = me && p.id === me.id;
+    const isTurn = s.turn === p.id;
+    const classes = ['seat', 'poker-seat'];
+    if (isMe) classes.push('me');
+    if (isTurn) classes.push('active');
+    if (!p.connected) classes.push('offline');
+    if (p.status === 'folded') classes.push('is-folded');
+    if (p.status === 'out') classes.push('is-out');
+    if (p.lastResult === 'win' || p.lastResult === 'split-pot') classes.push('res-win');
+
+    const cards = h('div', { class: 'poker-hole-cards' });
+    for (let i=0;i<2;i++) {
+      const card = p.holeCards && p.holeCards[i] ? p.holeCards[i] : null;
+      const key = [s.code, s.round, p.id, i].join(':');
+      cards.append(pokerCardEl(card, key));
+    }
+
+    const status = p.lastWin > 0
+      ? 'Gagné +' + p.lastWin
+      : (LABELS.status[p.status] || p.status || '');
+    return h('div', { class: classes.join(' ') },
+      h('strong', {}, p.isDealer ? 'D ' : '', p.name, isMe ? h('em', { text: ' (toi)' }) : null),
+      h('div', { class: 'chip-wallet' },
+        h('span', { class: 'chip-pile', text: '◉' }),
+        h('strong', { text: p.chips.toLocaleString('fr-FR') + ' jetons' }),
+        h('small', { text: 'DANS LE POT ' + (p.contribution || 0) })
+      ),
+      cards,
+      h('small', { class: 'seat-info', text: status + (p.streetBet ? ' · Mise ' + p.streetBet : '') + (p.connected ? '' : ' · hors ligne') })
+    );
+  }
+
   // ---------- rendu ----------
 
   function seatEl(p, s) {
+    if (s.gameType === 'poker') return pokerSeatEl(p, s);
     const isMe = me && p.id === me.id;
     const isTurn = s.turn === p.id;
     const classes = ['seat'];
@@ -164,9 +229,28 @@
     $('table').classList.remove('hidden');
     $('roomcode').textContent = s.code;
     $('message').textContent = s.message;
+    const isPoker = s.gameType === 'poker';
+    if (isPoker && pokerRoundSeen !== s.round) {
+      revealedCards.clear();
+      pokerRoundSeen = s.round;
+    }
+    $('table').classList.toggle('poker-mode', isPoker);
+    $('gameEyebrow').textContent = isPoker ? 'TEXAS HOLD’EM · TABLE PUBLIQUE OU PRIVÉE' : 'BLACKJACK · TABLE PUBLIQUE OU PRIVÉE';
+    $('gameTitle').textContent = isPoker ? 'Poker' : 'Blackjack';
+    $('dealer').classList.toggle('hidden', isPoker);
+    $('communityBoard').classList.toggle('hidden', !isPoker);
+    $('tableFoot').textContent = isPoker
+      ? 'TEXAS HOLD’EM · 2 CARTES PRIVÉES · BLINDES 10 / 20 · LES CARTES SONT MASQUÉES JUSQU’AU CLIC'
+      : 'BLACKJACK CLUB · 21 · AS = 1 OU 11 · BLACKJACK PAIE 3:2';
 
-    renderHand($('dealerhand'), 'dealer', s.dealer);
-    $('dealervalue').textContent = s.dealerTotal != null ? `Total : ${s.dealerTotal}` : '';
+    if (isPoker) {
+      renderHand($('boardhand'), 'community:' + s.round, s.board || []);
+      $('potValue').textContent = Number(s.pot || 0).toLocaleString('fr-FR');
+      $('pokerStage').textContent = ({ preflop:'PRÉFLOP', flop:'FLOP', turn:'TURN', river:'RIVER', showdown:'ABATTAGE' })[s.stage] || 'EN ATTENTE';
+    } else {
+      renderHand($('dealerhand'), 'dealer', s.dealer);
+      $('dealervalue').textContent = s.dealerTotal != null ? `Total : ${s.dealerTotal}` : '';
+    }
 
     $('playerseats').replaceChildren(...s.players.map((p) => seatEl(p, s)));
 
@@ -174,18 +258,31 @@
     const host = !!me && s.hostId === me.id;
     const myTurn = !!me && s.turn === me.id;
 
-    $('betbox').classList.toggle('hidden', s.phase !== 'lobby');
-    if (mine && document.activeElement !== $('bet')) $('bet').value = mine.bet;
+    $('betbox').classList.toggle('hidden', isPoker || s.phase !== 'lobby');
+    if (!isPoker && mine && document.activeElement !== $('bet')) $('bet').value = mine.bet;
     $('bet').max = Math.min(s.limits.max, mine ? mine.chips : s.limits.max);
 
-    $('turnbox').classList.toggle('hidden', !myTurn);
+    $('turnbox').classList.toggle('hidden', isPoker || !myTurn);
+    $('pokerTurnbox').classList.toggle('hidden', !isPoker || !myTurn);
     $('double').disabled = !(mine && mine.canDouble);
     $('split').disabled = !(mine && mine.canSplit);
 
+    if (isPoker && myTurn) {
+      $('pokerCheckCall').textContent = s.toCall > 0 ? 'Suivre ' + s.toCall : 'Check';
+      $('pokerRaise').min = s.minRaiseTo || 1;
+      $('pokerRaise').max = s.maxRaiseTo || 0;
+      if (document.activeElement !== $('pokerRaise') && s.maxRaiseTo) {
+        $('pokerRaise').value = Math.min(s.maxRaiseTo, s.minRaiseTo || s.maxRaiseTo);
+      }
+      $('pokerRaiseBtn').disabled = !s.maxRaiseTo || s.maxRaiseTo <= s.currentBet;
+    }
+
     const ready = s.players.filter((p) => p.connected && p.chips > 0).length;
     $('start').classList.toggle('hidden', !(s.phase === 'lobby' && host));
-    $('start').textContent = `Lancer la manche (${ready} joueur${ready > 1 ? 's' : ''})`;
+    $('start').disabled = isPoker && ready < 2;
+    $('start').textContent = isPoker ? 'Distribuer les cartes (' + ready + '/2 min.)' : `Lancer la manche (${ready} joueur${ready > 1 ? 's' : ''})`;
     $('restart').classList.toggle('hidden', !(s.phase === 'finished' && host));
+    $('restart').textContent = isPoker ? 'Main suivante' : 'Nouvelle manche';
     $('waithost').classList.toggle('hidden', host || s.phase === 'playing');
 
     turnEndsAt = s.turnLeftMs != null ? performance.now() + s.turnLeftMs : null;
@@ -206,10 +303,44 @@
   }
   setInterval(updateTimer, 250);
 
+  function renderPublicRooms() {
+    const container = $('publicRooms');
+    if (!container) return;
+    const visible = publicRooms.filter(room => publicFilter === 'all' || room.gameType === publicFilter);
+    container.replaceChildren();
+    if (!visible.length) {
+      container.append(h('p', { class: 'empty-rooms', text: publicRooms.length
+        ? 'Aucun salon ouvert pour ce jeu.'
+        : 'Aucun salon public pour le moment. Crée la première table.' }));
+      return;
+    }
+    for (const room of visible) {
+      const isPoker = room.gameType === 'poker';
+      const full = room.players >= room.maxPlayers;
+      const status = room.phase === 'playing' ? (isPoker ? 'EN COURS · ' + (room.stage || '').toUpperCase() : 'MANCHE EN COURS') : 'EN ATTENTE';
+      const card = h('div', { class: 'public-room-card' + (full ? ' room-full' : '') },
+        h('div', { class: 'room-game-icon', text: isPoker ? '♠' : '21' }),
+        h('div', { class: 'room-details' },
+          h('strong', { text: room.title }),
+          h('small', { text: 'Salon ' + room.code + ' · Hôte : ' + room.host }),
+          h('small', { class: 'room-status', text: status })
+        ),
+        h('div', { class: 'room-count', text: room.players + '/' + room.maxPlayers }),
+        h('button', { class: 'room-join', type: 'button', disabled: full, text: full ? 'Complet' : 'Rejoindre' })
+      );
+      card.querySelector('.room-join').addEventListener('click', () => {
+        $('code').value = room.code;
+        socket.emit('join', { name: pseudo(), code: room.code });
+      });
+      container.append(card);
+    }
+  }
+
   function showGate() {
     state = null;
     me = null;
     rendered.clear();
+    revealedCards.clear();
     session.del(SESSION_KEY);
     $('table').classList.add('hidden');
     $('gate').classList.remove('hidden');
@@ -218,7 +349,7 @@
 
   // ---------- événements UI ----------
 
-  $('create').onclick = () => socket.emit('create', { name: pseudo() });
+  $('create').onclick = () => socket.emit('create', { name: pseudo(), gameType: $('gameChoice').value, isPublic: $('isPublic').checked });
   $('join').onclick = () => socket.emit('join', { name: pseudo(), code: $('code').value });
   $('code').addEventListener('input', (e) => {
     e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -250,6 +381,18 @@
   $('double').onclick = () => socket.emit('double');
   $('split').onclick = () => socket.emit('split');
   $('restart').onclick = () => socket.emit('restart');
+  $('pokerFold').onclick = () => socket.emit('pokerAction', { action:'fold' });
+  $('pokerCheckCall').onclick = () => socket.emit('pokerAction', { action:'checkcall' });
+  $('pokerRaiseBtn').onclick = () => socket.emit('pokerAction', { action:'raise', amount:Number($('pokerRaise').value) });
+
+  document.querySelectorAll('[data-filter]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      publicFilter = btn.dataset.filter;
+      document.querySelectorAll('[data-filter]').forEach(item => item.classList.toggle('selected', item === btn));
+      renderPublicRooms();
+    });
+  });
+  $('refreshRooms').onclick = () => socket.emit('listRooms');
 
   // Raccourcis clavier : H = tirer, S = rester, D = doubler
   document.addEventListener('keydown', (e) => {
@@ -271,6 +414,7 @@
     if (saved) {
       try { socket.emit('resume', JSON.parse(saved)); } catch { session.del(SESSION_KEY); }
     }
+    socket.emit('listRooms');
   });
   socket.on('disconnect', () => $('conn').classList.remove('hidden'));
 
@@ -281,6 +425,7 @@
   socket.on('resumeFailed', () => { if (me || session.get(SESSION_KEY)) showGate(); });
   socket.on('left', showGate);
   socket.on('state', render);
+  socket.on('publicRooms', (rooms) => { publicRooms = Array.isArray(rooms) ? rooms : []; renderPublicRooms(); });
   socket.on('errorMsg', toast);
 
   // ---------- initialisation ----------

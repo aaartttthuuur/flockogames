@@ -7,6 +7,7 @@ const path = require('node:path');
 const { Server } = require('socket.io');
 const { Room } = require('./lib/room');
 require('./lib/room-extension');
+const { PokerRoom } = require('./lib/poker-room');
 
 const MAX_ROOMS = 200;
 const ROOM_IDLE_MS = 30 * 60 * 1000; // salon inactif
@@ -85,8 +86,33 @@ function newCode() {
   return null;
 }
 
+function publicRoomList() {
+  return [...rooms.values()]
+    .filter(room => room.isPublic)
+    .map(room => ({
+      code: room.code,
+      gameType: room.gameType || 'blackjack',
+      title: room.gameType === 'poker' ? 'Texas Hold’em' : 'Blackjack',
+      players: room.players.length,
+      maxPlayers: 6,
+      phase: room.phase,
+      stage: room.gameType === 'poker' ? room.stage : null,
+      host: room.players.find(p => p.id === room.hostId)?.name || 'Hôte',
+    }))
+    .sort((a,b) => a.gameType.localeCompare(b.gameType) || a.code.localeCompare(b.code));
+}
+
+function publishPublicRooms() {
+  io.emit('publicRooms', publicRoomList());
+}
+
 function broadcast(room) {
-  io.to(room.code).emit('state', room.publicState());
+  for (const player of room.players) {
+    if (player.connected && player.socketId) {
+      io.to(player.socketId).emit('state', room.publicState(player.id));
+    }
+  }
+  publishPublicRooms();
 }
 
 // ---------- sockets ----------
@@ -135,11 +161,19 @@ io.on('connection', (socket) => {
     if (rooms.size >= MAX_ROOMS) return socket.emit('errorMsg', 'Le club est complet, réessaie plus tard.');
     const code = newCode();
     if (!code) return socket.emit('errorMsg', 'Impossible de créer le salon.');
-    const room = new Room(code, { onChange: broadcast });
+    const gameType = payload?.gameType === 'poker' ? 'poker' : 'blackjack';
+    const room = gameType === 'poker'
+      ? new PokerRoom(code, { onChange: broadcast })
+      : new Room(code, { onChange: broadcast });
+    room.gameType = gameType;
+    room.isPublic = payload?.isPublic !== false;
     const res = room.addPlayer(cleanName(payload?.name), socket.id);
+    if (!res.ok) return socket.emit('errorMsg', res.error);
     rooms.set(code, room);
     return attach(room, res.player);
   });
+
+  socket.on('listRooms', () => socket.emit('publicRooms', publicRoomList()));
 
   socket.on('join', (payload) => {
     if (socket.data.room) return socket.emit('errorMsg', 'Tu es déjà dans un salon.');
@@ -176,6 +210,10 @@ io.on('connection', (socket) => {
   socket.on('stand', run((room, player) => room.stand(player)));
   socket.on('double', run((room, player) => room.double(player)));
   socket.on('split', run((room, player) => room.split(player)));
+  socket.on('pokerAction', run((room, player, payload) => {
+    if (room.gameType !== 'poker') return { ok:false, error:'Cette action est réservée au poker.' };
+    return room.act(player, payload?.action, payload?.amount);
+  }));
   socket.on('restart', run((room, player) => room.nextRound(player)));
 
   socket.on('leave', () => {
@@ -203,6 +241,7 @@ const sweeper = setInterval(() => {
       io.to(code).emit('errorMsg', 'Salon fermé pour inactivité.');
       room.destroy();
       rooms.delete(code);
+      publishPublicRooms();
     }
   }
 }, 60_000);
