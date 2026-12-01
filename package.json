@@ -1,11 +1,11 @@
 {
-  "name": "flockojack",
-  "version": "1.1.0",
+  "name": "flockogames",
+  "version": "2.0.0",
   "private": true,
-  "description": "Blackjack et Texas Hold'em multijoueurs en temps réel",
+  "description": "FlockoGames : Blackjack, Texas Hold'em et simulation boursière multijoueur",
   "main": "server.js",
   "engines": {
-    "node": ">=18"
+    "node": ">=20"
   },
   "scripts": {
     "start": "node server.js",

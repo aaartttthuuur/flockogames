@@ -1,0 +1,43 @@
+:root{--bg:#06110d;--panel:#0d1d16;--line:#294235;--gold:#ddba76;--muted:#91a398;--green:#63e1a3}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 32%,#163d2c 0,#0a1c14 44%,#050c09 100%);color:#f5f2e9;font-family:'DM Sans',system-ui,sans-serif;overflow-x:hidden}
+.ambient{position:fixed;pointer-events:none;border-radius:50%;filter:blur(100px);opacity:.2;z-index:-1}
+.ambient-one{width:330px;height:330px;top:15%;left:-150px;background:#1f805a}.ambient-two{width:360px;height:360px;right:-170px;bottom:0;background:#92713d}
+header,footer{height:78px;padding:0 clamp(20px,7vw,100px);display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #ffffff14}
+.brand{font-weight:800;letter-spacing:3px;color:#f5f0e5;text-decoration:none}.brand span:last-child{color:var(--gold)}
+.brand-mark{display:inline-grid;place-items:center;background:var(--gold);color:#102017;border-radius:8px;width:30px;height:30px;margin-right:9px}
+.live,.eyebrow,.tag,.game-kicker,.footer-note,footer{font:500 10px 'DM Mono',monospace;letter-spacing:1.6px;color:var(--muted)}
+.live i{display:inline-block;width:7px;height:7px;background:var(--green);border-radius:50%;margin-right:8px;box-shadow:0 0 12px var(--green)}
+main{max-width:1120px;margin:0 auto;padding:68px 24px 48px}
+.hero{text-align:center;margin-bottom:48px}.eyebrow{color:var(--gold)}
+h1{font-size:clamp(52px,8vw,82px);line-height:.98;letter-spacing:-4px;margin:22px 0 18px}
+h1 em{font-family:'Playfair Display',serif;color:var(--gold);font-weight:600}
+.hero p{color:#aab8ad;max-width:520px;line-height:1.7;margin:0 auto}
+.games{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.game-card{position:relative;display:flex;flex-direction:column;min-height:480px;overflow:hidden;padding:22px 24px 24px;border:1px solid #ffffff1b;border-radius:18px;background:linear-gradient(145deg,#13271e,#0b1711);color:inherit;text-decoration:none;box-shadow:0 24px 80px #0005;transition:transform .25s,border-color .25s}
+.game-card:hover{transform:translateY(-5px);border-color:#d8b46b77}
+.card-top{display:flex;align-items:center;justify-content:space-between;position:relative;z-index:2}
+.tag{border:1px solid #d8b46b55;padding:7px 10px;border-radius:30px;color:#e3c88e;font-size:8px}
+.card-symbol{font-size:22px;color:var(--gold)}
+.art-cards{height:210px;display:flex;align-items:center;justify-content:center;gap:12px;perspective:700px}
+.art-cards span{width:104px;height:146px;border-radius:9px;background:linear-gradient(145deg,#fffdf5,#ded8c8);color:#17251c;display:flex;align-items:center;justify-content:center;font:800 30px 'DM Sans';box-shadow:0 20px 30px #0006;border:1px solid white}
+.art-cards span:nth-child(1){transform:rotate(-17deg) translateY(12px);color:#17251c}
+.art-cards span:nth-child(2){transform:rotate(0) translateY(-10px);color:#b43f49;z-index:1}
+.art-cards span:nth-child(3){transform:rotate(17deg) translateY(12px);color:#b43f49}
+.market-art{height:210px;position:relative;overflow:hidden;margin:0 -4px 0;background:radial-gradient(ellipse at 50% 50%,#173a33,#0d241e 66%,transparent 100%)}
+.chart-lines{position:absolute;inset:30px 0 28px;display:flex;align-items:center;gap:8px;transform:skewY(-16deg)}
+.chart-lines i{flex:1;background:linear-gradient(180deg,#66edb777,#66edb700);height:30%;border-top:2px solid #68e9ac;clip-path:polygon(0 10%,100% 0,100% 100%,0 100%)}
+.chart-lines i:nth-child(2n){height:48%}.chart-lines i:nth-child(3n){height:70%}.chart-lines i:nth-child(4n){height:43%}
+.chart-value{position:absolute;left:15px;bottom:10px;font:500 11px 'DM Mono';letter-spacing:2px;color:#a6c4b2}
+.chart-value strong{color:#65e8a7;font-size:9px;margin-left:10px}
+.card-copy{margin-top:auto;position:relative;z-index:2}
+.game-kicker{color:#d8b46b;font-size:9px}
+h2{font-size:32px;letter-spacing:-1px;margin:9px 0 9px}
+.card-copy p{color:#9eafa3;max-width:420px;line-height:1.65;font-size:14px;min-height:68px}
+.card-bottom{display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid #ffffff18;padding-top:16px;margin-top:12px}
+.card-bottom span{font:500 9px 'DM Mono';color:#84978b;letter-spacing:.5px}
+.card-bottom b{font-size:11px;color:#f0d99e;white-space:nowrap}.card-bottom i{font-style:normal;font-size:15px;margin-left:5px}
+.footer-note{display:flex;justify-content:space-between;margin:28px 4px 0;font-size:8px;color:#66796e}
+footer{border:0;border-top:1px solid #ffffff12;color:#607469}footer span{font-size:9px}
+@media(max-width:720px){main{padding-top:46px}.games{grid-template-columns:1fr}.game-card{min-height:430px}.hero{margin-bottom:34px}}
+@media(max-width:420px){header{height:66px}.live{font-size:8px}.card-bottom{align-items:flex-start;flex-direction:column}.art-cards span{width:88px;height:128px}}

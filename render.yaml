@@ -1,13 +1,13 @@
-# Blueprint Render (optionnel) : https://render.com/docs/blueprint-spec
 services:
   - type: web
-    name: flockojack
+    name: flockogames
     runtime: node
     plan: free
-    buildCommand: npm ci --omit=dev
+    region: frankfurt
+    branch: main
+    buildCommand: npm install
     startCommand: npm start
-    healthCheckPath: /health
-    autoDeploy: true
+    autoDeployTrigger: commit
     envVars:
-      - key: NODE_VERSION
-        value: 22
+      - key: BOURSE_API_URL
+        value: https://flocko-bourse-api.onrender.com

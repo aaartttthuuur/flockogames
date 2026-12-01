@@ -4,6 +4,7 @@ const express = require('express');
 const http = require('node:http');
 const crypto = require('node:crypto');
 const path = require('node:path');
+const https = require('node:https');
 const { Server } = require('socket.io');
 const { Room } = require('./lib/room');
 require('./lib/room-extension');
@@ -37,11 +38,12 @@ app.use((req, res, next) => {
     'X-Frame-Options': 'DENY',
     'Content-Security-Policy': [
       "default-src 'self'",
-      "script-src 'self'",
-      "style-src 'self' https://fonts.googleapis.com",
-      "font-src https://fonts.gstatic.com",
-      "img-src 'self' data:",
-      "connect-src 'self' ws: wss:",
+      "script-src 'self' 'unsafe-inline' https://unpkg.com",
+      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+      "font-src 'self' https://fonts.gstatic.com data:",
+      "img-src 'self' data: blob: https:",
+      "connect-src 'self' https: ws: wss:",
+      "worker-src 'self' blob:",
       "frame-ancestors 'none'",
       "base-uri 'none'",
       "form-action 'none'",
@@ -51,7 +53,35 @@ app.use((req, res, next) => {
 });
 
 app.get('/health', (_req, res) => {
-  res.json({ ok: true, game: 'FlockoJack', uptime: Math.round(process.uptime()), rooms: rooms.size });
+  res.json({ ok: true, game: 'FlockoGames', uptime: Math.round(process.uptime()), rooms: rooms.size });
+});
+
+
+// Flocko Bourse API proxy: preserve one public origin while reusing its Postgres-backed API.
+const bourseApiTarget = new URL(process.env.BOURSE_API_URL || 'https://flocko-bourse-api.onrender.com');
+app.use('/bourse-api', (req, res) => {
+  const requestPath = '/api' + (req.url || '/');
+  const upstream = https.request({
+    hostname: bourseApiTarget.hostname,
+    port: bourseApiTarget.port || 443,
+    method: req.method,
+    path: requestPath,
+    headers: { ...req.headers, host: bourseApiTarget.host },
+    timeout: 90000
+  }, (upstreamRes) => {
+    const headers = { ...upstreamRes.headers };
+    delete headers.connection;
+    delete headers['transfer-encoding'];
+    res.writeHead(upstreamRes.statusCode || 502, headers);
+    upstreamRes.pipe(res);
+  });
+  upstream.on('timeout', () => upstream.destroy(new Error('Flocko Bourse API timeout')));
+  upstream.on('error', (err) => {
+    console.error('Flocko Bourse API proxy error:', err.message);
+    if (!res.headersSent) res.status(502).json({ error: 'API Flocko Bourse temporairement indisponible.' });
+    else res.destroy(err);
+  });
+  req.pipe(upstream);
 });
 
 app.use(express.static(path.join(__dirname, 'public'), { maxAge: '1h', etag: true }));
