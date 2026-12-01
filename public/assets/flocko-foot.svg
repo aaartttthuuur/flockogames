@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
+<defs>
+ <linearGradient id="bg" x2="0" y2="1"><stop stop-color="#080b22"/><stop offset=".55" stop-color="#1b2050"/><stop offset="1" stop-color="#090f27"/></linearGradient>
+ <linearGradient id="field" x2="0" y2="1"><stop stop-color="#343364"/><stop offset="1" stop-color="#121936"/></linearGradient>
+ <linearGradient id="lights"><stop stop-color="#61dfff"/><stop offset=".5" stop-color="#b19aff"/><stop offset="1" stop-color="#ff8bab"/></linearGradient>
+ <filter id="glow"><feGaussianBlur stdDeviation="18" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<rect width="1920" height="1080" fill="url(#bg)"/>
+<g fill="#1c2147">
+ <path d="M0 620V270h150v-80h140v80h150v-110h135v110h120v350Z"/>
+ <path d="M1225 620V270h140v-110h130v110h130v-80h150v80h145v350Z"/>
+</g>
+<g fill="#2a2b60">
+ <path d="M0 610V390h160V300h110v90h140v-70h120v290Z"/>
+ <path d="M1390 610V380h130V275h115v105h130v-70h155v300Z"/>
+</g>
+<g fill="url(#lights)" filter="url(#glow)" opacity=".85">
+ <path d="M90 260h18v210H90zM280 260h18v210h-18zM530 280h18v190h-18zM1370 250h18v220h-18zM1570 250h18v220h-18zM1820 270h18v200h-18z"/>
+</g>
+<g opacity=".8" filter="url(#glow)">
+ <path d="M0 450Q300 520 590 450T960 455T1330 450T1920 460" fill="none" stroke="#66dfff" stroke-width="8"/>
+ <path d="M0 500Q300 570 590 500T960 505T1330 500T1920 510" fill="none" stroke="#ff8bab" stroke-width="5" opacity=".6"/>
+</g>
+<path d="M0 620L420 605 650 665 960 700 1240 655 1510 610 1920 625V1080H0Z" fill="url(#field)"/>
+<g stroke="#dce8ff" stroke-opacity=".72" stroke-width="4" fill="none">
+ <path d="M0 620L420 605 650 665 960 700 1240 655 1510 610 1920 625"/>
+ <path d="M0 1080L420 605M1920 1080L1510 610"/>
+ <path d="M420 605L960 700 1510 610"/>
+ <path d="M720 1080L840 682M1200 1080L1080 682"/>
+ <ellipse cx="960" cy="800" rx="155" ry="66"/>
+</g>
+<g fill="none" stroke="#8bdfff" stroke-opacity=".35" stroke-width="3">
+ <path d="M0 760Q450 730 960 770T1920 760"><animate attributeName="d" dur="8s" repeatCount="indefinite" values="M0 760Q450 730 960 770T1920 760;M0 760Q450 785 960 745T1920 760;M0 760Q450 730 960 770T1920 760"/></path>
+ <path d="M0 900Q450 870 960 910T1920 900"/>
+</g>
+<g transform="translate(960 790)">
+ <circle r="36" fill="#f2f1ff" stroke="#8adfff" stroke-width="5" filter="url(#glow)"/>
+ <path d="M0-15l14 10-5 17h-18l-5-17zM0-15l-5-15M14-5l18 1M9 12l8 17M-9 12l-17 12M-14-5l-18 1" stroke="#202148" stroke-width="7" fill="none"/>
+ <animateTransform attributeName="transform" type="translate" values="960 790;1035 800;960 790" dur="7s" repeatCount="indefinite"/>
+</g>
+<g fill="#9ce9ff" opacity=".75">
+ <circle cx="150" cy="145" r="3"><animate attributeName="opacity" values=".2;1;.2" dur="2.4s" repeatCount="indefinite"/></circle>
+ <circle cx="480" cy="170" r="3"><animate attributeName="opacity" values="1;.2;1" dur="3s" repeatCount="indefinite"/></circle>
+ <circle cx="1440" cy="150" r="3"><animate attributeName="opacity" values=".2;1;.2" dur="2.8s" repeatCount="indefinite"/></circle>
+ <circle cx="1760" cy="180" r="3"><animate attributeName="opacity" values="1;.2;1" dur="3.4s" repeatCount="indefinite"/></circle>
+</g>
+</svg>
