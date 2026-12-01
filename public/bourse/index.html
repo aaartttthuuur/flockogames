@@ -647,6 +647,31 @@ html,body{
 .err{color:#ff9caf}
 
 </style>
+<style id="flocko-animated-voxel-bg">
+
+/* ANIMATED VOXEL BACKGROUND — FLOCKO BOURSE */
+html,body{background:#090c1b!important}
+body{position:relative;isolation:isolate;background-color:#090c1b!important}
+body::before{
+ content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;
+ background-image:url('/assets/flocko-world.webp');
+ background-size:cover;background-position:center;background-repeat:no-repeat;
+ opacity:.30;filter:saturate(.9);
+ animation:boursePan 52s ease-in-out infinite alternate;
+}
+body::after{
+ content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+ background:
+  radial-gradient(ellipse at 12% 10%,rgba(67,93,191,.18),transparent 40%),
+  linear-gradient(90deg,rgba(7,10,26,.76),rgba(7,10,26,.42) 50%,rgba(7,10,26,.78)),
+  linear-gradient(180deg,rgba(7,10,26,.30),rgba(7,10,26,.86));
+}
+.bg{display:none!important}
+.w,.flocko-return,#ts{position:relative;z-index:1}
+@keyframes boursePan{from{transform:scale(1.025) translate3d(-.3%,0,0)}to{transform:scale(1.08) translate3d(.4%,-.4%,0)}}
+@media(prefers-reduced-motion:reduce){body::before{animation:none}}
+
+</style>
 </head>
 <body>
 <a class="flocko-return" href="/" aria-label="Retour à FlockoGames">← FlockoGames</a>
