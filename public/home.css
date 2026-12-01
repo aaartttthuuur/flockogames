@@ -235,3 +235,25 @@ h1 em{background:linear-gradient(90deg,#65d8ff,#a994ff 52%,#ff91bc);-webkit-back
 .foot-art i:before,.foot-art i:after{border-color:#ff8da9}
 .footer-note{border-color:#ffffff20;color:#8189aa}
 footer{color:#8189aa}
+
+
+/* ANIMATED VOXEL BACKGROUND — HOME */
+html,body{background:#090b18!important}
+body{position:relative;isolation:isolate;background-color:#090b18!important}
+body::before{
+ content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;
+ background-image:url('/assets/flocko-home.webp');
+ background-size:cover;background-position:center 48%;background-repeat:no-repeat;
+ opacity:.7;transform:scale(1.035);
+ animation:flockoPan 42s ease-in-out infinite alternate;
+}
+body::after{
+ content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+ background:
+  linear-gradient(90deg,rgba(8,10,26,.42),rgba(8,10,26,.12) 48%,rgba(8,10,26,.52)),
+  linear-gradient(180deg,rgba(8,10,26,.34),rgba(8,10,26,.12) 42%,rgba(8,10,26,.88));
+}
+header,main,footer{position:relative;z-index:1}
+.ambient{display:none!important}
+@keyframes flockoPan{from{transform:scale(1.035) translate3d(-.5%,0,0)}to{transform:scale(1.09) translate3d(.5%,-.4%,0)}}
+@media(prefers-reduced-motion:reduce){body::before{animation:none}}
