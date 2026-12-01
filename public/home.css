@@ -242,7 +242,7 @@ html,body{background:#090b18!important}
 body{position:relative;isolation:isolate;background-color:#090b18!important}
 body::before{
  content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;
- background-image:url('/assets/flocko-home.webp');
+ background-image:url('/assets/flocko-home.svg');
  background-size:cover;background-position:center 48%;background-repeat:no-repeat;
  opacity:.7;transform:scale(1.035);
  animation:flockoPan 42s ease-in-out infinite alternate;
