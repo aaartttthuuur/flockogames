@@ -1,0 +1,6 @@
+
+.infection-art,.foot-art{height:210px;position:relative;display:grid;place-items:center;overflow:hidden;margin:0 -4px;background:radial-gradient(ellipse at 50% 50%,#27453b,#0c1c15 68%,transparent 100%)}
+.infection-art span,.foot-art span{font:800 clamp(24px,4vw,36px) 'DM Mono',monospace;letter-spacing:5px;color:#d9e7dd;text-shadow:0 6px 24px #000;z-index:1}
+.infection-art i{position:absolute;width:170px;height:170px;border:1px solid #d85e4c66;border-radius:50%;box-shadow:0 0 0 22px #d85e4c12,0 0 0 46px #d85e4c0a}
+.foot-art{background:radial-gradient(ellipse at 50% 50%,#1e6442,#0c1c15 68%,transparent 100%)}
+.foot-art i{position:absolute;width:180px;height:104px;border:2px solid #a6e2bb88;border-radius:8px;box-shadow:inset 0 0 0 18px #76d39a10}
