@@ -113,3 +113,73 @@ h1{font-size:clamp(42px,6.2vw,76px);letter-spacing:-3.5px;line-height:.98}
  .game-card{grid-template-columns:minmax(0,1fr) 92px}
  .art-cards,.market-art,.infection-art,.foot-art{min-height:95px}
 }
+
+/* FLOCKO ART DIRECTION — COLOUR / DEPTH / MOTION */
+:root{
+ --bg:#080d18;--text:#f4f6ff;--muted:#9aa8c3;--line:#26314a;
+ --lime:#b8ff6a;--cyan:#62e8ff;--pink:#ff70bb;--violet:#a88bff;
+}
+html{background:var(--bg)}
+body{
+ background:
+  radial-gradient(ellipse at 12% 2%,rgba(73,94,189,.22),transparent 36%),
+  radial-gradient(ellipse at 88% 20%,rgba(30,178,171,.13),transparent 34%),
+  linear-gradient(145deg,#080d18,#0b1020 60%,#080d18);
+ color:var(--text)
+}
+.ambient{display:block;position:fixed;z-index:-1;pointer-events:none;border-radius:50%;filter:blur(75px);opacity:.28}
+.ambient-one{width:360px;height:360px;left:-180px;top:15vh;background:#5669ff}
+.ambient-two{width:420px;height:420px;right:-240px;bottom:2vh;background:#16c9b0}
+header,footer{border-color:#ffffff18;color:#8f9db8}
+.brand{color:#f4f6ff}
+.brand-mark{background:linear-gradient(145deg,#c8ff75,#61e6ba);box-shadow:0 0 24px #a4ff6a40}
+.brand span:last-child{background:linear-gradient(90deg,#6fe8ff,#b9a2ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.live{color:#92a4c6}
+.live i{background:#75f4ba;box-shadow:0 0 12px #75f4ba}
+.eyebrow{color:#92aaff}
+h1{color:#f5f7ff;text-shadow:0 10px 40px #657fff1c}
+h1 em{background:linear-gradient(90deg,#7fe9ff,#b0a1ff 52%,#ff91c9);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p{color:#a7b3cd;max-width:680px}
+.games{column-gap:56px}
+.game-card{--game:#8f9cff;position:relative;isolation:isolate;border-color:#ffffff19;color:var(--text)}
+.game-card:before{content:"";position:absolute;z-index:-1;left:-12px;right:-12px;top:7px;bottom:7px;opacity:0;background:linear-gradient(105deg,color-mix(in srgb,var(--game) 13%,transparent),transparent 76%);transition:opacity .25s}
+.game-card:after{content:"";position:absolute;right:4px;top:54px;width:148px;height:148px;border-radius:50%;background:var(--game);filter:blur(70px);opacity:.0;z-index:-1;transition:opacity .25s}
+.game-card:hover:before{opacity:1}
+.game-card:hover:after{opacity:.17}
+.game-card.casino{--game:#e7be68}
+.game-card.market{--game:#54e4ca}
+.game-card.infection{--game:#ff777e}
+.game-card.foot{--game:#a9f36a}
+.tag{color:var(--game);font-size:9px;letter-spacing:1.35px}
+.card-symbol{color:var(--game);text-shadow:0 0 22px color-mix(in srgb,var(--game) 40%,transparent)}
+.game-kicker{color:var(--game)}
+.card-copy h2{color:#f5f7ff;font-size:27px}
+.card-copy p{color:#9eabc6}
+.card-bottom{color:#7f8eab}
+.card-bottom b{color:var(--game)}
+.art-cards{background:radial-gradient(ellipse at 50% 70%,#75582e55,transparent 70%)!important}
+.art-cards span{border:1px solid #fff;background:linear-gradient(145deg,#fffdf5,#dce5f1);color:#18233a;border-radius:7px;box-shadow:0 12px 25px #0007;font-weight:800}
+.art-cards span:nth-child(1){color:#d74b62}
+.art-cards span:nth-child(3){color:#d74b62}
+.market-art{background:radial-gradient(ellipse at 50% 80%,#16c9ad20,transparent 70%)!important;border-bottom-color:#54e4ca80}
+.chart-lines{border-bottom-color:#54e4ca70}
+.chart-lines i{background:linear-gradient(0deg,#168e83,#6af5d0);box-shadow:0 0 12px #54e4ca30;border-radius:2px 2px 0 0}
+.chart-value{color:#e5fff7;font-size:10px;letter-spacing:1px}
+.chart-value strong{color:#54e4ca}
+.infection-art{background:radial-gradient(ellipse at center,#7e314c44,transparent 70%)!important}
+.infection-art span{color:#ff8792;text-shadow:0 0 18px #ff667755;letter-spacing:2.5px}
+.infection-art i{border-color:#ff777e;box-shadow:0 0 30px #ff667733,0 0 0 13px #ff667711}
+.infection-art i:before,.infection-art i:after{background:#ff8991;box-shadow:0 0 9px #ff6977}
+.foot-art{background:radial-gradient(ellipse at center,#52df8240,transparent 70%)!important}
+.foot-art span{color:#b8ff6a;text-shadow:0 0 18px #9cff5b55}
+.foot-art i{border-color:#a9f36a;box-shadow:0 0 18px #a9f36a30}
+.foot-art i:before,.foot-art i:after{border-color:#a9f36a}
+.footer-note{border-color:#ffffff18;color:#7888a8}
+footer{color:#7182a2}
+@media(max-width:760px){.games{column-gap:0}.game-card{padding:21px 0}.card-copy h2{font-size:23px}}
+@media(prefers-reduced-motion:no-preference){
+ .live i{animation:clubPulse 2.2s ease-in-out infinite}
+ .card-symbol{transition:transform .25s}
+ .game-card:hover .card-symbol{transform:translateY(-3px) rotate(-8deg)}
+}
+@keyframes clubPulse{50%{box-shadow:0 0 0 6px #75f4ba12,0 0 15px #75f4ba}}
