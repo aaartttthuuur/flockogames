@@ -247,8 +247,12 @@ button:disabled{opacity:.4;filter:grayscale(.6)}
 </style>
 <script src="https://unpkg.com/lightweight-charts@5.0.8/dist/lightweight-charts.standalone.production.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-</head>
+<style>
+.flocko-return{position:fixed;z-index:99999;top:12px;left:14px;display:inline-flex;align-items:center;gap:7px;padding:8px 12px;border:1px solid rgba(114,247,223,.3);border-radius:24px;background:rgba(5,12,30,.88);color:#eaf5ff;text-decoration:none;font:700 11px system-ui,sans-serif;backdrop-filter:blur(12px);box-shadow:0 6px 25px #0005}
+.flocko-return:hover{border-color:#72f7df;color:#72f7df}
+</style></head>
 <body>
+<a class="flocko-return" href="/" aria-label="Retour à FlockoGames">← FlockoGames</a>
 <div class="bg"><i></i><i></i><i></i></div>
 <div class="w" id="app"></div><div id="ts"></div>
 <script>

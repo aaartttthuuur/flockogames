@@ -545,7 +545,7 @@
       switch (btn.dataset.raisePreset) {
         case '2bb': target = Math.max(min, 2 * bb); break;
         case '3bb': target = Math.max(min, 3 * bb); break;
-        case 'pot': target = Math.max(min, Number(state.currentBet || 0) + pot + Number(state.toCall || 0)); break;
+        case 'pot': target = Math.max(min, Number(state.currentBet || 0) + pot + 2 * Number(state.toCall || 0)); break;
         case 'allin': target = max; break;
       }
       $('pokerRaise').value = Math.min(max || target, Math.max(min, target));
