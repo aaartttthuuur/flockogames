@@ -1,0 +1,13 @@
+# Blueprint Render (optionnel) : https://render.com/docs/blueprint-spec
+services:
+  - type: web
+    name: flockojack
+    runtime: node
+    plan: free
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: 22

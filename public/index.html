@@ -1,7 +1,102 @@
 <!doctype html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#07130f"><title>FlockoJack — Blackjack Club</title><link rel="stylesheet" href="/style.css"></head>
-<body><div class="ambient"></div><header><a class="brand" href="#"><span class="mark">F</span> FLOCKO<span>JACK</span></a><div class="live"><i></i> TABLES EN DIRECT</div></header>
-<main><section class="hero"><div class="eyebrow">LE CLUB EST OUVERT · BLACKJACK MULTIJOUEUR</div><h1>La table est<br><em>à vous.</em></h1><p>Rejoins tes amis, prends place et tente le 21. Une seule table, jusqu'à six joueurs.</p></section>
-<section id="gate" class="panel gate"><div class="panel-head"><div><small>ACCÈS AU CLUB</small><h2>Prendre une place</h2></div><div class="chip">♠ &nbsp; 21</div></div><label>TON PSEUDO</label><input id="name" maxlength="16" placeholder="Ex. Arthur" value=""><div class="actions"><button id="create" class="primary">Créer une table <span>↗</span></button><div class="join"><input id="code" maxlength="6" placeholder="CODE"><button id="join">Rejoindre</button></div></div><p class="hint">Parties privées par code · Jetons virtuels · Aucun argent réel</p></section>
-<section id="table" class="table hidden"><div class="tabletop"><div><small>TABLE PRIVÉE</small><h2>Salon <b id="roomcode"></b></h2></div><button id="copy" class="ghost">Copier le code</button></div><div class="felt"><div class="dealer"><small>LE CROUPIER</small><div id="dealerhand" class="hand"></div><strong id="dealervalue"></strong></div><div class="table-message" id="message">En attente des joueurs…</div><div id="playerseats" class="seats"></div></div><div class="controls"><div id="betbox"><label>MISE</label><input id="bet" type="number" min="1" max="500" value="50"><button id="setbet" class="ghost">Valider</button></div><div id="turnbox" class="turnbox hidden"><button id="hit" class="primary">Tirer</button><button id="stand" class="ghost">Rester</button></div><button id="start" class="primary hidden">Lancer la manche</button><button id="restart" class="primary hidden">Nouvelle manche</button></div><div class="table-foot">BLACKJACK CLUB <span>21 · AS = 1 OU 11</span></div></section>
-<div id="toast" class="toast"></div></main><footer>FLOCKOJACK <span>FAIT POUR JOUER ENSEMBLE</span></footer><script src="/socket.io/socket.io.js"></script><script src="/app.js"></script></body></html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#07130f">
+  <meta name="description" content="Blackjack multijoueur en temps réel entre amis. Jetons virtuels, parties privées par code.">
+  <title>FlockoJack — Blackjack Club</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;1,600;1,700&display=swap">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div class="ambient"></div>
+  <div id="conn" class="conn hidden" role="status">Connexion perdue… reconnexion en cours</div>
+
+  <header>
+    <a class="brand" href="/"><span class="mark">F</span> FLOCKO<span>JACK</span></a>
+    <div class="live"><i></i> TABLES EN DIRECT</div>
+  </header>
+
+  <main>
+    <section class="hero" id="hero">
+      <div class="eyebrow">LE CLUB EST OUVERT · BLACKJACK MULTIJOUEUR</div>
+      <h1>La table est<br><em>à vous.</em></h1>
+      <p>Rejoins tes amis, prends place et tente le 21. Une seule table, jusqu'à six joueurs.</p>
+    </section>
+
+    <section id="gate" class="panel gate" aria-labelledby="gate-title">
+      <div class="panel-head">
+        <div><small>ACCÈS AU CLUB</small><h2 id="gate-title">Prendre une place</h2></div>
+        <div class="chip">♠ &nbsp; 21</div>
+      </div>
+      <label for="name">TON PSEUDO</label>
+      <input id="name" maxlength="16" placeholder="Ex. Arthur" autocomplete="nickname" autocapitalize="words">
+      <div class="actions">
+        <button id="create" class="primary" type="button">Créer une table <span aria-hidden="true">↗</span></button>
+        <div class="join">
+          <input id="code" maxlength="6" placeholder="CODE" aria-label="Code du salon" autocomplete="off" autocapitalize="characters" spellcheck="false">
+          <button id="join" type="button">Rejoindre</button>
+        </div>
+      </div>
+      <p class="hint">Parties privées par code · Jetons virtuels · Aucun argent réel</p>
+    </section>
+
+    <section id="table" class="table hidden" aria-label="Table de blackjack">
+      <div class="tabletop">
+        <div><small>TABLE PRIVÉE</small><h2>Salon <b id="roomcode"></b></h2></div>
+        <div class="toolbar">
+          <button id="copy" class="ghost" type="button">Copier le code</button>
+          <button id="copylink" class="ghost" type="button">Copier le lien</button>
+          <button id="leave" class="ghost" type="button">Quitter</button>
+        </div>
+      </div>
+
+      <div class="felt">
+        <div class="dealer">
+          <small>LE CROUPIER</small>
+          <div id="dealerhand" class="hand"></div>
+          <strong id="dealervalue"></strong>
+        </div>
+        <div class="table-message" id="message" aria-live="polite">En attente des joueurs…</div>
+        <div id="timer" class="timer hidden" aria-hidden="true"><div id="timerfill"></div><span id="timertext"></span></div>
+        <div id="playerseats" class="seats"></div>
+      </div>
+
+      <div class="controls">
+        <div id="betbox" class="betbox">
+          <label for="bet">MISE</label>
+          <input id="bet" type="number" inputmode="numeric" min="1" max="500" value="50">
+          <div class="quickbets" role="group" aria-label="Mises rapides">
+            <button type="button" class="ghost small-btn" data-bet="10">10</button>
+            <button type="button" class="ghost small-btn" data-bet="50">50</button>
+            <button type="button" class="ghost small-btn" data-bet="100">100</button>
+            <button type="button" class="ghost small-btn" data-bet="250">250</button>
+            <button type="button" class="ghost small-btn" data-bet="500">Max</button>
+          </div>
+        </div>
+        <div id="turnbox" class="turnbox hidden">
+          <button id="hit" class="primary" type="button">Tirer <kbd>H</kbd></button>
+          <button id="stand" class="ghost" type="button">Rester <kbd>S</kbd></button>
+          <button id="double" class="ghost" type="button">Doubler <kbd>D</kbd></button>
+        </div>
+        <button id="start" class="primary hidden" type="button">Lancer la manche</button>
+        <button id="restart" class="primary hidden" type="button">Nouvelle manche</button>
+        <p id="waithost" class="hint hidden">En attente de l'hôte…</p>
+      </div>
+
+      <div class="table-foot">BLACKJACK CLUB <span>21 · AS = 1 OU 11 · BLACKJACK PAIE 3:2</span></div>
+    </section>
+
+    <div id="toast" class="toast" role="alert"></div>
+  </main>
+
+  <footer>FLOCKOJACK <span>FAIT POUR JOUER ENSEMBLE</span></footer>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>
