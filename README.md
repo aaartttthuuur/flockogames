@@ -35,6 +35,6 @@ Le moteur de jeu conserve les salons en mémoire : ils sont réinitialisés lors
 
 ## Hôte local Flocko Foot
 
-Sur Windows, lance `host-flocko-foot.bat` à la racine du dépôt. Le serveur affiche les adresses LAN à partager avec les joueurs du même réseau. En ligne de commande : `npm run host:foot:local`. Les détails et limites réseau sont dans [HOST-LOCAL-FLOCKO-FOOT.md](HOST-LOCAL-FLOCKO-FOOT.md).
+Sur Windows, lance `host-flocko-foot.bat` à la racine du dépôt. Ouvre sur le PC hôte l'une des adresses LAN affichées (pas `localhost`) puis partage le lien du salon aux joueurs du même réseau. En ligne de commande : `npm run host:foot:local`. Les détails et limites réseau sont dans [HOST-LOCAL-FLOCKO-FOOT.md](HOST-LOCAL-FLOCKO-FOOT.md).
 
 Le mode local sort les parties du serveur Render, force les snapshots à 60 Hz et active TCP_NODELAY. Le jeu affiche le RTT réellement mesuré : aucune liaison réseau ne garantit un ping de 0 ms.

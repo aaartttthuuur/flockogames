@@ -7,8 +7,8 @@ Ce mode fait tourner l'arbitre et la simulation du match sur le PC de l'hôte pl
 1. Clone ou télécharge le dépôt `aaartttthuuur/flockojack`.
 2. Double-clique sur `host-flocko-foot.bat`.
 3. Au premier lancement, autorise Node.js sur le réseau privé dans le pare-feu Windows si Windows le demande.
-4. Ouvre `http://localhost:3000/infection/foot/` sur le PC hôte.
-5. Les autres joueurs ouvrent l'adresse `http://IP-LOCALE-DE-L-HOTE:3000/infection/foot/` affichée dans la fenêtre du serveur.
+4. Sur le PC hôte, ouvre l'une des adresses LAN affichées (par exemple `http://192.168.1.20:3000/infection/foot/`). N'utilise pas `localhost` pour créer le salon si tu veux partager le lien avec les autres.
+5. Les autres joueurs ouvrent la même adresse LAN sur leur appareil, puis rejoignent le salon avec le lien copié dans le jeu.
 6. L'hôte crée le salon, puis partage le lien d'invitation depuis l'interface du jeu.
 
 ## Ligne de commande

@@ -63,7 +63,7 @@ process.on('SIGINT', stop);
 process.on('SIGTERM', stop);
 
 server.listen(PORT, '0.0.0.0', () => {
-  const urls = new Set(['http://localhost:' + PORT + '/infection/foot/']);
+  const urls = new Set();
   for (const interfaces of Object.values(os.networkInterfaces())) {
     for (const info of interfaces || []) {
       if (info.family === 'IPv4' && !info.internal) {
