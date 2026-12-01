@@ -250,7 +250,144 @@ button:disabled{opacity:.4;filter:grayscale(.6)}
 <style>
 .flocko-return{position:fixed;z-index:99999;top:12px;left:14px;display:inline-flex;align-items:center;gap:7px;padding:8px 12px;border:1px solid rgba(114,247,223,.3);border-radius:24px;background:rgba(5,12,30,.88);color:#eaf5ff;text-decoration:none;font:700 11px system-ui,sans-serif;backdrop-filter:blur(12px);box-shadow:0 6px 25px #0005}
 .flocko-return:hover{border-color:#72f7df;color:#72f7df}
-</style></head>
+</style>
+<style id="flocko-clean-ui">
+:root{
+ --tx:#e8efec;--mu:#91a09c;--up:#8fbea1;--dn:#d68c83;--ac:#a9c5b5;--gold:#a9c5b5;
+ --gl:#151d20;--gb:#2a373b;--gs:#344146;--sh:none;--bg1:#0e1315;--o1:#0e1315;--o2:#0e1315;--o3:#0e1315;
+ --fld:#101719;--panel:#151d20;--accent:#a9c5b5;--arcade-pink:#c58d85;--arcade-violet:#9babb0;--arcade-edge:#35443e;
+ color-scheme:dark;
+}
+:root[data-theme="light"]{
+ --tx:#202b2a;--mu:#71807a;--up:#2f8560;--dn:#b35b56;--ac:#527a67;--gold:#527a67;
+ --gl:#f5f7f5;--gb:#dce4df;--gs:#ced8d1;--sh:none;--bg1:#f1f4f2;--o1:#f1f4f2;--o2:#f1f4f2;--o3:#f1f4f2;
+ --fld:#fff;--panel:#f8faf8;--accent:#527a67;--arcade-edge:#cbd8d0;color-scheme:light;
+}
+html,body{background:var(--bg1);color:var(--tx);font-family:Inter,"Sora",system-ui,sans-serif}
+body{font-size:14px;line-height:1.45}
+.bg,.bg:before,.bg:after{display:none!important}
+.w{max-width:1420px;padding:14px 20px 24px}
+.flocko-return{position:static;display:inline-flex;align-items:center;margin:0 0 10px;padding:0;border:0;background:none;color:var(--mu);font-size:11px;text-decoration:none}
+.flocko-return:hover{color:var(--tx)}
+.arcade-header{display:flex;align-items:center;gap:24px;padding:11px 0 13px;border-bottom:1px solid var(--gb)}
+.brand-lockup{gap:10px}
+.brand-symbol{width:30px;height:30px;border-radius:7px;background:var(--ac);color:#15201b;box-shadow:none;font-size:15px}
+.brand-symbol:after{display:none}
+.brand-name{font-size:15px;letter-spacing:1.5px}
+.brand-name b{color:var(--ac)}
+.brand-sub{font-size:9px;letter-spacing:1.2px;color:var(--mu)}
+.header-hud{gap:7px;flex:1}
+.hud-chip{padding:5px 8px;border:1px solid var(--gb);border-radius:5px;background:transparent;color:var(--mu);font-size:9px;letter-spacing:.6px}
+.hud-chip.live{border-color:transparent;color:var(--up);background:transparent}
+.hud-chip.live i{box-shadow:none}
+.top-actions{gap:6px}
+.top-actions button{padding:7px 10px;border:1px solid var(--gb);border-radius:6px;background:transparent;color:var(--mu);box-shadow:none;font-size:11px}
+.top-actions button:hover{background:var(--gl);color:var(--tx);transform:none}
+.arcade-ticker-shell{display:flex;align-items:center;gap:12px;margin:10px 0 14px;padding:0;border:0;border-bottom:1px solid var(--gb);border-radius:0;background:transparent}
+.ticker-label{padding:8px 0;color:var(--mu);font-size:9px;letter-spacing:1px}
+.ticker-label i{box-shadow:none}
+.ticker-mask{min-width:0}
+.ticker-item{padding:8px 14px 8px 0;border-right:0;color:var(--mu);font-size:11px}
+.ticker-item b{color:var(--tx)}
+.ticker-item .ticker-price{color:var(--tx)}
+.ticker-track{animation-duration:55s}
+.card,.card:before{box-shadow:none!important}
+.card{border:1px solid var(--gb);border-radius:10px;background:var(--gl);color:var(--tx)}
+.card:before{display:none!important}
+.card h2{color:var(--tx);font-size:15px;font-weight:650;letter-spacing:0}
+.hero.card{padding:16px 18px;background:var(--gl);border-color:var(--gb)}
+.hero.card:after{display:none}
+.hero-topline{color:var(--mu);font-size:9px;letter-spacing:1.15px}
+.section-kicker{color:var(--mu);font-size:9px;letter-spacing:1px}
+.section-kicker i{box-shadow:none}
+.hero-rank{color:var(--mu)}
+.hero-amount-row{gap:18px}
+.hero .big{color:var(--tx);font-size:clamp(34px,4vw,48px);letter-spacing:-1.6px}
+.hero-caption{color:var(--mu);font-size:11px}
+.hero-visual{opacity:.42}
+.pb{height:5px;border-radius:4px;background:var(--gb);box-shadow:none}
+.pb i{background:var(--ac);box-shadow:none}
+.hero .sub{color:var(--mu)}
+.metric-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0 14px}
+.metric{min-height:78px;padding:12px 14px;border:1px solid var(--gb);border-radius:8px;background:var(--gl);box-shadow:none}
+.metric:before,.metric:after{display:none}
+.metric small{color:var(--mu);font-size:9px;letter-spacing:.8px}
+.metric strong{color:var(--tx);font-size:21px;font-weight:650;letter-spacing:-.4px}
+.market-notice{margin:8px 0 12px;padding:8px 10px;border:1px solid var(--gb);border-radius:6px;background:transparent;color:var(--mu);font-size:11px}
+.market-notice:before{display:none}
+.trading-layout{display:grid;grid-template-columns:minmax(205px,245px) minmax(0,1fr) minmax(245px,290px);gap:10px;align-items:start}
+.watchlist-card,.chart-card,.order-card{border:1px solid var(--gb);border-radius:9px;background:var(--gl);box-shadow:none;padding:13px}
+.watchlist-card{min-width:0}
+.chart-card{min-width:0}
+.order-card{min-width:0}
+.market-search{gap:6px;margin:9px 0}
+.market-search input,.order-card input,.order-card select{min-width:0;min-height:36px;border:1px solid var(--gb);border-radius:6px;background:var(--fld);color:var(--tx);box-shadow:none}
+.market-search button,.order-buttons button{border:1px solid var(--gb);border-radius:6px;background:var(--panel);color:var(--tx);box-shadow:none}
+.watchlist{gap:2px}
+.watch-item{padding:8px 7px;border:1px solid transparent;border-radius:6px;color:var(--tx)}
+.watch-item:hover{background:var(--panel)}
+.watch-item.active{border-color:var(--gb);background:var(--panel);box-shadow:none}
+.watch-item small,.watch-item .watch-price{color:var(--mu)}
+.search-results{border:1px solid var(--gb);border-radius:7px;background:var(--panel);box-shadow:none}
+.search-result{padding:8px 10px;border-color:var(--gb)}
+.asset-head{gap:12px;padding-bottom:10px;border-bottom:1px solid var(--gb)}
+.asset-head h2{font-size:17px}
+.asset-price{color:var(--tx);font-size:25px;font-weight:650;letter-spacing:-.6px}
+.asset-meta{color:var(--mu);font-size:10px}
+.interval-row{gap:4px;margin:9px 0}
+.interval-row button{padding:5px 8px;border:1px solid transparent;border-radius:5px;background:transparent;color:var(--mu);font-size:10px}
+.interval-row button.active{border-color:var(--gb);background:var(--panel);color:var(--tx);box-shadow:none}
+#chart{min-height:320px;border-radius:6px;background:transparent}
+.chart-foot{padding-top:8px;border-top:1px solid var(--gb);color:var(--mu);font-size:9px}
+.order-label{color:var(--mu);font-size:10px}
+.order-buttons{gap:6px}
+.order-buttons button{padding:9px 10px;font-size:11px}
+.order-buttons .long-btn{background:#1b3027;border-color:#416753;color:#acd0b9}
+.order-buttons .short-btn{background:#302220;border-color:#654640;color:#d9aaa1}
+.lb,.history-row{padding:8px 9px;border-bottom:1px solid var(--gb);background:transparent;border-radius:0}
+.lb:last-child{border-bottom:0}
+.av{box-shadow:none}
+.pill{border:1px solid var(--gb);border-radius:5px;background:transparent;color:var(--mu);font-size:9px}
+#ts{border:1px solid var(--gb);border-radius:7px;background:var(--panel);color:var(--tx);box-shadow:none}
+.lobby-card{border:1px solid var(--gb);border-radius:10px;background:var(--gl);box-shadow:none}
+.lobby-code{border:1px solid var(--gb);border-radius:7px;background:transparent}
+.lobby-split{gap:10px}
+.lobby-field input,.lobby-field select{border:1px solid var(--gb);border-radius:6px;background:var(--fld);color:var(--tx)}
+.player-row{padding:8px 9px;border-bottom:1px solid var(--gb);background:transparent}
+.player-row:last-child{border-bottom:0}
+.player-status{color:var(--mu)}
+.host-mark{color:var(--ac)}
+.lobby-actions button{border:1px solid var(--gb);border-radius:6px;box-shadow:none}
+.settings-grid{gap:9px}
+.settings-summary{border:1px solid var(--gb);border-radius:7px;background:transparent}
+.hint{color:var(--mu)}
+.err{color:var(--dn)}
+@media(max-width:1100px){
+ .trading-layout{grid-template-columns:minmax(190px,230px) minmax(0,1fr)}
+ .trading-side{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .trading-side .card{min-width:0}
+}
+@media(max-width:760px){
+ .w{padding:10px 12px 20px}
+ .header-hud{order:3;flex-basis:100%}
+ .arcade-header{flex-wrap:wrap;gap:8px}
+ .metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .trading-layout{grid-template-columns:1fr}
+ .trading-side{grid-column:auto}
+ .watchlist-card{order:2}.chart-card{order:1}.trading-side{order:3}
+ #chart{min-height:260px}
+ .ticker-label{display:none}
+}
+@media(max-width:480px){
+ .trading-side{grid-template-columns:1fr}
+ .hero.card{padding:14px}
+ .hero .big{font-size:34px}
+ .top-actions{margin-left:auto}
+ .metric{min-height:68px;padding:9px}
+ .metric strong{font-size:18px}
+}
+</style>
+</head>
 <body>
 <a class="flocko-return" href="/" aria-label="Retour à FlockoGames">← FlockoGames</a>
 <div class="bg"><i></i><i></i><i></i></div>
