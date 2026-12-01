@@ -63,4 +63,6 @@ patchRuntimeFile('server/foot.js', [
   ['  connect(ws) {\n    // tests seulement : simule un réseau lointain', '  connect(ws) {\n    // TCP_NODELAY évite d\'attendre l\'agrégation des petits paquets de contrôle.\n    try { ws._socket?.setNoDelay(true); ws._socket?.setKeepAlive(true, 15000); } catch {}\n    // tests seulement : simule un réseau lointain']
 ]);
 
-console.log('Flocko Foot : réseau faible latence activé.');
+require('node:child_process').execFileSync(process.execPath, [path.join(__dirname, 'patch-foot-room-browser.cjs'), targetDir], { stdio: 'inherit' });
+
+console.log('Flocko Foot : optimisations réseau et gestion des salons activées.');
