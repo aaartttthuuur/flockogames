@@ -917,7 +917,7 @@ html,body{background:#0b0c1a!important}
 body{position:relative;isolation:isolate;background-color:#0b0c1a!important}
 body::before{
  content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;
- background-image:url('/assets/flocko-world.webp');
+ background-image:url('/assets/flocko-world.svg');
  background-size:cover;background-position:center;background-repeat:no-repeat;
  opacity:.43;filter:saturate(.88);
  animation:jackPan 48s ease-in-out infinite alternate;
