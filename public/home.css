@@ -71,3 +71,45 @@ footer{height:48px;border-top:1px solid var(--line);border-bottom:0;font-size:9p
   .card-bottom span{display:none}
   .art-cards span{width:33px;height:58px;font-size:14px}
 }
+
+/* FLOCKO UI — FLAT LAYOUT */
+:root{--bg:#0d1213;--surface:transparent;--surface-2:transparent;--line:#293638;--accent:#a9c5b5;--accent-strong:#d4e2d9}
+body{background:#0d1213}
+header,footer{background:transparent}
+main{width:min(1240px,100%);padding:56px 28px 36px}
+.hero{margin-bottom:34px}
+h1{font-size:clamp(42px,6.2vw,76px);letter-spacing:-3.5px;line-height:.98}
+.hero p{max-width:620px;font-size:15px}
+.games{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:54px;row-gap:0}
+.game-card{
+  min-height:214px;padding:24px 0;gap:12px 20px;
+  border:0;border-bottom:1px solid var(--line);border-radius:0;
+  background:transparent;box-shadow:none;transform:none;
+}
+.game-card:hover{background:transparent;border-color:var(--accent)}
+.card-top{grid-column:1/-1}
+.tag{padding:0;border:0;border-radius:0;background:none;color:#84938d}
+.card-symbol{font-size:24px;color:var(--accent)}
+.card-copy h2{font-size:25px;letter-spacing:-.7px}
+.card-copy p{font-size:13px;max-width:420px}
+.card-bottom{padding-top:18px;border-top:0}
+.card-bottom b{color:var(--accent-strong)}
+.art-cards,.market-art,.infection-art,.foot-art{background:transparent!important;border-radius:0;min-height:120px}
+.art-cards span{box-shadow:0 6px 12px #0005}
+.market-art{border-bottom:1px solid #53675c}
+.chart-lines{inset:8px 0;border-bottom-color:#53675c}
+.chart-value{border:0;border-radius:0;background:transparent;padding:0}
+.infection-art i{box-shadow:none}
+.foot-art i{border-radius:0}
+.footer-note{margin-top:30px}
+@media(max-width:760px){
+ main{padding:36px 18px 26px}
+ .games{grid-template-columns:1fr;column-gap:0}
+ .game-card{min-height:184px;padding:18px 0}
+ .card-copy h2{font-size:22px}
+}
+@media(max-width:430px){
+ header,footer{padding:0 16px}
+ .game-card{grid-template-columns:minmax(0,1fr) 92px}
+ .art-cards,.market-art,.infection-art,.foot-art{min-height:95px}
+}
