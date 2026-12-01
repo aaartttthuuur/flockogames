@@ -9,28 +9,23 @@ const { Server } = require('socket.io');
 const { Room } = require('./lib/room');
 require('./lib/room-extension');
 const { PokerRoom } = require('./lib/poker-room');
+const { attachInfection } = require('./public/infection/infection-integration');
 
 const MAX_ROOMS = 200;
-const ROOM_IDLE_MS = 30 * 60 * 1000; // salon inactif
-const ROOM_EMPTY_MS = 2 * 60 * 1000; // salon sans joueur connecté
-const RATE_MAX = 40; // événements max par fenêtre et par socket
+const ROOM_IDLE_MS = 30 * 60 * 1000;
+const ROOM_EMPTY_MS = 2 * 60 * 1000;
+const RATE_MAX = 40;
 const RATE_WINDOW_MS = 10_000;
 const CODE_RE = /^[A-Z0-9]{6}$/;
 
 const app = express();
 app.disable('x-powered-by');
-app.set('trust proxy', 1); // Render est derrière un proxy
-
+app.set('trust proxy', 1);
 const server = http.createServer(app);
-const io = new Server(server, {
-  maxHttpBufferSize: 10_000, // les messages du jeu sont minuscules
-  serveClient: true,
-});
-
+const io = new Server(server, { maxHttpBufferSize: 10_000, serveClient: true });
 const rooms = new Map();
 
-// ---------- HTTP ----------
-
+// ---------- Sécurité et HTTP ----------
 app.use((req, res, next) => {
   res.set({
     'X-Content-Type-Options': 'nosniff',
@@ -56,8 +51,7 @@ app.get('/health', (_req, res) => {
   res.json({ ok: true, game: 'FlockoGames', uptime: Math.round(process.uptime()), rooms: rooms.size });
 });
 
-
-// Flocko Bourse API proxy: preserve one public origin while reusing its Postgres-backed API.
+// API Flocko Bourse : même origine publique, API et PostgreSQL existants conservés.
 const bourseApiTarget = new URL(process.env.BOURSE_API_URL || 'https://flocko-bourse-api.onrender.com');
 app.use('/bourse-api', (req, res) => {
   const requestPath = '/api' + (req.url || '/');
@@ -85,11 +79,13 @@ app.use('/bourse-api', (req, res) => {
 });
 
 app.use(express.static(path.join(__dirname, 'public'), { maxAge: '1h', etag: true }));
+// Attend que les modules ESM du jeu soient prêts avant d'ajouter la route 404 et d'écouter le port.
+const infectionReady = attachInfection({ app, server }).then((runtime) => {
+  app.use((_req, res) => res.status(404).type('text').send('Introuvable'));
+  return runtime;
+});
 
-app.use((_req, res) => res.status(404).type('text').send('Introuvable'));
-
-// ---------- helpers ----------
-
+// ---------- Helpers ----------
 function cleanName(value) {
   const name = String(typeof value === 'string' ? value : '')
     // eslint-disable-next-line no-control-regex
@@ -100,14 +96,10 @@ function cleanName(value) {
     .trim();
   return name || 'Joueur';
 }
-
 function cleanCode(value) {
-  const code = String(typeof value === 'string' ? value : '')
-    .trim()
-    .toUpperCase();
+  const code = String(typeof value === 'string' ? value : '').trim().toUpperCase();
   return CODE_RE.test(code) ? code : null;
 }
-
 function newCode() {
   for (let i = 0; i < 20; i++) {
     const code = crypto.randomBytes(3).toString('hex').toUpperCase();
@@ -115,7 +107,6 @@ function newCode() {
   }
   return null;
 }
-
 function publicRoomList() {
   return [...rooms.values()]
     .filter(room => room.isPublic)
@@ -131,24 +122,16 @@ function publicRoomList() {
     }))
     .sort((a,b) => a.gameType.localeCompare(b.gameType) || a.code.localeCompare(b.code));
 }
-
-function publishPublicRooms() {
-  io.emit('publicRooms', publicRoomList());
-}
-
+function publishPublicRooms() { io.emit('publicRooms', publicRoomList()); }
 function broadcast(room) {
   for (const player of room.players) {
-    if (player.connected && player.socketId) {
-      io.to(player.socketId).emit('state', room.publicState(player.id));
-    }
+    if (player.connected && player.socketId) io.to(player.socketId).emit('state', room.publicState(player.id));
   }
   publishPublicRooms();
 }
 
-// ---------- sockets ----------
-
+// ---------- Socket.IO : Blackjack et Texas Hold'em ----------
 io.on('connection', (socket) => {
-  // anti-spam simple : fenêtre glissante par socket
   socket.use((_packet, next) => {
     const now = Date.now();
     const hits = (socket.data.hits || []).filter((t) => now - t < RATE_WINDOW_MS);
@@ -160,32 +143,27 @@ io.on('connection', (socket) => {
     socket.data.hits = hits;
     next();
   });
-
   const current = () => {
     const room = rooms.get(socket.data.room);
     const player = room ? room.findBySocket(socket.id) : null;
     return { room, player };
   };
-
   const attach = (room, player) => {
     socket.data.room = room.code;
     socket.join(room.code);
     socket.emit('joined', { code: room.code, id: player.id, token: player.token });
     broadcast(room);
   };
-
   const detach = () => {
     if (socket.data.room) socket.leave(socket.data.room);
     socket.data.room = null;
   };
-
   const run = (fn) => (payload) => {
     const { room, player } = current();
     if (!room || !player) return;
-    const res = fn(room, player, payload);
-    if (res && !res.ok) socket.emit('errorMsg', res.error);
+    const result = fn(room, player, payload);
+    if (result && !result.ok) socket.emit('errorMsg', result.error);
   };
-
   socket.on('create', (payload) => {
     if (socket.data.room) return socket.emit('errorMsg', 'Tu es déjà dans un salon.');
     if (rooms.size >= MAX_ROOMS) return socket.emit('errorMsg', 'Le club est complet, réessaie plus tard.');
@@ -197,31 +175,26 @@ io.on('connection', (socket) => {
       : new Room(code, { onChange: broadcast });
     room.gameType = gameType;
     room.isPublic = payload?.isPublic !== false;
-    const res = room.addPlayer(cleanName(payload?.name), socket.id);
-    if (!res.ok) return socket.emit('errorMsg', res.error);
+    const result = room.addPlayer(cleanName(payload?.name), socket.id);
+    if (!result.ok) return socket.emit('errorMsg', result.error);
     rooms.set(code, room);
-    return attach(room, res.player);
+    return attach(room, result.player);
   });
-
   socket.on('listRooms', () => socket.emit('publicRooms', publicRoomList()));
-
   socket.on('join', (payload) => {
     if (socket.data.room) return socket.emit('errorMsg', 'Tu es déjà dans un salon.');
     const code = cleanCode(payload?.code);
     const room = code ? rooms.get(code) : null;
     if (!room) return socket.emit('errorMsg', 'Salon introuvable.');
-    const res = room.addPlayer(cleanName(payload?.name), socket.id);
-    if (!res.ok) return socket.emit('errorMsg', res.error);
-    return attach(room, res.player);
+    const result = room.addPlayer(cleanName(payload?.name), socket.id);
+    if (!result.ok) return socket.emit('errorMsg', result.error);
+    return attach(room, result.player);
   });
-
-  // Reprise de session après un rechargement ou une coupure réseau
   socket.on('resume', (payload) => {
     const code = cleanCode(payload?.code);
     const room = code ? rooms.get(code) : null;
     const player = room ? room.findByToken(payload?.token) : null;
     if (!room || !player) return socket.emit('resumeFailed');
-    // l'ancien socket (onglet fantôme) est détaché
     if (player.socketId && player.socketId !== socket.id) {
       const old = io.sockets.sockets.get(player.socketId);
       if (old) {
@@ -233,7 +206,6 @@ io.on('connection', (socket) => {
     room.reconnect(player, socket.id);
     return attach(room, player);
   });
-
   socket.on('bet', run((room, player, amount) => room.setBet(player, amount)));
   socket.on('start', run((room, player) => room.start(player)));
   socket.on('hit', run((room, player) => room.hit(player)));
@@ -245,7 +217,6 @@ io.on('connection', (socket) => {
     return room.act(player, payload?.action, payload?.amount);
   }));
   socket.on('restart', run((room, player) => room.nextRound(player)));
-
   socket.on('leave', () => {
     const { room, player } = current();
     if (!room || !player) return;
@@ -253,15 +224,13 @@ io.on('connection', (socket) => {
     room.removePlayer(player);
     socket.emit('left');
   });
-
   socket.on('disconnect', () => {
     const { room, player } = current();
     if (room && player) room.disconnect(player);
   });
 });
 
-// ---------- ménage ----------
-
+// ---------- Nettoyage ----------
 const sweeper = setInterval(() => {
   const now = Date.now();
   for (const [code, room] of rooms) {
@@ -277,19 +246,23 @@ const sweeper = setInterval(() => {
 }, 60_000);
 sweeper.unref();
 
-function shutdown() {
+async function shutdown() {
   io.emit('errorMsg', 'Le serveur redémarre, reconnexion automatique…');
   clearInterval(sweeper);
   for (const room of rooms.values()) room.destroy();
+  try { const runtime = await infectionReady; runtime.close(); }
+  catch (error) { console.error('Infection shutdown:', error.message); }
   io.close(() => process.exit(0));
   setTimeout(() => process.exit(0), 5000).unref();
 }
 
 if (require.main === module) {
   const port = Number(process.env.PORT) || 3000;
-  server.listen(port, '0.0.0.0', () => console.log(`FlockoJack on ${port}`));
   process.on('SIGTERM', shutdown);
   process.on('SIGINT', shutdown);
+  infectionReady
+    .then(() => server.listen(port, '0.0.0.0', () => console.log(`FlockoGames on ${port}`)))
+    .catch((error) => { console.error('FlockoGames startup failed:', error); process.exit(1); });
 }
 
-module.exports = { app, server, io, rooms };
+module.exports = { app, server, io, rooms, infectionReady };

@@ -15,8 +15,9 @@ async function attachInfection({ app, server }) {
 
   // Toutes les ressources du FPS sont isolées sous /infection/.
   app.use('/infection/shared', express.static(path.join(root, 'shared'), { maxAge: '1h', etag: true }));
-  app.use('/infection/vendor', express.static(path.join(__dirname, 'node_modules', 'three', 'build'), { maxAge: '1d', etag: true }));
-  app.use('/infection/jsm', express.static(path.join(__dirname, 'node_modules', 'three', 'examples', 'jsm'), { maxAge: '1d', etag: true }));
+  const appRoot = path.resolve(__dirname, '../..');
+  app.use('/infection/vendor', express.static(path.join(appRoot, 'node_modules', 'three', 'build'), { maxAge: '1d', etag: true }));
+  app.use('/infection/jsm', express.static(path.join(appRoot, 'node_modules', 'three', 'examples', 'jsm'), { maxAge: '1d', etag: true }));
   app.use('/infection', express.static(publicDir, { maxAge: '1h', etag: true, fallthrough: true }));
 
   const lobby = new Lobby();
@@ -41,8 +42,8 @@ async function attachInfection({ app, server }) {
     let pathname;
     try { pathname = new URL(req.url, 'http://localhost').pathname; }
     catch { return; }
-    const target = pathname === '/infection/ws' ? infectionWss
-      : pathname === '/infection/foot-ws' ? footWss : null;
+    const target = (pathname === '/infection-ws' || pathname === '/infection/ws') ? infectionWss
+      : (pathname === '/infection-foot-ws' || pathname === '/infection/foot-ws') ? footWss : null;
     // Les autres upgrades (notamment Socket.IO pour FlockoJack) restent aux autres listeners.
     if (!target) return;
     target.handleUpgrade(req, socket, head, (ws) => target.emit('connection', ws, req));

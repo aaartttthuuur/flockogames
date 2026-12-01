@@ -1,20 +1,23 @@
 {
   "name": "flockogames",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "private": true,
-  "description": "FlockoGames : Blackjack, Texas Hold'em et simulation boursière multijoueur",
+  "description": "FlockoGames : Blackjack, Texas Hold'em, simulation boursière, FPS Infection Survival et football multijoueur",
   "main": "server.js",
   "engines": {
     "node": ">=20"
   },
   "scripts": {
     "start": "node server.js",
+    "prestart": "node public/infection/tools/prepare-infection.cjs",
     "dev": "node --watch server.js",
     "test": "node --test"
   },
   "dependencies": {
     "express": "^4.21.2",
-    "socket.io": "^4.8.1"
+    "socket.io": "^4.8.1",
+    "three": "0.170.0",
+    "ws": "^8.18.0"
   },
   "devDependencies": {
     "socket.io-client": "^4.8.1"
