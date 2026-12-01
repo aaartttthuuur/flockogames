@@ -9,7 +9,7 @@ const rooms = new Map();
 const suits = ["♠","♥","♦","♣"], ranks = ["A","2","3","4","5","6","7","8","9","10","J","Q","K"];
 const makeDeck = () => suits.flatMap(s=>ranks.map(r=>({s,r,id:crypto.randomUUID()}))).sort(()=>Math.random()-.5);
 const value = cards => { let n=0,a=0; for(const c of cards){if(c.r==="A"){n+=11;a++}else n+=["J","Q","K"].includes(c.r)?10:Number(c.r)} while(n>21&&a-- >0)n-=10; return n };
-const pub = room => ({code:room.code,host:room.host,started:room.started,players:room.players.map(p=>({id:p.id,name:p.name,chips:p.chips,bet:p.bet,hand:p.hand,done:p.done,stood:p.stood,busted:p.busted})),dealer:room.dealer,phase:room.phase,message:room.message});
+const pub = room => ({code:room.code,host:room.host,started:room.started,players:room.players.map(p=>({id:p.id,name:p.name,chips:p.chips,bet:p.bet,hand:p.hand,done:p.done,stood:p.stood,busted:p.busted})),dealer:room.dealer,phase:room.phase,turn:room.turn,message:room.message});
 function emit(room){io.to(room.code).emit("state",pub(room))}
 function draw(room){return room.deck.pop()}
 function start(room){
