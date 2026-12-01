@@ -183,3 +183,55 @@ footer{color:#7182a2}
  .game-card:hover .card-symbol{transform:translateY(-3px) rotate(-8deg)}
 }
 @keyframes clubPulse{50%{box-shadow:0 0 0 6px #75f4ba12,0 0 15px #75f4ba}}
+
+
+/* FLOCKO PALETTE RESET — NO GREEN */
+:root{
+ --bg:#090b18;--text:#f4f3ff;--muted:#a3a8c4;--line:#34324f;
+ --accent:#a994ff;--accent-strong:#d9ceff;
+}
+html{background:#090b18}
+body{
+ background:
+  radial-gradient(ellipse at 9% 0%,#6748c43a,transparent 37%),
+  radial-gradient(ellipse at 88% 18%,#2667c52b,transparent 35%),
+  radial-gradient(ellipse at 50% 100%,#7d315a20,transparent 45%),
+  linear-gradient(145deg,#090b18,#101329 54%,#090b18);
+ color:#f4f3ff;
+}
+.ambient-one{background:#7854ff}
+.ambient-two{background:#278cff}
+header,footer{border-color:#ffffff20;color:#9298b7}
+.brand{color:#f5f4ff}
+.brand-mark{background:linear-gradient(145deg,#c1a6ff,#6d8dff);color:#101329;box-shadow:0 0 25px #9276ff55}
+.brand span:last-child{background:linear-gradient(90deg,#91aaff,#c5a5ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.live{color:#a6afd0}.live i{background:#a994ff;box-shadow:0 0 12px #a994ff}
+.eyebrow{color:#9eabff}
+h1 em{background:linear-gradient(90deg,#65d8ff,#a994ff 52%,#ff91bc);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p{color:#a8aec9}
+.game-card{border-color:#ffffff1a}
+.game-card.casino{--game:#f1c979}
+.game-card.market{--game:#63d7ff}
+.game-card.infection{--game:#b19aff}
+.game-card.foot{--game:#ff8da9}
+.tag,.game-kicker,.card-symbol{color:var(--game)}
+.card-copy h2{color:#f7f5ff}
+.card-copy p{color:#a3a9c5}
+.card-bottom{color:#858eae}
+.card-bottom b{color:var(--game)}
+.art-cards{background:radial-gradient(ellipse at 50% 70%,#af803b30,transparent 70%)!important}
+.art-cards span{box-shadow:0 12px 25px #0008}
+.market-art{background:radial-gradient(ellipse at 50% 80%,#398efc2b,transparent 70%)!important;border-bottom-color:#63d7ff80}
+.chart-lines{border-bottom-color:#63d7ff80}
+.chart-lines i{background:linear-gradient(0deg,#397ef0,#75e5ff);box-shadow:0 0 13px #63d7ff55}
+.chart-value{color:#eaf8ff}.chart-value strong{color:#63d7ff}
+.infection-art{background:radial-gradient(ellipse at center,#7654c94d,transparent 70%)!important}
+.infection-art span{color:#c4afff;text-shadow:0 0 20px #a994ff80}
+.infection-art i{border-color:#a994ff;box-shadow:0 0 30px #a994ff55,0 0 0 13px #a994ff18}
+.infection-art i:before,.infection-art i:after{background:#c1aaff;box-shadow:0 0 9px #a994ff}
+.foot-art{background:radial-gradient(ellipse at center,#bd456d3b,transparent 70%)!important}
+.foot-art span{color:#ff9db7;text-shadow:0 0 18px #ff82a855}
+.foot-art i{border-color:#ff8da9;box-shadow:0 0 18px #ff8da933}
+.foot-art i:before,.foot-art i:after{border-color:#ff8da9}
+.footer-note{border-color:#ffffff20;color:#8189aa}
+footer{color:#8189aa}
