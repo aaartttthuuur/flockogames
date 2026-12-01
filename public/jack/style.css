@@ -837,3 +837,76 @@ button:hover:not(:disabled){border-color:#d6ad5e;filter:brightness(1.13);transfo
 .poker-mode .poker-seat{background:#0e291b;border-color:#4b7458}
 .poker-mode .pot-display{background:#0b2819;border-color:#9c7943;color:#ffdc91}
 @media(max-width:760px){.felt{border-width:4px!important;border-radius:22px!important}.felt:before{border-radius:14px}}
+
+
+/* FLOCKOJACK PALETTE RESET — MIDNIGHT / CHAMPAGNE */
+:root{
+ --bg:#0b0c1a;--panel:transparent;--line:#39314d;--gold:#f2ca7b;
+ --muted:#aaa5c4;--green:#72caff;--win:#72caff;--lose:#ff829d;
+}
+html,body{
+ background:
+  radial-gradient(ellipse at 52% 0%,#7251bd35,transparent 48%),
+  radial-gradient(ellipse at 2% 85%,#b77a2415,transparent 34%),
+  #0b0c1a!important;color:#f6f2ec
+}
+header,footer{border-color:#ffffff19}
+.brand span:last-child{background:linear-gradient(90deg,#ffe4a0,#c6a0ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.mark{background:linear-gradient(145deg,#ffe4a0,#c18b49);box-shadow:0 0 22px #efc46a35}
+.live{color:#b4adcb}.live i{background:#b49aff;box-shadow:0 0 12px #b49aff}
+.hero .eyebrow{color:#d5b4ff}
+.hero h1 em{background:linear-gradient(90deg,#ffe4a0,#c6a0ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p{color:#aaa7c3}
+.gate .panel-head{border-color:#3a3150}.gate .panel-head h2{color:#f4efff}
+.gate .chip{border-color:#f2ca7b77;background:#f2ca7b12;color:#f4d493}
+.gate label,.gate small{color:#b8b2cb}
+input,select{background:#121327!important;border:1px solid #474064!important;border-radius:5px!important;color:#f7f3ff!important}
+input:focus,select:focus{border-color:#b49aff!important;box-shadow:0 0 0 3px #b49aff1c}
+button{border:1px solid #51466c;background:linear-gradient(145deg,#201a35,#151326);color:#f4f0ff}
+button:hover:not(:disabled){border-color:#b49aff;filter:brightness(1.13);transform:translateY(-2px)}
+.primary{background:linear-gradient(135deg,#ffe3a0,#d8a85e)!important;border-color:#efc575!important;color:#211a18!important;box-shadow:0 5px 22px #dcae4b22!important}
+.primary:hover:not(:disabled){background:linear-gradient(135deg,#fff0bf,#e7bd77)!important}
+.ghost,.small-btn{background:transparent!important;border-color:#51466c!important;color:#c5bddb!important}
+.hint{color:#9490b2}
+.public-lobby{border-color:#39314d}
+.public-head h3{color:#eee6ff}
+.public-filters .filter-btn{color:#aaa5c4;border-color:transparent}
+.public-filters .filter-btn.selected{color:#e0d1ff;background:#a994ff18;border-color:#7f6eb4}
+.public-room-card{border:0;border-bottom:1px solid #39314d;border-radius:0;background:transparent}
+.public-room-card:hover{background:#5b478b26;border-color:#8e7ac9}
+.room-game-icon{background:linear-gradient(145deg,#ffe3a0,#bf8644);color:#261d25;box-shadow:0 4px 14px #eac36c2e}
+.room-details strong{color:#f6f2ff}.room-details small{color:#aaa5c4}
+.room-count{color:#c8b6ff}
+.room-join{background:#28203e;border-color:#8872c6;color:#e3d7ff}
+.tabletop{border-color:#39314d}.tabletop h2 b{color:#f2ca7b}
+.felt{
+ position:relative;overflow:hidden;
+ background:radial-gradient(ellipse at 50% 42%,#51458c,#30295e 58%,#1b1b3d 100%)!important;
+ border:6px solid #8e6e48!important;border-radius:210px!important;
+ box-shadow:inset 0 0 0 2px #f4d18b70,0 20px 70px #0008!important;
+}
+.felt:before{content:"";position:absolute;inset:10px;border:1px solid #f4d18b30;border-radius:190px;pointer-events:none}
+.dealer small,.community-board small{color:#ded6f5}
+.playing-card{border:1px solid #fff9ee;border-radius:6px;background:linear-gradient(145deg,#fffefa,#e4e6f0);color:#17203a;box-shadow:0 7px 17px #0007}
+.playing-card.red{color:#db4557}
+.playing-card.back{background:repeating-linear-gradient(45deg,#55448b,#55448b 5px,#3c326b 5px,#3c326b 10px);border:2px solid #f4d58c;color:#f4d58c}
+.seat{background:linear-gradient(145deg,#17152de8,#242044e8);border:1px solid #65598c;border-radius:9px}
+.seat.me{border-color:#f2ca7b}
+.seat.active{border-color:#c5afff;box-shadow:0 0 0 2px #b49aff35,0 8px 25px #0005}
+.seat.res-win,.seat.res-blackjack{border-color:#72caff;box-shadow:0 0 18px #72caff22}
+.seat.res-lose,.seat.res-bust{border-color:#ff829d}
+.chip-wallet strong{color:#ffe3a0}.chip-pile{background:linear-gradient(145deg,#ffe3a0,#bb823c);box-shadow:0 0 14px #f0c66f35}
+.controls{border:1px solid #39314d;border-radius:12px;background:linear-gradient(145deg,#17152c,#111124);box-shadow:0 10px 30px #0005}
+.controls button{border-radius:6px}
+.quickbets button{border:1px solid #51466c;background:#211c37}
+.quickbets button:hover{border-color:#b49aff;color:#e0d1ff}
+#split{border-color:#b49aff!important;color:#e0d1ff!important}
+#split:not(:disabled){background:linear-gradient(135deg,#c7b1ff,#8874d0)!important;color:#171326!important}
+.timer{background:#111124;border-color:#51466c}
+.timer #timerfill{background:linear-gradient(90deg,#8c7be8,#f2ca7b)}
+.timer.urgent #timerfill{background:#ff829d}
+.toast{background:linear-gradient(135deg,#ffe3a0,#d3a149);color:#211a18}
+.conn{background:#713044;color:#ffe6ed}
+.poker-mode .community-board{background:linear-gradient(145deg,#29224b,#171630);border-color:#7666a4}
+.poker-mode .poker-seat{background:#19172f;border-color:#65598c}
+.poker-mode .pot-display{background:#1b1935;border-color:#9c7943;color:#ffdc91}
