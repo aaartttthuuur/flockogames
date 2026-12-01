@@ -756,3 +756,84 @@ button{border-radius:4px;box-shadow:none}
  .public-room-list{grid-template-columns:1fr}
  .felt{border-radius:12px;padding:25px 10px}
 }
+
+/* FLOCKOJACK ART DIRECTION — EMERALD / GOLD */
+:root{
+ --bg:#07150f;--panel:transparent;--line:#294638;--gold:#f2c66d;
+ --muted:#9db6a6;--green:#32df91;--win:#58f0a8;--lose:#ff7f83;
+}
+html,body{
+ background:
+  radial-gradient(ellipse at 50% 0%,#1d68412f,transparent 48%),
+  radial-gradient(ellipse at 0% 85%,#b77a2418,transparent 34%),
+  #07150f!important;
+ color:#f3f5ec;
+}
+header,footer{border-color:#ffffff17}
+.brand span:last-child{background:linear-gradient(90deg,#f6d78e,#bb8e43);-webkit-background-clip:text;background-clip:text;color:transparent}
+.mark{background:linear-gradient(145deg,#ffe39a,#c28a36);box-shadow:0 0 22px #efc46a35}
+.live{color:#a7c7b2}
+.live i{background:#55e99b;box-shadow:0 0 12px #55e99b}
+.hero .eyebrow{color:#e9bd67}
+.hero h1 em{background:linear-gradient(90deg,#ffe6a0,#c18a3d);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p{color:#9fb5a7}
+.panel,.panel.gate{background:transparent!important}
+.gate .panel-head{border-color:#31513d}
+.gate .panel-head h2{color:#f4f0e2}
+.gate .chip{border-color:#e4bd6c66;background:#e4bd6c0d;color:#f2cd7a;border-radius:5px}
+.gate label,.gate small{color:#b0c1b4}
+input,select{background:#0b2117!important;border:1px solid #355743!important;border-radius:5px!important;color:#f7f3e7!important}
+input:focus,select:focus{border-color:#eac36e!important;box-shadow:0 0 0 3px #eac36e18}
+button{border:1px solid #49634f;background:linear-gradient(145deg,#172e22,#0f2118);color:#eff5e9;transition:transform .18s,border-color .18s,filter .18s}
+button:hover:not(:disabled){border-color:#d6ad5e;filter:brightness(1.13);transform:translateY(-2px)}
+.primary{background:linear-gradient(135deg,#ffe29a,#d9a64e)!important;border-color:#f0c66f!important;color:#172117!important;box-shadow:0 5px 22px #dcae4b22!important}
+.primary:hover:not(:disabled){background:linear-gradient(135deg,#ffedb9,#e5b65d)!important}
+.ghost,.small-btn{background:transparent!important;border-color:#48604f!important;color:#b9cbbd!important}
+.hint{color:#829c8c}
+.public-lobby{border-color:#31513d}
+.public-head h3{color:#f2e7ca}
+.public-filters .filter-btn{color:#9bb2a2;border-color:transparent}
+.public-filters .filter-btn.selected{color:#ffdc91;background:#d6a64a16;border-color:#8e713f}
+.public-room-card{border:0;border-bottom:1px solid #294638;border-radius:0;background:transparent}
+.public-room-card:hover{background:#16332166;border-color:#568663}
+.room-game-icon{background:linear-gradient(145deg,#eac36c,#a97730);color:#1b281d;box-shadow:0 4px 14px #eac36c2e}
+.room-details strong{color:#f4f3e9}
+.room-details small{color:#91ab9a}
+.room-count{color:#f0cc7c}
+.room-join{background:#173e2a;border-color:#43865b;color:#b8f5ce}
+.tabletop{border-color:#31513d}
+.tabletop h2 b{color:#f2c66d}
+.felt{
+ position:relative;overflow:hidden;
+ background:
+ radial-gradient(ellipse at 50% 42%,#237c50,#135334 58%,#0b3422 100%)!important;
+ border:6px solid #74502c!important;border-radius:210px!important;
+ box-shadow:inset 0 0 0 2px #f4d18b70,0 20px 70px #0007!important;
+}
+.felt:before{content:"";position:absolute;inset:10px;border:1px solid #f4d18b30;border-radius:190px;pointer-events:none}
+.dealer small,.community-board small{color:#d3e8d8}
+.playing-card{border:1px solid #fff9ee;border-radius:6px;background:linear-gradient(145deg,#fffefa,#e4e9e2);color:#17251c;box-shadow:0 7px 17px #0007}
+.playing-card.red{color:#db4557}
+.playing-card.back{background:repeating-linear-gradient(45deg,#205c3c,#205c3c 5px,#15452e 5px,#15452e 10px);border:2px solid #f4d58c;color:#f4d58c}
+.seat{background:linear-gradient(145deg,#0c261aee,#102e20e8);border:1px solid #4b7458;border-radius:9px}
+.seat.me{border-color:#f2c66d}
+.seat.active{border-color:#f2c66d;box-shadow:0 0 0 2px #f2c66d2a,0 8px 25px #0004}
+.seat.res-win,.seat.res-blackjack{border-color:#58f0a8;box-shadow:0 0 18px #58f0a822}
+.seat.res-lose,.seat.res-bust{border-color:#ff7f83}
+.chip-wallet strong{color:#ffe09a}
+.chip-pile{background:linear-gradient(145deg,#ffdf88,#bc8432);box-shadow:0 0 14px #f0c66d35}
+.controls{border:1px solid #31513d;border-radius:12px;background:linear-gradient(145deg,#0d2419,#0a1b13);box-shadow:0 10px 30px #0003}
+.controls button{border-radius:6px}
+.quickbets button{border:1px solid #536e54;background:#142b1e}
+.quickbets button:hover{border-color:#efc56b;color:#ffdf91}
+#split{border-color:#e1bd6a!important;color:#ffe1a0!important}
+#split:not(:disabled){background:linear-gradient(135deg,#ffe29a,#d5a248)!important;color:#172117!important}
+.timer{background:#08170f;border-color:#31513d}
+.timer #timerfill{background:linear-gradient(90deg,#52df97,#f2c66d)}
+.timer.urgent #timerfill{background:#ff7f83}
+.toast{background:linear-gradient(135deg,#ffe29a,#d3a149);color:#142016}
+.conn{background:#712f35;color:#ffe6e3}
+.poker-mode .community-board{background:linear-gradient(145deg,#16452e,#0d2f20);border-color:#6b956f}
+.poker-mode .poker-seat{background:#0e291b;border-color:#4b7458}
+.poker-mode .pot-display{background:#0b2819;border-color:#9c7943;color:#ffdc91}
+@media(max-width:760px){.felt{border-width:4px!important;border-radius:22px!important}.felt:before{border-radius:14px}}
