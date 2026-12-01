@@ -700,3 +700,59 @@ button{border-radius:7px}
   .turnbox,.poker-turnbox{flex-wrap:wrap}
   .turnbox button,.poker-turnbox button{flex:1}
 }
+
+/* FLOCKOJACK — INTERFACE SANS PANNEAUX */
+body{background:#0d1210}
+header,footer{background:transparent;border-color:#26342d}
+main{max-width:1180px;padding:34px 28px 54px}
+.hero{text-align:left;margin-bottom:24px}
+.hero h1{font-size:clamp(38px,5vw,64px);letter-spacing:-2.8px;line-height:.98;margin:12px 0}
+.hero p{margin:0;max-width:560px;font-size:13px}
+.panel,.panel.gate{
+ max-width:none;width:100%;margin:0;padding:0;
+ border:0;border-radius:0;background:transparent;box-shadow:none;
+}
+.gate{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:clamp(24px,5vw,76px);row-gap:14px;align-items:start}
+.gate .panel-head{grid-column:1/-1;margin:0;padding:0 0 14px;border-bottom:1px solid #26342d}
+.gate .panel-head h2{font-size:24px}
+.gate label[for="name"]{grid-column:1;align-self:end;margin:0}
+.gate #name{grid-column:1;width:100%;margin:0;background:transparent;border:0;border-bottom:1px solid #405249;border-radius:0;padding:12px 0}
+.gate .create-options{grid-column:2;grid-row:2 / span 2;grid-template-columns:1fr;gap:10px;margin:0;align-content:center}
+.gate .actions{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:10px 0}
+.gate .actions>.primary{min-height:46px}
+.gate .join{min-width:0}
+.gate .join input{min-width:0;background:transparent;border:0;border-bottom:1px solid #405249;border-radius:0}
+.gate .hint{grid-column:1/-1;margin:0;padding:0;color:#82948a}
+.public-lobby{grid-column:1/-1;margin:14px 0 0;padding:16px 0 0;border-top:1px solid #26342d}
+.public-head{margin-bottom:8px}
+.public-head h3{font-size:22px;margin:3px 0}
+.public-filters{margin:12px 0 6px}
+.filter-btn,.filter-btn.selected{border:0;border-radius:0;background:transparent;padding:6px 10px;color:#82948a}
+.filter-btn.selected{color:var(--gold);box-shadow:inset 0 -2px var(--gold)}
+.public-room-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:0 28px;max-height:none;overflow:visible}
+.public-room-card{padding:12px 0;border:0;border-bottom:1px solid #26342d;border-radius:0;background:transparent}
+.room-game-icon{width:24px;height:24px;flex-basis:24px;border-radius:0;background:transparent;color:var(--gold)}
+.room-details strong{font-size:13px}
+.table{max-width:1180px}
+.tabletop{padding:0 0 12px;margin-bottom:16px;border-bottom:1px solid #26342d}
+.tabletop h2{font-size:24px}
+.toolbar{gap:4px}
+.toolbar button,.ghost,.small-btn{background:transparent;border-color:transparent;border-radius:3px;box-shadow:none;color:#a4b4aa}
+.felt{border:0;border-radius:18px;background:radial-gradient(ellipse at center,#164a33,#0d3224 74%,#0b241b);box-shadow:none;padding:34px 28px 24px}
+.seat{background:transparent;border:0;border-radius:0;border-top:1px solid #ffffff25;box-shadow:none;padding:10px;min-width:118px}
+.seat.me,.seat.active{border-color:var(--gold);box-shadow:none}
+.controls{margin:14px auto;gap:10px}
+.controls button{border-radius:4px;box-shadow:none}
+input,select{border-radius:3px;background:#0d1712;border-color:#35483d}
+button{border-radius:4px;box-shadow:none}
+.primary{box-shadow:none}
+.table-foot{border-top:1px solid #26342d;padding-top:10px}
+@media(max-width:760px){
+ main{padding:26px 18px 36px}
+ .gate{grid-template-columns:1fr;gap:10px}
+ .gate .panel-head,.gate label[for="name"],.gate #name,.gate .create-options,.gate .actions,.gate .hint,.public-lobby{grid-column:1;grid-row:auto}
+ .gate .create-options{grid-template-columns:1fr 1fr}
+ .gate .actions{grid-template-columns:1fr}
+ .public-room-list{grid-template-columns:1fr}
+ .felt{border-radius:12px;padding:25px 10px}
+}
