@@ -585,6 +585,68 @@ html,body{
 @media(max-width:700px){.hero.card,.card.hero{padding:14px 12px!important}.metric-grid{gap:8px}.metric strong{font-size:19px}}
 
 </style>
+<style id="flocko-palette-reset">
+
+/* FLOCKO BOURSE PALETTE RESET — MIDNIGHT / ICE BLUE / VIOLET */
+:root{
+ --tx:#f0f3ff;--mu:#a0a9c8;--up:#68caff;--dn:#ff829f;--ac:#71dfff;--gold:#b39aff;
+ --bg1:#090c1b;--gl:transparent;--gb:#393554;--gs:transparent;--sh:none;--panel:transparent;--fld:#11142a;
+ color-scheme:dark;
+}
+html,body{
+ background:
+  radial-gradient(ellipse at 10% 0%,#6248bf36,transparent 38%),
+  radial-gradient(ellipse at 90% 22%,#265cb934,transparent 36%),
+  linear-gradient(145deg,#090c1b,#11152d 54%,#090c1b)!important;
+ color:var(--tx)
+}
+.bg i:nth-child(1){background:#6d52e8!important}
+.bg i:nth-child(2){background:#397be5!important}
+.bg i:nth-child(3){background:#a14eb8!important}
+.brand-symbol{background:linear-gradient(145deg,#b9a2ff,#65caff)!important;box-shadow:0 0 25px #9276ff55!important}
+.brand-name b{background:linear-gradient(90deg,#7fe6ff,#b69aff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hud-chip.live{color:#8edcff}.hud-chip.live i{box-shadow:0 0 12px #68caff}
+.arcade-ticker-shell{border-color:#ffffff20!important}
+.ticker-label{color:#71dfff}.ticker-label i{background:#71dfff;box-shadow:0 0 12px #71dfff}
+.hero.card,.card.hero{background:linear-gradient(105deg,#28234b60,#1a31522b 58%,transparent)!important;border-left-color:#71dfff!important}
+.section-kicker{color:#80dfff}.section-kicker i{background:#71dfff;box-shadow:0 0 12px #71dfff}
+.hero-rank{color:#b69aff}
+.hero .big{background:linear-gradient(95deg,#f3fbff,#74dfff 52%,#b49aff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero-caption span{color:#8edfff}
+.hero-visual span{background:linear-gradient(180deg,#8feaff,#786bff)!important;box-shadow:0 0 15px #65dfff44}
+.pb{background:#252640}.pb i{background:linear-gradient(90deg,#54bfff,#71dfff,#ad91ff)!important;box-shadow:0 0 15px #5bdbff55}
+.up{color:#68caff!important}.dn{color:#ff829f!important}
+.metric{border-bottom-color:#393554!important}
+.metric:before{background:linear-gradient(90deg,#71dfff,#a78bff)}
+.market-notice{border-color:#393554;color:#a0a9c8}
+.market-notice strong{color:#71dfff}
+.watchlist-card{border-right-color:#393554!important}
+.chart-card{border-left-color:#393554!important;border-right-color:#393554!important}
+.order-card{border-left-color:#393554!important}
+.market-search input,.order-card input,.order-card select{background:#11142a!important;border-color:#514879!important;color:#f0f3ff!important}
+.market-search input:focus,.order-card input:focus,.order-card select:focus{border-color:#71dfff!important;box-shadow:0 0 0 3px #71dfff18!important}
+.market-search button,.order-buttons button{border-color:#514879;background:#1a1b37;color:#dbe6ff}
+.market-search button:hover,.order-buttons button:hover{border-color:#71dfff;background:#242647}
+.watch-item{border-color:#302d4d!important}
+.watch-item.active{color:#8ee8ff!important;background:linear-gradient(90deg,#31568b55,transparent)!important;border-left:2px solid #71dfff!important}
+.watch-item.active b{color:#8ee8ff}
+.asset-head{border-color:#393554}
+.asset-price{color:#83dfff}
+.asset-meta{color:#a0acd0}
+.interval-row button.active{background:#292444!important;border-color:#a78bff!important;color:#d3c7ff!important}
+.chart-foot{border-color:#393554;color:#929bbd}
+.order-buttons .long-btn{background:linear-gradient(135deg,#203e68,#22264a)!important;border-color:#548cc5!important;color:#a5dcff!important}
+.order-buttons .short-btn{background:linear-gradient(135deg,#48223d,#311e3c)!important;border-color:#c45c8d!important;color:#ff9ebe!important}
+.order-buttons .long-btn:hover{background:#294f7e!important}
+.order-buttons .short-btn:hover{background:#5b2a4b!important}
+.lb,.history-row{border-color:#302d4d!important}
+.lb.me{border-left-color:#71dfff!important;background:linear-gradient(90deg,#31568b40,transparent)!important}
+.lb .pill{border-color:#514879;color:#dbe6ff}
+.av{outline:2px solid #ffffff24;box-shadow:0 0 13px #66dfff22}
+#ts{background:#1b2141;border-color:#514879;color:#eef3ff}
+.err{color:#ff9caf}
+
+</style>
 </head>
 <body>
 <a class="flocko-return" href="/" aria-label="Retour à FlockoGames">← FlockoGames</a>
@@ -889,7 +951,7 @@ function startMarketStream(){
     if(![bar.open,bar.high,bar.low,bar.close].every(Number.isFinite))return;
     latestChartCandle=bar;
     candleSeries.update({time:bar.time,open:bar.open,high:bar.high,low:bar.low,close:bar.close});
-    volumeSeries.update({time:bar.time,value:bar.volume,color:bar.close>=bar.open?'rgba(19,168,117,.28)':'rgba(227,77,104,.28)'});
+    volumeSeries.update({time:bar.time,value:bar.volume,color:bar.close>=bar.open?'rgba(88,191,255,.28)':'rgba(227,77,104,.28)'});
   });
   marketStream.onerror=function(){
     var el=document.getElementById('marketNotice');
@@ -934,7 +996,7 @@ function ensureChart(){
   if(chartObj)return true;
   el.innerHTML='';
   chartObj=LightweightCharts.createChart(el,{width:el.clientWidth||700,height:390,layout:{background:{type:'solid',color:'transparent'},textColor:getComputedStyle(document.documentElement).getPropertyValue('--mu').trim()||'#8992a8'},grid:{vertLines:{color:'rgba(130,140,160,.12)'},horzLines:{color:'rgba(130,140,160,.12)'}},rightPriceScale:{borderColor:'rgba(130,140,160,.2)'},timeScale:{borderColor:'rgba(130,140,160,.2)',timeVisible:true,secondsVisible:false},crosshair:{mode:LightweightCharts.CrosshairMode.Normal}});
-  candleSeries=chartObj.addSeries(LightweightCharts.CandlestickSeries,{upColor:'#13a875',downColor:'#e34d68',borderVisible:false,wickUpColor:'#13a875',wickDownColor:'#e34d68'});
+  candleSeries=chartObj.addSeries(LightweightCharts.CandlestickSeries,{upColor:'#58bfff',downColor:'#e34d68',borderVisible:false,wickUpColor:'#58bfff',wickDownColor:'#e34d68'});
   volumeSeries=chartObj.addSeries(LightweightCharts.HistogramSeries,{priceFormat:{type:'volume'},priceScaleId:'volume',lastValueVisible:false,priceLineVisible:false});
   chartObj.priceScale('volume').applyOptions({scaleMargins:{top:.82,bottom:0},borderVisible:false});
   if(window.ResizeObserver){chartResizeObserver=new ResizeObserver(function(entries){if(chartObj&&entries[0])chartObj.applyOptions({width:Math.max(240,Math.floor(entries[0].contentRect.width))})});chartResizeObserver.observe(el)}
@@ -957,7 +1019,7 @@ async function loadMarketChart(){
     var candles=(data.values||[]).map(function(c){return{time:candleTime(c.datetime,selectedInterval),open:c.open,high:c.high,low:c.low,close:c.close,volume:c.volume}}).filter(function(c){return Number.isFinite(c.open)&&Number.isFinite(c.close)});
     candles.sort(function(a,b){return typeof a.time==='string'?a.time.localeCompare(b.time):a.time-b.time});
     candleSeries.setData(candles);
-    volumeSeries.setData(candles.map(function(c){return{time:c.time,value:c.volume,color:c.close>=c.open?'rgba(19,168,117,.28)':'rgba(227,77,104,.28)'}}));
+    volumeSeries.setData(candles.map(function(c){return{time:c.time,value:c.volume,color:c.close>=c.open?'rgba(88,191,255,.28)':'rgba(227,77,104,.28)'}}));
     latestChartCandle=candles.length?Object.assign({},candles[candles.length-1]):null;
     chartObj.timeScale().fitContent();updateMarketHeader();updateLiveCandle();
     var at=document.getElementById('chartAttribution');if(at)at.textContent='Binance Spot · '+(data.meta&&data.meta.exchange?data.meta.exchange:selectedAsset)+' · '+selectedInterval+' · OHLC'
