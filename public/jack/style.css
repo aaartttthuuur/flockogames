@@ -910,3 +910,25 @@ button:hover:not(:disabled){border-color:#b49aff;filter:brightness(1.13);transfo
 .poker-mode .community-board{background:linear-gradient(145deg,#29224b,#171630);border-color:#7666a4}
 .poker-mode .poker-seat{background:#19172f;border-color:#65598c}
 .poker-mode .pot-display{background:#1b1935;border-color:#9c7943;color:#ffdc91}
+
+
+/* ANIMATED VOXEL BACKGROUND — FLOCKOJACK */
+html,body{background:#0b0c1a!important}
+body{position:relative;isolation:isolate;background-color:#0b0c1a!important}
+body::before{
+ content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;
+ background-image:url('/assets/flocko-world.webp');
+ background-size:cover;background-position:center;background-repeat:no-repeat;
+ opacity:.43;filter:saturate(.88);
+ animation:jackPan 48s ease-in-out infinite alternate;
+}
+body::after{
+ content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+ background:
+  radial-gradient(ellipse at 50% 35%,rgba(132,105,207,.12),transparent 54%),
+  linear-gradient(180deg,rgba(8,9,24,.35),rgba(8,9,24,.72) 76%,#0b0c1a);
+}
+header,main,footer{position:relative;z-index:1}
+.ambient{display:none!important}
+@keyframes jackPan{from{transform:scale(1.035) translate3d(.4%,0,0)}to{transform:scale(1.09) translate3d(-.4%,-.5%,0)}}
+@media(prefers-reduced-motion:reduce){body::before{animation:none}}
