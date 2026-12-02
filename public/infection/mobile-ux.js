@@ -7,7 +7,7 @@
     html.mobile-fps, html.mobile-fps body { width:100%;height:100%;height:100dvh;overflow:hidden;overscroll-behavior:none; }
     html.mobile-fps body { margin:0; }
     #flocko-mobile-tools { position:fixed;z-index:2147483000;top:max(10px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right));display:flex;gap:8px;align-items:center;font:600 12px/1.2 system-ui,sans-serif;color:#fff; }
-    #flocko-mobile-tools button,#flocko-mobile-tools summary { border:1px solid #ffffff50;border-radius:12px;background:#101827eF;color:#fff;padding:10px 12px;box-shadow:0 4px 18px #0008;backdrop-filter:blur(10px); }
+    #flocko-mobile-tools button,#flocko-mobile-tools summary { border:1px solid #ffffff50;border-radius:12px;background:#101827ef;color:#fff;padding:10px 12px;box-shadow:0 4px 18px #0008;backdrop-filter:blur(10px); }
     #flocko-mobile-tools details { position:relative; }
     #flocko-mobile-tools details[open] .mobile-sens-panel { display:grid; }
     #flocko-mobile-tools .mobile-sens-panel { display:none;position:absolute;right:0;top:calc(100% + 8px);width:min(230px,75vw);gap:10px;padding:13px;border:1px solid #ffffff35;border-radius:14px;background:#101827f5;box-shadow:0 8px 28px #0009; }
@@ -31,11 +31,12 @@
   };
   fsButton.addEventListener('click', async () => {
     try {
-      if (!document.fullscreenElement) await (document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }) || document.documentElement.requestFullscreen?.());
-      else await document.exitFullscreen?.();
+      if (!document.fullscreenElement) {
+        if (document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+        else throw new Error('Fullscreen API indisponible');
+      } else await document.exitFullscreen?.();
     } catch {
-      // Certains navigateurs mobiles n'autorisent le plein écran que dans une PWA.
-      fsButton.textContent = 'Mode paysage conseillé';
+      fsButton.textContent = 'Plein écran non pris en charge';
     }
     updateFs();
   });
@@ -50,14 +51,22 @@
     output.textContent = output.value;
   });
 
-  // Sur les FPS tactiles, la moitié droite sert généralement à regarder ;
-  // on amplifie uniquement le déplacement du doigt dans cette zone.
+  // La moitié droite de l'écran est réservée à la visée : on amplifie le delta
+  // réel du doigt (movementX/Y sont souvent toujours à zéro sur mobile).
+  const previous = new Map();
   let replaying = false;
+  window.addEventListener('pointerdown', (event) => {
+    if (event.pointerType === 'touch') previous.set(event.pointerId, {x:event.clientX,y:event.clientY});
+  }, true);
+  window.addEventListener('pointerup', (event) => previous.delete(event.pointerId), true);
+  window.addEventListener('pointercancel', (event) => previous.delete(event.pointerId), true);
   window.addEventListener('pointermove', (event) => {
     if (replaying || event.pointerType !== 'touch' || sensitivity === 1) return;
-    if (event.clientX < window.innerWidth * 0.48) return;
-    const dx = event.movementX || 0;
-    const dy = event.movementY || 0;
+    const last = previous.get(event.pointerId);
+    previous.set(event.pointerId, {x:event.clientX,y:event.clientY});
+    if (!last || last.x < window.innerWidth * 0.48) return;
+    const dx = event.clientX - last.x;
+    const dy = event.clientY - last.y;
     if (!dx && !dy) return;
     const target = event.target;
     event.stopImmediatePropagation();
@@ -75,7 +84,6 @@
     } finally { replaying = false; }
   }, {capture:true,passive:false});
 
-  // Évite le zoom involontaire et les rebonds de page pendant une partie.
   document.addEventListener('touchmove', (event) => {
     if (event.target.closest('#flocko-mobile-tools')) return;
     if (event.touches?.length > 1) event.preventDefault();
