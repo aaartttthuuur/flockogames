@@ -52,6 +52,21 @@ for (const required of [
 // Modèles 3D (personnages + vraies armes), stockés tels quels à côté de l'archive
 const assetsDir = path.join(root, 'infection-assets');
 if (fs.existsSync(assetsDir)) fs.cpSync(assetsDir, path.join(targetDir, 'public'), { recursive: true });
+
+// Contrôles tactiles et plein écran : ajoutés après extraction pour préserver l'archive source.
+const mobileUxSource = path.join(root, 'mobile-ux.js');
+const mobileUxTarget = path.join(targetDir, 'public', 'mobile-ux.js');
+if (fs.existsSync(mobileUxSource)) {
+  fs.copyFileSync(mobileUxSource, mobileUxTarget);
+  const gamePage = path.join(targetDir, 'public', 'index.html');
+  let html = fs.readFileSync(gamePage, 'utf8');
+  if (!html.includes('/infection/mobile-ux.js')) {
+    const scriptTag = '<script src="/infection/mobile-ux.js" defer></script>';
+    html = html.replace(/<\/body>/i, scriptTag + '\\n</body>');
+    fs.writeFileSync(gamePage, html);
+  }
+}
+
 const manifest = JSON.parse(fs.readFileSync(path.join(targetDir, 'package.json'), 'utf8'));
 if (manifest.type !== 'module') throw new Error('Le runtime Infection doit conserver son package.json ESM');
 const patchScript = path.resolve(root, '../..', 'tools', 'patch-foot-runtime.cjs');
