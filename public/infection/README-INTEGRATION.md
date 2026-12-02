@@ -35,8 +35,12 @@ Ce paquet contient l'intégration pour le dépôt `aaartttthuuur/flockojack`.
 
 La racine, `/jack/`, `/bourse/` et le proxy `/bourse-api/` restent conservés.
 
+## Modèles 3D
+
+`infection-assets/models/` contient les personnages (Mixamo) et les vraies armes 3D (pack CC0 « Guns & Explosives ») ; `tools/prepare-infection.cjs` les copie dans le runtime au démarrage.
+
 ## Limites du paquet
 
-Les gros modèles de personnages GLB ne sont pas inclus dans le runtime allégé. Le code charge ses avatars low-poly de secours. Le démarrage reconstruit `infection-runtime/` à partir des blocs de `infection-source/` ; il vérifie d'abord le SHA-256 `b0f8aa15a4a95cfd7197301eeebc13b5fc1a69441f51c56ea89f14af14e019e4`.
+Le démarrage reconstruit `infection-runtime/` à partir des blocs de `infection-source/` ; il vérifie d'abord le SHA-256 `af187530907d9bd39515f43e6394a7ca1dc41aaaad646ee2ce53482289715ac9`.
 
 La validation réalisée ici couvre l'intégrité de l'archive, l'extraction, la syntaxe des modules JavaScript et le chargement ESM des modules serveur. Elle ne remplace pas un test de partie complet dans un navigateur.

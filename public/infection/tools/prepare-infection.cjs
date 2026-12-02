@@ -24,7 +24,7 @@ const encoded = chunks.map((name) => fs.readFileSync(path.join(sourceDir, name),
 if (!/^[A-Za-z0-9+/]+={0,2}$/.test(encoded)) throw new Error('Archive Infection Survival : base64 invalide');
 const archive = Buffer.from(encoded, 'base64');
 const digest = crypto.createHash('sha256').update(archive).digest('hex');
-const expectedDigest = 'b0f8aa15a4a95cfd7197301eeebc13b5fc1a69441f51c56ea89f14af14e019e4';
+const expectedDigest = 'af187530907d9bd39515f43e6394a7ca1dc41aaaad646ee2ce53482289715ac9';
 if (digest !== expectedDigest) throw new Error(`Archive Infection Survival corrompue (SHA-256 ${digest})`);
 
 const archivePath = path.join(os.tmpdir(), 'flockogames-infection-runtime.tar.xz');
@@ -49,6 +49,9 @@ for (const required of [
     throw new Error('Fichier Infection Survival manquant après extraction : ' + required);
   }
 }
+// Modèles 3D (personnages + vraies armes), stockés tels quels à côté de l'archive
+const assetsDir = path.join(root, 'infection-assets');
+if (fs.existsSync(assetsDir)) fs.cpSync(assetsDir, path.join(targetDir, 'public'), { recursive: true });
 const manifest = JSON.parse(fs.readFileSync(path.join(targetDir, 'package.json'), 'utf8'));
 if (manifest.type !== 'module') throw new Error('Le runtime Infection doit conserver son package.json ESM');
 const patchScript = path.resolve(root, '../..', 'tools', 'patch-foot-runtime.cjs');

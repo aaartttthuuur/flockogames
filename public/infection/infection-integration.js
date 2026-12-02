@@ -37,7 +37,7 @@ async function attachInfection({ app, server }) {
 
   const lobby = new Lobby();
   const foot = new FootHub();
-  const infectionWss = new WebSocketServer({ noServer: true, maxPayload: 8 * 1024 });
+  const infectionWss = new WebSocketServer({ noServer: true, maxPayload: 48 * 1024 });   // skins importés (images ≤ 42 Ko)
   const footWss = new WebSocketServer({ noServer: true, maxPayload: 700 * 1024 });
 
   infectionWss.on('connection', (ws) => {

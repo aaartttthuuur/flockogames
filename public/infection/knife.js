@@ -103,6 +103,7 @@
   }
 
   window.addEventListener('keydown', (event) => {
+    if (window.__game && window.__game.sp) return;      // mode Spike : le jeu a son propre couteau 3D (touche 3)
     if ((event.code === 'Digit1' || event.code === 'Numpad1' || event.key === '1') && !event.repeat) {
       if (event.target?.closest?.('input,textarea,select,[contenteditable="true"]')) return;
       equip(!equipped);

@@ -33,11 +33,11 @@ app.use((req, res, next) => {
     'X-Frame-Options': 'DENY',
     'Content-Security-Policy': [
       "default-src 'self'",
-      "script-src 'self' 'unsafe-inline' https://unpkg.com",
+      "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://unpkg.com",   // WebAssembly : décompression des modèles 3D (meshopt)
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
       "font-src 'self' https://fonts.gstatic.com data:",
       "img-src 'self' data: blob: https:",
-      "connect-src 'self' https: ws: wss:",
+      "connect-src 'self' https: ws: wss: blob: data:",   // blob: : textures des modèles 3D
       "worker-src 'self' blob:",
       "frame-ancestors 'none'",
       "base-uri 'none'",
