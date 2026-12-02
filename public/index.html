@@ -29,9 +29,20 @@
 
   <main>
     <h1>À toi de <em>jouer</em></h1>
+    <section class="home-tools" aria-label="Rechercher un jeu">
+      <label class="sr-only" for="gameSearch">Rechercher parmi les jeux</label>
+      <input id="gameSearch" type="search" placeholder="Rechercher un jeu..." autocomplete="off">
+      <div class="home-filters" role="group" aria-label="Filtrer par catégorie">
+        <button type="button" class="home-filter is-active" data-home-filter="all" aria-pressed="true">Tous</button>
+        <button type="button" class="home-filter" data-home-filter="cards" aria-pressed="false">Cartes</button>
+        <button type="button" class="home-filter" data-home-filter="market" aria-pressed="false">Simulation</button>
+        <button type="button" class="home-filter" data-home-filter="action" aria-pressed="false">Action</button>
+      </div>
+      <span class="home-results" id="homeResults" aria-live="polite">4 jeux disponibles</span>
+    </section>
     <section class="games" aria-label="Choisir un jeu">
 
-      <a class="card jack" href="/jack/" aria-label="FlockoJack : blackjack et poker">
+      <a class="card jack" data-category="cards" href="/jack/" aria-label="FlockoJack : blackjack et poker">
         <div class="tile"><svg viewBox="0 0 64 64"><defs><linearGradient id="gc" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe27a"/><stop offset="1" stop-color="#ff9f1c"/></linearGradient></defs>
 <g transform="translate(24 30) rotate(-14)"><rect x="-13" y="-19" width="26" height="38" rx="5" fill="#fff"/><path transform="translate(0 -1)" d="M0-9C-12 0-11 9-5 9c2 0 3.500-1 4-2 0 3-1 5-3 6h8c-2-1-3-3-3-6 .5 1 2 2 4 2 6 0 7-9-5-18Z" fill="#1e1b4b"/><circle cx="-8" cy="-13" r="2" fill="#1e1b4b"/></g>
 <g transform="translate(38 30) rotate(12)"><rect x="-13" y="-19" width="26" height="38" rx="5" fill="#fff" stroke="#e5e7eb"/><path transform="translate(0 0)" d="M0 10C-15-1-9-12 0-5 9-12 15-1 0 10Z" fill="#f43f5e"/><circle cx="-8" cy="-13" r="2" fill="#f43f5e"/></g>
@@ -41,7 +52,7 @@
         <span class="go">Jouer</span>
       </a>
 
-      <a class="card bourse" href="/bourse/" aria-label="Flocko Bourse : trading">
+      <a class="card bourse" data-category="market" href="/bourse/" aria-label="Flocko Bourse : trading">
         <div class="tile"><svg viewBox="0 0 64 64"><defs><linearGradient id="ga" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#facc15"/><stop offset="1" stop-color="#fb923c"/></linearGradient></defs>
 <rect x="8" y="40" width="10" height="16" rx="2.500" fill="#fb7185"/><path d="M13 34v28" stroke="#fb7185" stroke-width="3" stroke-linecap="round"/>
 <rect x="27" y="28" width="10" height="22" rx="2.500" fill="#69d5ff"/><path d="M32 20v38" stroke="#69d5ff" stroke-width="3" stroke-linecap="round"/>
@@ -52,7 +63,7 @@
         <span class="go">Trader</span>
       </a>
 
-      <a class="card infection" href="/infection/" aria-label="Infection Survival : FPS">
+      <a class="card infection" data-category="action" href="/infection/" aria-label="Infection Survival : FPS">
         <div class="tile"><svg viewBox="0 0 64 64"><defs><radialGradient id="gv" cx=".35" cy=".3"><stop offset="0" stop-color="#d9f99d"/><stop offset="1" stop-color="#3655ab"/></radialGradient></defs>
 <g stroke="#60d4ff" stroke-width="4" stroke-linecap="round"><path d="M32 6v12M32 46v12M6 32h12M46 32h12M14 14l8 8M42 42l8 8M50 14l-8 8M22 42l-8 8"/></g>
 <g fill="#e879f9"><circle cx="32" cy="6" r="4.500"/><circle cx="32" cy="58" r="4.500"/><circle cx="6" cy="32" r="4.500"/><circle cx="58" cy="32" r="4.500"/><circle cx="14" cy="14" r="4.500"/><circle cx="50" cy="50" r="4.500"/><circle cx="50" cy="14" r="4.500"/><circle cx="14" cy="50" r="4.500"/></g>
@@ -62,7 +73,7 @@
         <span class="go">Survivre</span>
       </a>
 
-      <a class="card foot" href="/infection/foot/" aria-label="FlockoBall : football">
+      <a class="card foot" data-category="action" href="/infection/foot/" aria-label="FlockoBall : football">
         <div class="tile"><svg viewBox="0 0 64 64"><defs><clipPath id="cb"><circle cx="32" cy="30" r="22"/></clipPath><radialGradient id="gb" cx=".35" cy=".3"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#d1d5db"/></radialGradient></defs>
 <ellipse cx="32" cy="57" rx="20" ry="4.500" fill="#8b5cf6"/><ellipse cx="32" cy="57" rx="13" ry="2.500" fill="#69d5ff"/>
 <circle cx="32" cy="30" r="22" fill="url(#gb)"/>
@@ -76,5 +87,6 @@
     </section>
   </main>
   <footer>Jetons virtuels · Aucun argent réel</footer>
+  <script src="/home-ux.js" defer></script>
 </body>
 </html>
