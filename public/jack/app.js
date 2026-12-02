@@ -225,7 +225,7 @@
     return best;
   }
 
-  function estimatePokerOdds(hole, board, opponentCount, iterations = 700) {
+  function estimatePokerOdds(hole, board, opponentCount, iterations = 240) {
     if (!hole || hole.length !== 2 || opponentCount < 1) return { win:100, equity:100, tie:0 };
     const known = new Set([...hole,...board].map(c => c.r + c.s));
     const baseDeck = [];
@@ -285,7 +285,11 @@
     const key = [s.round, mine.holeCards.map(c=>c.r+c.s).join(','), board.map(c=>c.r+c.s).join(','), rivals.length].join('|');
     if (oddsCache.key !== key) {
       oddsCache.key = key;
-      oddsCache.value = estimatePokerOdds(mine.holeCards, board, rivals.length);
+      // Les simulations synchrones sont limitées sur tactile pour éviter
+      // de bloquer le thread d'interface des téléphones.
+      const touchDevice = (navigator.maxTouchPoints || 0) > 0 ||
+        (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+      oddsCache.value = estimatePokerOdds(mine.holeCards, board, rivals.length, touchDevice ? 70 : 240);
     }
     const odds = oddsCache.value;
     panel.classList.remove('hidden');
