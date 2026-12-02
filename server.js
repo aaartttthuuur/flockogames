@@ -78,9 +78,10 @@ app.use('/bourse-api', (req, res) => {
   req.pipe(upstream);
 });
 
-app.use(express.static(path.join(__dirname, 'public'), { maxAge: '1h', etag: true }));
-// Attend que les modules ESM du jeu soient prêts avant d'ajouter la route 404 et d'écouter le port.
+// Les routes Infection doivent être enregistrées avant le serveur statique global :
+// /infection/ doit passer par l'injection du HUD couteau.
 const infectionReady = attachInfection({ app, server }).then((runtime) => {
+  app.use(express.static(path.join(__dirname, 'public'), { maxAge: '1h', etag: true }));
   app.use((_req, res) => res.status(404).type('text').send('Introuvable'));
   return runtime;
 });
