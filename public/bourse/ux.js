@@ -82,7 +82,7 @@
     function sync() {
       const min = toNumber(input.min, 0);
       let max = toNumber(input.max, kind === 'trade-amount' ? 10000 : 1000000);
-      if (kind === 'trade-amount') max = Math.min(100000, Math.max(1000, toNumber(input.value, 100) * 2, max));
+      if (kind === 'trade-amount') max = 100000;
       if (max <= min) max = min + 1;
       range.min = String(min); range.max = String(max);
       range.disabled = input.disabled;
@@ -120,8 +120,17 @@
       if (buttons) buttons.insertAdjacentElement('beforebegin', summary);
       else card.append(summary);
     }
+    if (!summary.querySelector('span')) {
+      summary.replaceChildren();
+      const label = document.createElement('span');
+      label.textContent = 'Exposition simulée';
+      const value = document.createElement('strong');
+      summary.append(label, value);
+    }
     const exposure = toNumber(amount.value, 0) * toNumber(leverage.value, 1);
-    summary.innerHTML = '<span>Exposition simulée</span><strong>' + money(exposure) + '</strong>';
+    const value = summary.querySelector('strong');
+    const nextValue = money(exposure);
+    if (value.textContent !== nextValue) value.textContent = nextValue;
     summary.title = 'Valeur notionnelle indicative : mise × levier. Les gains et pertes évoluent avec le marché.';
   }
 
