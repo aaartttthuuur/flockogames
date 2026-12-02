@@ -25,7 +25,6 @@
     if (down) pressed.add(code); else pressed.delete(code);
     const keyName = ({KeyW:'w',KeyA:'a',KeyS:'s',KeyD:'d',Space:' ',ShiftLeft:'Shift',KeyR:'r',KeyE:'e',ArrowUp:'ArrowUp',ArrowDown:'ArrowDown',ArrowLeft:'ArrowLeft',ArrowRight:'ArrowRight'})[code] || code;
     const event = new KeyboardEvent(down ? 'keydown' : 'keyup', {key:keyName,code,bubbles:true,cancelable:true});
-    window.dispatchEvent(event);
     document.dispatchEvent(event);
   }
   function bindHold(element, code) {
