@@ -5,6 +5,8 @@
 
   const style = document.createElement('style');
   style.textContent = [
+    '#infection-knife-hint{position:fixed;z-index:10000;left:18px;bottom:18px;padding:9px 13px;border:1px solid rgba(255,255,255,.22);border-radius:8px;background:rgba(8,12,18,.82);color:#fff;font:600 12px/1.2 system-ui,sans-serif;letter-spacing:.04em;pointer-events:none;backdrop-filter:blur(8px);text-shadow:0 1px 2px #000}',
+    '#infection-knife-hint strong{color:#f5c46b;margin-right:6px}',
     '#infection-held-knife{position:fixed;z-index:9998;right:max(2vw,18px);bottom:-3vh;width:clamp(190px,25vw,390px);height:clamp(250px,37vw,470px);pointer-events:none;transform-origin:78% 88%;filter:drop-shadow(0 18px 15px rgba(0,0,0,.42));animation:infectionKnifeIdle 3.2s ease-in-out infinite;will-change:transform;opacity:0;visibility:hidden;transition:opacity .12s ease,visibility .12s ease}',
     '#infection-held-knife.is-equipped{opacity:1;visibility:visible}',
     '#infection-held-knife svg{width:100%;height:100%;overflow:visible}',
@@ -19,8 +21,13 @@
     '@keyframes infectionKnifeSlash{0%{transform:translate(0,0) rotate(0) scale(1)}35%{transform:translate(-42px,38px) rotate(-27deg) scale(1.06)}100%{transform:translate(16px,-20px) rotate(13deg) scale(.98)}}',
     '@media(max-width:650px){#infection-held-knife{right:-12px;bottom:-6vh;width:210px;height:270px}}',
     '@media(prefers-reduced-motion:reduce){#infection-held-knife{animation:none}}'
-  ].join('\\n');
+  ].join('\n');
   document.head.appendChild(style);
+
+  const hint = document.createElement('div');
+  hint.id = 'infection-knife-hint';
+  hint.innerHTML = '<strong>1</strong> COUTEAU : RANGÉ';
+  document.body.appendChild(hint);
 
   const weapon = document.createElement('div');
   weapon.id = 'infection-held-knife';
@@ -29,9 +36,8 @@
   document.body.appendChild(weapon);
 
   let equipped = false;
-  let reset;
+  let slashTimer;
   const boosted = new Map();
-  const SPEED_MULTIPLIER = 1.25;
   const speedKey = /^(walkSpeed|moveSpeed|movementSpeed|runSpeed|maxSpeed|speed)$/i;
   const ownerKey = /(player|character|movement|controller|controls|motor)/i;
 
@@ -56,14 +62,14 @@
         let child;
         try { child = value[key]; } catch { continue; }
         if (speedKey.test(key) && typeof child === 'number' && Number.isFinite(child) && child > 0.1 && child < 20) {
-          if (!boosted.has(value) || !boosted.get(value).has(key)) {
-            let entries = boosted.get(value);
-            if (!entries) { entries = new Map(); boosted.set(value, entries); }
+          let entries = boosted.get(value);
+          if (!entries) { entries = new Map(); boosted.set(value, entries); }
+          if (!entries.has(key)) {
             entries.set(key, child);
-            try { value[key] = child * SPEED_MULTIPLIER; } catch {}
+            try { value[key] = child * 1.25; } catch {}
           }
-        } else if (depth < 3 && child && (typeof child === 'object' || typeof child === 'function')) {
-          if (ownerKey.test(key) || depth < 1) queue.push({ value: child, depth: depth + 1 });
+        } else if (depth < 3 && child && (typeof child === 'object' || typeof child === 'function') && (ownerKey.test(key) || depth < 1)) {
+          queue.push({ value: child, depth: depth + 1 });
         }
       }
     }
@@ -81,41 +87,42 @@
   function equip(value) {
     equipped = value;
     weapon.classList.toggle('is-equipped', equipped);
+    hint.innerHTML = '<strong>1</strong> COUTEAU : ' + (equipped ? 'ÉQUIPÉ' : 'RANGÉ');
+    hint.style.borderColor = equipped ? 'rgba(245,196,107,.8)' : 'rgba(255,255,255,.22)';
     if (equipped) scanMovementSpeed();
     else restoreMovementSpeed();
   }
 
-  const slash = () => {
+  function slash() {
     if (!equipped) return;
     weapon.classList.remove('is-slashing');
     void weapon.offsetWidth;
     weapon.classList.add('is-slashing');
-    clearTimeout(reset);
-    reset = setTimeout(() => weapon.classList.remove('is-slashing'), 380);
-  };
+    clearTimeout(slashTimer);
+    slashTimer = setTimeout(() => weapon.classList.remove('is-slashing'), 380);
+  }
 
   window.addEventListener('keydown', (event) => {
-    if (event.code === 'Digit1' || event.code === 'Numpad1') {
-      if (event.repeat || event.target.closest?.('input,textarea,select,[contenteditable="true"]')) return;
+    if ((event.code === 'Digit1' || event.code === 'Numpad1' || event.key === '1') && !event.repeat) {
+      if (event.target?.closest?.('input,textarea,select,[contenteditable="true"]')) return;
       equip(!equipped);
       event.preventDefault();
+      event.stopImmediatePropagation();
       return;
     }
-    if (event.code === 'KeyF' && !event.repeat) slash();
-  });
+    if ((event.code === 'KeyF' || event.key?.toLowerCase() === 'f') && !event.repeat) slash();
+  }, true);
+
   window.addEventListener('pointerdown', (event) => {
     if (event.button !== 0 || !equipped) return;
-    if (event.target.closest && event.target.closest('button,input,textarea,select,a,[role="button"]')) return;
+    if (event.target?.closest?.('button,input,textarea,select,a,[role="button"]')) return;
     slash();
-  }, { passive: true });
+  }, true);
 
-  // Certains contrôleurs sont créés après le chargement du HUD : rescanner brièvement.
-  const scanTimer = setInterval(() => {
-    if (!equipped) return;
-    scanMovementSpeed();
-  }, 500);
+  const scanTimer = setInterval(() => { if (equipped) scanMovementSpeed(); }, 500);
   window.addEventListener('beforeunload', () => {
     clearInterval(scanTimer);
+    clearTimeout(slashTimer);
     restoreMovementSpeed();
   }, { once: true });
 })();
