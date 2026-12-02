@@ -30,6 +30,14 @@
       });
       host.append(button);
     });
+    const fieldLabel = select.labels?.[0];
+    if (fieldLabel) {
+      if (!fieldLabel.id) fieldLabel.id = 'ux-label-' + select.id;
+      host.setAttribute('aria-labelledby', fieldLabel.id);
+      fieldLabel.removeAttribute('for');
+    }
+    select.setAttribute('aria-hidden', 'true');
+    select.tabIndex = -1;
     select.classList.add('ux-source');
     select.insertAdjacentElement('afterend', host);
     select.dataset.uxEnhanced = 'segment';
