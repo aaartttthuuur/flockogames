@@ -15,6 +15,34 @@ async function attachInfection({ app, server }) {
   ]);
 
   // (l'ancien couteau 2D injecté par-dessus le jeu a été retiré : le jeu a son propre couteau 3D)
+
+  // Adaptation mobile commune aux pages Infection Survival et FlockoBall.
+  // Les pages HTML sont servies après injection, sans modifier l'archive runtime.
+  app.use('/infection', (req, res, next) => {
+    let requestPath;
+    try { requestPath = decodeURIComponent(req.path || '/'); } catch { return next(); }
+    if (path.extname(requestPath) && path.extname(requestPath).toLowerCase() !== '.html') return next();
+    let file = path.resolve(publicDir, '.' + requestPath);
+    if (!file.startsWith(publicDir + path.sep) && file !== publicDir) return next();
+    fs.stat(file, (statError, stat) => {
+      if (statError) return next();
+      if (stat.isDirectory()) file = path.join(file, 'index.html');
+      if (path.extname(file).toLowerCase() !== '.html') return next();
+      fs.readFile(file, 'utf8', (readError, html) => {
+        if (readError) return next();
+        const head = '<link rel="stylesheet" href="/mobile.css?v=1">';
+        const script = '<script src="/mobile-ux.js?v=1" defer></script>';
+        if (!html.includes('/mobile.css?v=1')) {
+          html = html.includes('</head>') ? html.replace('</head>', head + '</head>') : html;
+        }
+        if (!html.includes('/mobile-ux.js?v=1')) {
+          html = html.includes('</body>') ? html.replace('</body>', script + '</body>') : html + script;
+        }
+        res.set('Cache-Control', 'no-store, max-age=0');
+        res.type('html').send(html);
+      });
+    });
+  });
   app.use('/infection/shared', express.static(path.join(root, 'shared'), { maxAge: '1h', etag: true }));
   const appRoot = path.resolve(__dirname, '../..');
   app.use('/infection/vendor', express.static(path.join(appRoot, 'node_modules', 'three', 'build'), { maxAge: '1d', etag: true }));
