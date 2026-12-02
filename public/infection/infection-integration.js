@@ -31,9 +31,15 @@ async function attachInfection({ app, server }) {
       fs.readFile(file, 'utf8', (readError, html) => {
         if (readError) return next();
         const head = '<link rel="stylesheet" href="/mobile.css?v=1">';
+        // Ce script classique doit être chargé dans le head, avant les modules du moteur :
+        // il adapte l'écran initial qui attend normalement Pointer Lock (souris).
+        const pointerLock = '<script src="/mobile-pointerlock.js?v=1"></script>';
         const script = '<script src="/mobile-ux.js?v=1" defer></script>';
         if (!html.includes('/mobile.css?v=1')) {
           html = html.includes('</head>') ? html.replace('</head>', head + '</head>') : html;
+        }
+        if (!html.includes('/mobile-pointerlock.js?v=1')) {
+          html = html.includes('</head>') ? html.replace('</head>', pointerLock + '</head>') : pointerLock + html;
         }
         if (!html.includes('/mobile-ux.js?v=1')) {
           html = html.includes('</body>') ? html.replace('</body>', script + '</body>') : html + script;
