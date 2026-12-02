@@ -424,6 +424,7 @@
     $('restart').classList.toggle('hidden', !(s.phase === 'finished' && host));
     $('restart').textContent = isPoker ? 'Main suivante' : 'Nouvelle manche';
     $('waithost').classList.toggle('hidden', host || s.phase === 'playing');
+    window.FlockoJackUX?.sync();
 
     turnEndsAt = s.turnLeftMs != null ? performance.now() + s.turnLeftMs : null;
     updateTimer();
@@ -522,6 +523,7 @@
       const amount = Number(btn.dataset.bet);
       $('bet').value = amount;
       socket.emit('bet', amount);
+      window.FlockoJackUX?.sync();
     };
   });
 
