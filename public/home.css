@@ -58,3 +58,26 @@ body::after{
 header,main,footer{position:relative;z-index:1}
 @keyframes flockoPan{from{transform:scale(1.035) translate3d(-.5%,0,0)}to{transform:scale(1.09) translate3d(.5%,-.4%,0)}}
 @media(prefers-reduced-motion:reduce){body::before{animation:none}}
+
+
+/* FLOCKOGAMES HOME UX */
+.sr-only{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.home-tools{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 22px}
+#gameSearch{flex:1 1 220px;min-width:180px;max-width:330px;padding:11px 14px;border:1px solid #ffffff24;border-radius:10px;background:#11152dce;color:#f4f3ff;font:500 13px Outfit,system-ui,sans-serif;outline:none}
+#gameSearch::placeholder{color:#8f95b7}
+#gameSearch:focus-visible{border-color:#a994ff;box-shadow:0 0 0 3px #a994ff28}
+.home-filters{display:flex;gap:6px;flex-wrap:wrap}
+.home-filter{min-height:36px;padding:8px 13px;border:1px solid #ffffff20;border-radius:999px;background:#151832a8;color:#a6a9c8;font:700 11px Outfit,system-ui,sans-serif;cursor:pointer;transition:background .16s,border-color .16s,color .16s}
+.home-filter:hover{border-color:#9b8cff;color:#fff}
+.home-filter.is-active{border-color:#9b8cff;background:linear-gradient(120deg,#5b4ca0,#41366d);color:#fff;box-shadow:0 0 18px #9277ff25}
+.home-results{margin-left:auto;color:#888fb0;font-size:10px;font-weight:600;white-space:nowrap}
+.games .card[hidden]{display:none!important}
+.games .card{transition:transform .2s ease,opacity .2s ease}
+.games .card:focus-visible{outline:2px solid #a994ff;outline-offset:4px}
+@media(max-width:620px){
+ .home-tools{display:grid;grid-template-columns:1fr;gap:8px;margin-bottom:16px}
+ #gameSearch{width:100%;max-width:none}
+ .home-filters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+ .home-filter{padding:7px 5px;font-size:10px}
+ .home-results{margin-left:0}
+}
