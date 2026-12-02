@@ -1,0 +1,17 @@
+# Dependencies
+node_modules/
+
+# Local secrets and environment
+.env
+.env.*
+!.env.example
+
+# Runtime output and generated assets
+public/infection/infection-runtime/
+coverage/
+*.log
+*.tmp
+
+# Operating-system files
+.DS_Store
+Thumbs.db

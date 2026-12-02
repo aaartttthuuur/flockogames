@@ -1,6 +1,6 @@
 # FlockoGames
 
-Plateforme multijeux réunissant FlockoJack (Blackjack et Texas Hold'em) et Flocko Bourse.
+Plateforme multijeux réunissant FlockoJack (Blackjack et Texas Hold'em), Flocko Bourse, Infection Survival et FlockoBall.
 
 ## Déploiement unique
 - URL : https://flockogames.onrender.com
@@ -38,3 +38,18 @@ Le moteur de jeu conserve les salons en mémoire : ils sont réinitialisés lors
 Sur Windows, lance `host-flocko-foot.bat` à la racine du dépôt. Ouvre sur le PC hôte l'une des adresses LAN affichées (pas `localhost`) puis partage le lien du salon aux joueurs du même réseau. En ligne de commande : `npm run host:foot:local`. Les détails et limites réseau sont dans [HOST-LOCAL-FLOCKO-FOOT.md](HOST-LOCAL-FLOCKO-FOOT.md).
 
 Le mode local sort les parties du serveur Render, force les snapshots à 60 Hz et active TCP_NODELAY. Le jeu affiche le RTT réellement mesuré : aucune liaison réseau ne garantit un ping de 0 ms.
+
+
+## Routes
+- `/infection/` : Infection Survival / Spike.
+- `/infection/foot/` : FlockoBall, football multijoueur.
+
+## Structure du dépôt
+- `public/index.html` et `public/home.css` : accueil et ses styles.
+- `public/assets/` : illustrations et fonds animés.
+- `public/jack/` : interface et client FlockoJack, dont son thème.
+- `public/bourse/` : interface Flocko Bourse.
+- `public/infection/` : intégration FPS et FlockoBall.
+- `lib/` : logique des salons et moteurs de jeu.
+- `tools/` : scripts de préparation et d’hébergement local.
+- `test/` : tests du serveur et des moteurs.

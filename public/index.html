@@ -3,109 +3,78 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#090b18">
-  <meta name="description" content="FlockoGames : poker, blackjack, trading, FPS Infection et football multijoueur.">
-  <title>FlockoGames — Le club multijeux</title>
+  <meta name="theme-color" content="#0b0820">
+  <meta name="description" content="FlockoGames : poker, blackjack, trading, FPS et football multijoueur.">
+  <title>FlockoGames</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/home.css">
 </head>
 <body>
-  <div class="ambient ambient-one" aria-hidden="true"></div>
-  <div class="ambient ambient-two" aria-hidden="true"></div>
+  <div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
   <header>
-    <a class="brand" href="/"><span class="brand-mark">F</span> FLOCKO<span>GAMES</span></a>
-    <div class="live"><i></i> CLUB EN LIGNE</div>
+    <a class="brand" href="/" aria-label="FlockoGames">
+      <svg class="logo" viewBox="0 0 48 48" aria-hidden="true">
+        <defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff5fa2"/><stop offset="1" stop-color="#7c5cff"/></linearGradient></defs>
+        <rect width="48" height="48" rx="14" fill="url(#lg)"/>
+        <path d="M17 35V13h16M17 24h11" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+        <circle cx="35" cy="33" r="3.5" fill="#ffe27a"/>
+      </svg>
+      <span>Flocko<b>Games</b></span>
+    </a>
+    <div class="live"><i></i>En ligne</div>
   </header>
+
   <main>
-    <section class="hero">
-      <div class="eyebrow">UN SEUL CLUB · QUATRE UNIVERS</div>
-      <h1>Choisis ton<br><em>terrain de jeu.</em></h1>
-      <p>Une table entre amis, les marchés en direct, une zone de survie ou un match. Choisis ton univers et lance la partie.</p>
-    </section>
-
+    <h1>À toi de <em>jouer</em></h1>
     <section class="games" aria-label="Choisir un jeu">
-      <a class="game-card casino" href="/jack/" aria-label="Jouer à FlockoJack, blackjack et poker">
-        <span class="game-icon-shell" aria-hidden="true">
-          <svg viewBox="0 0 120 120" class="game-icon" fill="none">
-            <rect x="22" y="18" width="57" height="78" rx="9" transform="rotate(-13 22 18)" stroke="currentColor" stroke-width="3"/>
-            <rect x="44" y="23" width="57" height="78" rx="9" transform="rotate(10 44 23)" stroke="currentColor" stroke-width="3"/>
-            <path d="M73 49c-6-12-19-4-15 5 2 4 7 8 15 16 8-8 13-12 15-16 4-9-9-17-15-5Z" fill="currentColor" opacity=".95"/>
-            <path d="M58 34h8m-4-4v8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-          </svg>
-        </span>
-        <span class="game-copy">
-          <span class="game-kicker">BLACKJACK · TEXAS HOLD’EM</span>
-          <strong class="game-title">FlockoJack</strong>
-          <span class="game-description">Monte ta table, mise tes jetons virtuels et joue au poker ou au blackjack avec tes amis.</span>
-          <span class="game-action">Entrer dans le club <b>↗</b></span>
-        </span>
-        <span class="game-index">01</span>
+
+      <a class="card jack" href="/jack/" aria-label="FlockoJack : blackjack et poker">
+        <div class="tile"><svg viewBox="0 0 64 64"><defs><linearGradient id="gc" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe27a"/><stop offset="1" stop-color="#ff9f1c"/></linearGradient></defs>
+<g transform="translate(24 30) rotate(-14)"><rect x="-13" y="-19" width="26" height="38" rx="5" fill="#fff"/><path transform="translate(0 -1)" d="M0-9C-12 0-11 9-5 9c2 0 3.500-1 4-2 0 3-1 5-3 6h8c-2-1-3-3-3-6 .5 1 2 2 4 2 6 0 7-9-5-18Z" fill="#1e1b4b"/><circle cx="-8" cy="-13" r="2" fill="#1e1b4b"/></g>
+<g transform="translate(38 30) rotate(12)"><rect x="-13" y="-19" width="26" height="38" rx="5" fill="#fff" stroke="#e5e7eb"/><path transform="translate(0 0)" d="M0 10C-15-1-9-12 0-5 9-12 15-1 0 10Z" fill="#f43f5e"/><circle cx="-8" cy="-13" r="2" fill="#f43f5e"/></g>
+<circle cx="47" cy="47" r="11" fill="url(#gc)" stroke="#fff" stroke-width="2"/><circle cx="47" cy="47" r="6.500" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="3 2.500"/><circle cx="47" cy="47" r="2.500" fill="#fff"/></svg></div>
+        <h2>FlockoJack</h2>
+        <p class="tags"><span>♠ Blackjack</span><span>♥ Poker</span></p>
+        <span class="go">Jouer</span>
       </a>
 
-      <a class="game-card market" href="/bourse/" aria-label="Jouer à Flocko Bourse, simulation de trading">
-        <span class="game-icon-shell" aria-hidden="true">
-          <svg viewBox="0 0 120 120" class="game-icon" fill="none">
-            <path d="M17 99V20M17 99h88" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
-            <rect x="29" y="68" width="12" height="25" rx="2" fill="currentColor" opacity=".55"/>
-            <rect x="49" y="52" width="12" height="41" rx="2" fill="currentColor" opacity=".7"/>
-            <rect x="69" y="37" width="12" height="56" rx="2" fill="currentColor" opacity=".82"/>
-            <rect x="89" y="21" width="12" height="72" rx="2" fill="currentColor"/>
-            <path d="m25 54 24-19 18 7 31-27m-13 0h13v13" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
-          </svg>
-        </span>
-        <span class="game-copy">
-          <span class="game-kicker">TRADING · MARCHÉS CRYPTO</span>
-          <strong class="game-title">Flocko Bourse</strong>
-          <span class="game-description">Prends position sur les cours réels, gère ton portefeuille virtuel et défie les autres traders.</span>
-          <span class="game-action">Accéder aux marchés <b>↗</b></span>
-        </span>
-        <span class="game-index">02</span>
+      <a class="card bourse" href="/bourse/" aria-label="Flocko Bourse : trading">
+        <div class="tile"><svg viewBox="0 0 64 64"><defs><linearGradient id="ga" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#facc15"/><stop offset="1" stop-color="#fb923c"/></linearGradient></defs>
+<rect x="8" y="40" width="10" height="16" rx="2.500" fill="#fb7185"/><path d="M13 34v28" stroke="#fb7185" stroke-width="3" stroke-linecap="round"/>
+<rect x="27" y="28" width="10" height="22" rx="2.500" fill="#69d5ff"/><path d="M32 20v38" stroke="#69d5ff" stroke-width="3" stroke-linecap="round"/>
+<rect x="46" y="14" width="10" height="26" rx="2.500" fill="#22d3ee"/><path d="M51 8v40" stroke="#22d3ee" stroke-width="3" stroke-linecap="round"/>
+<path d="M8 36 26 22l9 6 19-18" fill="none" stroke="url(#ga)" stroke-width="4.500" stroke-linecap="round" stroke-linejoin="round"/><path d="M44 8h12v12z" fill="#fb923c"/></svg></div>
+        <h2>Flocko Bourse</h2>
+        <p class="tags"><span>₿ Crypto</span><span>▲ Live</span></p>
+        <span class="go">Trader</span>
       </a>
 
-      <a class="game-card infection" href="/infection/" aria-label="Jouer à Infection Survival, FPS multijoueur">
-        <span class="game-icon-shell" aria-hidden="true">
-          <svg viewBox="0 0 120 120" class="game-icon" fill="none">
-            <circle cx="60" cy="60" r="36" stroke="currentColor" stroke-width="3"/>
-            <circle cx="60" cy="60" r="13" stroke="currentColor" stroke-width="3"/>
-            <path d="M60 7v24m0 58v24M7 60h24m58 0h24M22 22l17 17m42 42 17 17m0-76L81 39M39 81 22 98" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
-            <circle cx="60" cy="60" r="4" fill="currentColor"/>
-          </svg>
-        </span>
-        <span class="game-copy">
-          <span class="game-kicker">FPS · SURVIVAL · SPIKE</span>
-          <strong class="game-title">Infection Survival</strong>
-          <span class="game-description">Forme ton équipe, tiens ta position et survis aux adversaires dans plusieurs modes et cartes.</span>
-          <span class="game-action">Entrer en zone <b>↗</b></span>
-        </span>
-        <span class="game-index">03</span>
+      <a class="card infection" href="/infection/" aria-label="Infection Survival : FPS">
+        <div class="tile"><svg viewBox="0 0 64 64"><defs><radialGradient id="gv" cx=".35" cy=".3"><stop offset="0" stop-color="#d9f99d"/><stop offset="1" stop-color="#3655ab"/></radialGradient></defs>
+<g stroke="#60d4ff" stroke-width="4" stroke-linecap="round"><path d="M32 6v12M32 46v12M6 32h12M46 32h12M14 14l8 8M42 42l8 8M50 14l-8 8M22 42l-8 8"/></g>
+<g fill="#e879f9"><circle cx="32" cy="6" r="4.500"/><circle cx="32" cy="58" r="4.500"/><circle cx="6" cy="32" r="4.500"/><circle cx="58" cy="32" r="4.500"/><circle cx="14" cy="14" r="4.500"/><circle cx="50" cy="50" r="4.500"/><circle cx="50" cy="14" r="4.500"/><circle cx="14" cy="50" r="4.500"/></g>
+<circle cx="32" cy="32" r="17" fill="url(#gv)"/><circle cx="26" cy="28" r="4.500" fill="#fff"/><circle cx="38" cy="28" r="4.500" fill="#fff"/><circle cx="27" cy="29" r="2.200" fill="#1e1b4b"/><circle cx="37" cy="29" r="2.200" fill="#1e1b4b"/><path d="M25 39q7-5 14 0" fill="none" stroke="#1e1b4b" stroke-width="2.500" stroke-linecap="round"/></svg></div>
+        <h2>Infection</h2>
+        <p class="tags"><span>◎ FPS</span><span>☣ Survie</span></p>
+        <span class="go">Survivre</span>
       </a>
 
-      <a class="game-card foot" href="/infection/foot/" aria-label="Jouer à FlockoBall, football multijoueur">
-        <span class="game-icon-shell" aria-hidden="true">
-          <svg viewBox="0 0 120 120" class="game-icon" fill="none">
-            <circle cx="60" cy="60" r="43" stroke="currentColor" stroke-width="3"/>
-            <path d="m60 35 17 12-6 20H49l-6-20 17-12Z" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/>
-            <path d="m60 35-2-17m19 29 18-7M71 67l12 16M49 67 37 83m6-36-17-7" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
-            <path d="m58 18-14-7m50 36 13-12m-24 64 1-17m-47 1 11-17m-29-19 17 4" stroke="currentColor" stroke-width="2" opacity=".7"/>
-          </svg>
-        </span>
-        <span class="game-copy">
-          <span class="game-kicker">FOOTBALL 2D · MULTIJOUEUR</span>
-          <strong class="game-title">FlockoBall</strong>
-          <span class="game-description">Crée un salon, compose les équipes et dispute des matchs de football en temps réel.</span>
-          <span class="game-action">Entrer sur le terrain <b>↗</b></span>
-        </span>
-        <span class="game-index">04</span>
+      <a class="card foot" href="/infection/foot/" aria-label="FlockoBall : football">
+        <div class="tile"><svg viewBox="0 0 64 64"><defs><clipPath id="cb"><circle cx="32" cy="30" r="22"/></clipPath><radialGradient id="gb" cx=".35" cy=".3"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#d1d5db"/></radialGradient></defs>
+<ellipse cx="32" cy="57" rx="20" ry="4.500" fill="#8b5cf6"/><ellipse cx="32" cy="57" rx="13" ry="2.500" fill="#69d5ff"/>
+<circle cx="32" cy="30" r="22" fill="url(#gb)"/>
+<g clip-path="url(#cb)" fill="#1e1b4b"><path d="M32 22l8 6-3 9H27l-3-9z"/><circle cx="32" cy="6" r="6"/><circle cx="55" cy="23" r="6"/><circle cx="46" cy="52" r="6"/><circle cx="18" cy="52" r="6"/><circle cx="9" cy="23" r="6"/></g>
+<path d="M32 22V10M40 28l12-5M37 37l8 14M27 37l-8 14M24 28 12 23" stroke="#1e1b4b" stroke-width="2" stroke-linecap="round"/><circle cx="32" cy="30" r="22" fill="none" stroke="#1e1b4b" stroke-width="2.500"/></svg></div>
+        <h2>FlockoBall</h2>
+        <p class="tags"><span>⚽ Foot 2D</span><span>👥 Multi</span></p>
+        <span class="go">Marquer</span>
       </a>
-    </section>
 
-    <section class="footer-note">
-      <span>FLOCKOGAMES</span><span>JEUX VIRTUELS · AUCUN ARGENT RÉEL</span>
     </section>
   </main>
-  <footer><span>FLOCKOGAMES</span><span>PLAY TOGETHER</span></footer>
+  <footer>Jetons virtuels · Aucun argent réel</footer>
 </body>
 </html>
