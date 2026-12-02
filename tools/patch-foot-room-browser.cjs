@@ -198,7 +198,8 @@ const clientRoomAdmin = [
   "  if (document.activeElement !== $('roomSlots')) $('roomSlots').value = room.maxPlayers || 12;",
   "  $('roomTitle').disabled = $('roomSlots').disabled = $('roomPassword').disabled = $('clearRoomPassword').disabled = !adminEnabled;",
   "  $('saveRoomSettings').disabled = !adminEnabled;",
-  "  $('roomPassword').placeholder = room.locked ? 'Mot de passe défini — vide = inchangé' : 'Aucun mot de passe';",\n  "  window.FlockoBallUX?.sync();"
+  "  $('roomPassword').placeholder = room.locked ? 'Mot de passe défini — vide = inchangé' : 'Aucun mot de passe';",
+  "  window.FlockoBallUX?.sync();"
 ].join('\n');
 
 const clientSettingsSave = [
