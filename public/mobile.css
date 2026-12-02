@@ -1,0 +1,182 @@
+/* FlockoGames — expérience mobile complète */
+:root{--mobile-safe-bottom:env(safe-area-inset-bottom,0px);--mobile-safe-top:env(safe-area-inset-top,0px)}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%;text-size-adjust:100%;overscroll-behavior-x:none}
+body{max-width:100%;overflow-x:hidden;padding-bottom:var(--mobile-safe-bottom)}
+button,a,input,select,textarea{touch-action:manipulation}
+button,a{ -webkit-tap-highlight-color:transparent }
+input,select,textarea{font-size:16px}
+img,svg,video,canvas{max-width:100%}
+:focus-visible{outline-offset:3px}
+@media(max-width:900px){
+  body{min-height:100svh}
+  button{min-height:42px}
+  .card,.panel{min-width:0}
+  /* Accueil */
+  body:has(>header .brand) main{width:100%;padding-left:clamp(14px,4vw,24px);padding-right:clamp(14px,4vw,24px)}
+  body:has(.games) header{padding:calc(12px + var(--mobile-safe-top)) 16px 12px}
+  body:has(.games) .brand{gap:9px;font-size:19px}
+  body:has(.games) .logo{width:36px;height:36px}
+  body:has(.games) h1{font-size:clamp(42px,11vw,64px);letter-spacing:-2px;margin-bottom:22px}
+  body:has(.games) .games{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  body:has(.games) .card{min-height:190px;padding:16px;border-radius:20px;gap:4px}
+  body:has(.games) .tile{width:64px;height:64px;padding:8px;border-radius:18px}
+  body:has(.games) .card h2{font-size:clamp(17px,4vw,23px);padding-top:12px;letter-spacing:-.4px}
+  body:has(.games) .tags{gap:5px;flex-wrap:wrap}
+  body:has(.games) .tags span{font-size:10px;padding:4px 7px}
+  body:has(.games) .go{position:static;align-self:flex-start;margin-top:8px;padding:7px 12px;font-size:12px}
+  body:has(.games) .home-tools{display:grid;grid-template-columns:1fr;gap:10px}
+  body:has(.games) #gameSearch{max-width:none;width:100%;min-height:46px}
+  body:has(.games) .home-filters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+  body:has(.games) .home-filter{min-height:40px;padding:7px 4px;font-size:11px}
+  body:has(.games) .home-results{margin:0}
+  body:has(.games) footer{padding:18px 12px calc(18px + var(--mobile-safe-bottom));text-align:center}
+  /* FlockoJack — lobby + table */
+  body:has(#gate) header{height:60px;padding:0 16px calc(0px + var(--mobile-safe-top))}
+  body:has(#gate) .brand{font-size:16px;letter-spacing:1px}
+  body:has(#gate) .mark{width:32px;height:32px}
+  body:has(#gate) .live{font-size:10px;padding:6px 9px}
+  body:has(#gate) main{padding:28px 14px calc(26px + var(--mobile-safe-bottom))}
+  body:has(#gate) .hero{margin-bottom:22px}
+  body:has(#gate) .eyebrow{font-size:10px;letter-spacing:2px;line-height:1.5}
+  body:has(#gate) h1{font-size:clamp(42px,12vw,60px);letter-spacing:-2px;margin:12px 0}
+  body:has(#gate) .hero p{font-size:14px;max-width:34ch}
+  body:has(#gate) .panel{padding:18px 15px;border-radius:20px}
+  body:has(#gate) .panel-head{gap:10px;margin-bottom:20px}
+  body:has(#gate) .panel h2{font-size:20px}
+  body:has(#gate) .chip{flex:none;width:38px;height:38px;border-radius:12px}
+  body:has(#gate) #name{min-height:48px}
+  body:has(#gate) .create-options{display:grid;grid-template-columns:1fr;gap:14px}
+  body:has(#gate) .create-options .field,body:has(#gate) .create-options select{width:100%;min-width:0}
+  body:has(#gate) .public-toggle{display:flex;align-items:center;gap:9px;line-height:1.4}
+  body:has(#gate) .actions{display:grid;grid-template-columns:1fr;gap:10px}
+  body:has(#gate) .actions>.primary{width:100%;min-height:50px}
+  body:has(#gate) .join{width:100%;min-width:0}
+  body:has(#gate) .join input{min-width:0;min-height:46px}
+  body:has(#gate) .join button{min-width:112px}
+  body:has(#gate) .public-head{gap:8px;align-items:center}
+  body:has(#gate) .public-filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  body:has(#gate) .filter-btn{padding:8px 5px;min-height:40px;font-size:12px}
+  body:has(#gate) .public-room-list{display:grid;grid-template-columns:1fr;gap:8px}
+  body:has(#gate) .public-room-card{padding:13px;border-radius:16px}
+  body:has(#gate) .table{width:100%}
+  body:has(#gate) .tabletop{align-items:flex-start;display:grid;grid-template-columns:1fr;gap:12px}
+  body:has(#gate) .tabletop h2{font-size:19px}
+  body:has(#gate) .toolbar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  body:has(#gate) .toolbar button{min-width:0;padding:9px 5px;font-size:11px}
+  body:has(#gate) .felt{min-height:0;padding:22px 10px 18px;border-width:6px;border-radius:26px}
+  body:has(#gate) .hand{gap:5px;min-height:62px;margin:9px 3px}
+  body:has(#gate) .playing-card{width:42px;height:60px;padding:5px;font-size:12px}
+  body:has(#gate) .playing-card .suit{font-size:16px}
+  body:has(#gate) .community-board{padding:8px 4px}
+  body:has(#gate) .seats{display:flex;justify-content:flex-start;flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;padding:4px 2px 12px;margin:16px -2px 0;scroll-snap-type:x proximity}
+  body:has(#gate) .seat{flex:0 0 min(76vw,230px);min-width:0;padding:10px;scroll-snap-align:start}
+  body:has(#gate) .seat .hand{flex-wrap:nowrap;overflow:visible}
+  body:has(#gate) .seat .playing-card{width:34px;height:48px;font-size:10px}
+  body:has(#gate) .controls{position:sticky;bottom:calc(6px + var(--mobile-safe-bottom));z-index:10;display:grid;grid-template-columns:1fr;gap:10px;margin:14px auto;padding:12px;border:1px solid #ffffff2b;border-radius:18px;background:rgba(13,10,38,.96);backdrop-filter:blur(16px);box-shadow:0 12px 34px #0009}
+  body:has(#gate) .betbox{display:grid;grid-template-columns:auto 1fr;gap:8px}
+  body:has(#gate) .betbox input{width:100%;min-height:44px}
+  body:has(#gate) .quickbets{grid-column:1/-1;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+  body:has(#gate) .quickbets button{padding:7px 3px;min-width:0}
+  body:has(#gate) .turnbox{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  body:has(#gate) .turnbox button{min-height:48px}
+  body:has(#gate) .poker-turnbox{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  body:has(#gate) .poker-turnbox>button{min-height:48px}
+  body:has(#gate) .raise-control{grid-column:1/-1;display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end}
+  body:has(#gate) .raise-control label{grid-column:1/-1}
+  body:has(#gate) .raise-control input{min-width:0;width:100%;min-height:44px}
+  body:has(#gate) .raise-control button{min-height:44px}
+  body:has(#gate) .raise-presets{grid-column:1/-1;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+  body:has(#gate) .raise-presets button{min-width:0;padding:7px 2px;font-size:11px}
+  body:has(#gate) .poker-reveal-hint{grid-column:1/-1}
+  body:has(#gate) .table-foot{font-size:9px;justify-content:center;text-align:center}
+  body:has(#gate) footer{height:auto;padding:16px 10px calc(16px + var(--mobile-safe-bottom));font-size:10px}
+  /* Bourse — navigation, portefeuille, trading terminal */
+  body:has(.trading-layout) .w{padding:calc(12px + var(--mobile-safe-top)) 12px calc(24px + var(--mobile-safe-bottom));width:100%}
+  body:has(.trading-layout) .arcade-header{align-items:flex-start;flex-wrap:wrap;gap:10px;padding-bottom:12px}
+  body:has(.trading-layout) .brand-lockup{min-width:0;flex:1}
+  body:has(.trading-layout) .brand-name{font-size:16px}
+  body:has(.trading-layout) .brand-symbol{width:38px;height:38px}
+  body:has(.trading-layout) .header-hud{order:3;width:100%;justify-content:flex-start}
+  body:has(.trading-layout) .top-actions{display:flex;max-width:100%;overflow-x:auto;flex-wrap:nowrap;justify-content:flex-start;padding:2px 1px 7px}
+  body:has(.trading-layout) .top-actions button{flex:0 0 auto;min-height:40px}
+  body:has(.trading-layout) .arcade-ticker-shell{margin-bottom:12px}
+  body:has(.trading-layout) .ticker-label{padding:9px;font-size:8px}
+  body:has(.trading-layout) .ticker-item{padding:8px 11px;font-size:10px}
+  body:has(.trading-layout) .trading-layout{display:flex;flex-direction:column;gap:10px;margin-top:10px}
+  body:has(.trading-layout) .trading-layout>.card,body:has(.trading-layout) .trading-layout>.trading-side{width:100%;min-width:0}
+  body:has(.trading-layout) .chart-card{order:1}
+  body:has(.trading-layout) .watchlist-card{order:2}
+  body:has(.trading-layout) .order-card{order:3}
+  body:has(.trading-layout) .trading-side{order:4;display:grid;grid-template-columns:1fr;gap:10px}
+  body:has(.trading-layout) .card{padding:14px;border-radius:18px;margin-bottom:10px}
+  body:has(.trading-layout) #chart{height:clamp(240px,55vw,330px)}
+  body:has(.trading-layout) .chart-wrap{height:180px}
+  body:has(.trading-layout) .asset-head{align-items:flex-start}
+  body:has(.trading-layout) .asset-price{font-size:clamp(20px,6vw,27px)}
+  body:has(.trading-layout) .interval-row{display:flex;flex-wrap:nowrap;overflow-x:auto;padding:2px 0 8px;scrollbar-width:none}
+  body:has(.trading-layout) .interval-row button{flex:0 0 auto;min-height:38px}
+  body:has(.trading-layout) .watchlist{display:flex;flex-direction:row;overflow-x:auto;overflow-y:hidden;max-height:none;gap:7px;padding:2px 1px 8px;scroll-snap-type:x proximity}
+  body:has(.trading-layout) .watch-item{flex:0 0 145px;min-height:62px;scroll-snap-align:start}
+  body:has(.trading-layout) .market-search{display:grid;grid-template-columns:1fr auto}
+  body:has(.trading-layout) .market-search input{min-width:0;width:100%;min-height:44px}
+  body:has(.trading-layout) .market-search button{min-width:46px}
+  body:has(.trading-layout) .order-card input,body:has(.trading-layout) .order-card select{min-height:44px}
+  body:has(.trading-layout) .order-buttons button{min-height:48px}
+  body:has(.trading-layout) .metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  body:has(.trading-layout) .metric-grid .metric:last-child{grid-column:1/-1}
+  body:has(.trading-layout) .settings-grid{grid-template-columns:1fr}
+  body:has(.trading-layout) .settings-summary{grid-template-columns:repeat(2,minmax(0,1fr))}
+  body:has(.trading-layout) .history{max-height:240px}
+  body:has(.trading-layout) .tw{overflow-x:auto;overscroll-behavior-x:contain}
+  body:has(.trading-layout) #ts{width:max-content;max-width:calc(100vw - 28px);white-space:normal;text-align:center;bottom:calc(12px + var(--mobile-safe-bottom))}
+}
+@media(max-width:480px){
+  body:has(.games) .games{grid-template-columns:1fr}
+  body:has(.games) .card{min-height:172px;display:grid;grid-template-columns:64px 1fr;grid-template-rows:auto auto 1fr;column-gap:13px;align-items:center}
+  body:has(.games) .tile{grid-row:1/4}
+  body:has(.games) .card h2{padding:0;align-self:end}
+  body:has(.games) .tags{align-self:start}
+  body:has(.games) .go{grid-column:2;grid-row:3;justify-self:start;align-self:end;margin-top:5px}
+  body:has(.games) .home-filters{grid-template-columns:repeat(4,minmax(0,1fr))}
+  body:has(#gate) .public-head h3{font-size:16px}
+  body:has(#gate) .toolbar{grid-template-columns:1fr 1fr}
+  body:has(#gate) .toolbar #leave{grid-column:1/-1}
+  body:has(#gate) .poker-hole-cards .playing-card{width:34px;height:49px}
+  body:has(.trading-layout) .metric-grid{grid-template-columns:1fr 1fr}
+  body:has(.trading-layout) .history-row{grid-template-columns:minmax(0,1fr) auto;gap:7px}
+}
+@media(orientation:landscape) and (max-height:520px) and (pointer:coarse){
+  body{min-height:100svh}
+  body:has(#gate) main{padding-top:10px}
+  body:has(#gate) .hero{margin-bottom:12px}
+  body:has(#gate) .hero h1{font-size:36px;margin:5px 0}
+  body:has(#gate) .felt{min-height:230px;padding:12px}
+  body:has(.trading-layout) #chart{height:220px}
+}
+/* Contrôles tactiles Infection / FlockoBall */
+.mobile-controls-toggle{position:fixed;z-index:10020;right:12px;top:calc(12px + var(--mobile-safe-top));padding:9px 12px;border:1px solid #ffffff55;border-radius:999px;background:rgba(7,12,24,.82);color:#fff;font:700 11px system-ui;backdrop-filter:blur(12px);box-shadow:0 4px 18px #0008}
+.mobile-touch-ui{position:fixed;z-index:10010;inset:0;pointer-events:none;touch-action:none;user-select:none;-webkit-user-select:none}
+.mobile-touch-ui[hidden]{display:none}
+.mobile-stick{position:absolute;left:18px;bottom:calc(24px + var(--mobile-safe-bottom));width:142px;height:142px;border:1px solid #ffffff55;border-radius:50%;background:radial-gradient(circle,#ffffff20,#07101caa 70%);box-shadow:inset 0 0 22px #ffffff18,0 8px 28px #0008;pointer-events:auto;touch-action:none}
+.mobile-stick:before{content:"";position:absolute;inset:18px;border:1px dashed #ffffff40;border-radius:50%}
+.mobile-stick-knob{position:absolute;left:50%;top:50%;width:58px;height:58px;transform:translate(-50%,-50%);border:2px solid #ffffffb0;border-radius:50%;background:linear-gradient(145deg,#8b7bffdd,#43d9d0dd);box-shadow:0 4px 16px #0008;pointer-events:none}
+.mobile-actions{position:absolute;right:14px;bottom:calc(24px + var(--mobile-safe-bottom));display:flex;align-items:flex-end;gap:9px;pointer-events:auto}
+.mobile-action{display:grid;place-items:center;min-width:58px;min-height:58px;padding:8px;border:1px solid #ffffff65;border-radius:50%;background:linear-gradient(145deg,#312a65ee,#12182fee);color:#fff;font:800 10px/1.1 system-ui;box-shadow:0 6px 20px #0009;touch-action:none}
+.mobile-action.primary{width:72px;height:72px;background:linear-gradient(145deg,#ff5fa2,#795cff);font-size:11px}
+.mobile-dpad{position:absolute;left:18px;bottom:calc(22px + var(--mobile-safe-bottom));display:grid;grid-template-columns:repeat(3,46px);grid-template-rows:repeat(3,46px);gap:4px;pointer-events:auto}
+.mobile-dpad button{display:grid;place-items:center;padding:0;border:1px solid #ffffff55;border-radius:12px;background:#151c35eF;color:#fff;font-size:20px;touch-action:none}
+.mobile-dpad [data-dir=up]{grid-column:2;grid-row:1}
+.mobile-dpad [data-dir=left]{grid-column:1;grid-row:2}
+.mobile-dpad [data-dir=down]{grid-column:2;grid-row:2}
+.mobile-dpad [data-dir=right]{grid-column:3;grid-row:2}
+.mobile-foot-action{position:absolute;right:22px;bottom:calc(36px + var(--mobile-safe-bottom));width:86px;height:86px;border-radius:50%;font-size:12px}
+.mobile-look-hint{position:absolute;right:18px;bottom:calc(112px + var(--mobile-safe-bottom));color:#ffffffa8;font:700 9px system-ui;letter-spacing:.1em;text-shadow:0 1px 4px #000}
+@media(max-width:600px){
+ .mobile-controls-toggle{top:calc(8px + var(--mobile-safe-top));right:8px}
+ .mobile-stick{width:126px;height:126px;left:12px;bottom:calc(16px + var(--mobile-safe-bottom))}
+ .mobile-actions{right:10px;bottom:calc(16px + var(--mobile-safe-bottom));gap:6px}
+ .mobile-action{min-width:52px;min-height:52px;font-size:9px}
+ .mobile-action.primary{width:64px;height:64px}
+ .mobile-dpad{left:10px;bottom:calc(16px + var(--mobile-safe-bottom));grid-template-columns:repeat(3,42px);grid-template-rows:repeat(3,42px)}
+ .mobile-foot-action{right:15px;bottom:calc(26px + var(--mobile-safe-bottom));width:76px;height:76px}
+}
