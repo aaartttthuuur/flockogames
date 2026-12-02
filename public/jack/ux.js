@@ -123,7 +123,7 @@
         range.value = String(Math.min(max, Math.max(min, number(bet.value, min))));
         range.style.setProperty('--range-progress', ((number(range.value, min) - min) / Math.max(1, max - min) * 100) + '%');
         const output = range.parentElement.querySelector('output');
-        if (output) output.textContent = Math.round(number(bet.value, 0)).toLocaleString('fr-FR') + ' jetons';
+        { const t = Math.round(number(bet.value, 0)).toLocaleString('fr-FR') + ' jetons'; if (output && output.textContent !== t) output.textContent = t; }
       }
     }
     if (raise && raise.dataset.uxEnhanced) {
@@ -135,7 +135,7 @@
         range.value = String(Math.min(max, Math.max(min, number(raise.value, min))));
         range.style.setProperty('--range-progress', ((number(range.value, min) - min) / (max - min) * 100) + '%');
         const output = range.parentElement.querySelector('output');
-        if (output) output.textContent = Math.round(number(raise.value, 0)).toLocaleString('fr-FR') + ' jetons';
+        { const t = Math.round(number(raise.value, 0)).toLocaleString('fr-FR') + ' jetons'; if (output && output.textContent !== t) output.textContent = t; }
       }
     }
     const game = $('gameChoice');
@@ -191,7 +191,14 @@
   }
 
   enhance();
-  const observer = new MutationObserver(() => { enhance(); });
+  // ignore les mutations causées par nos propres contrôles (sinon sync() se redéclenche à l'infini et fige la page)
+  let queued = false;
+  const own = (n) => !!(n && n.nodeType === 1 ? n : n && n.parentElement)?.closest?.('.ux-range-control, .ux-segment, .ux-context-hint');
+  const observer = new MutationObserver((records) => {
+    if (queued || records.every((r) => own(r.target) && !r.addedNodes.length)) return;
+    queued = true;
+    requestAnimationFrame(() => { queued = false; enhance(); });
+  });
   observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['min', 'max', 'disabled'] });
   document.addEventListener('click', (event) => {
     if (event.target.closest('[data-bet]')) queueMicrotask(sync);
