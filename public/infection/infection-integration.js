@@ -18,12 +18,14 @@ async function attachInfection({ app, server }) {
   app.get(['/infection/', '/infection/index.html'], (req, res, next) => {
     fs.readFile(path.join(publicDir, 'index.html'), 'utf8', (error, html) => {
       if (error) return next(error);
-      const script = '<script src="/infection/knife.js" defer></script>';
+      const script = '<script src="/infection/knife.js?v=2" defer></script>';
       const output = html.includes('</body>') ? html.replace('</body>', script + '</body>') : html + script;
+      res.set('Cache-Control', 'no-store, max-age=0');
       res.type('html').send(output);
     });
   });
   app.get('/infection/knife.js', (req, res) => {
+    res.set('Cache-Control', 'no-store, max-age=0');
     res.type('application/javascript').sendFile(path.join(__dirname, 'knife.js'));
   });
 
