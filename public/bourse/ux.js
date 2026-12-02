@@ -56,6 +56,13 @@
       range.style.setProperty('--range-progress', p + '%');
     });
     range.addEventListener('change', () => select.dispatchEvent(new Event('change', { bubbles: true })));
+    select.setAttribute('aria-hidden', 'true');
+    select.tabIndex = -1;
+    const fieldLabel = select.labels?.[0];
+    if (fieldLabel && select.id) {
+      range.id = select.id + '-ux-range';
+      if (fieldLabel.htmlFor === select.id) fieldLabel.htmlFor = range.id;
+    }
     select.classList.add('ux-native-control');
     select.insertAdjacentElement('afterend', wrap);
     wrap.append(header, range, ticks);
