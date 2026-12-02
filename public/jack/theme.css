@@ -47,3 +47,34 @@ button:disabled{opacity:.4;cursor:not-allowed}
 kbd{background:#ffffff26;border-radius:6px;padding:1px 6px;font-family:inherit;font-size:11px}
 .table-foot span,.poker-reveal-hint span{display:none}
 @media(max-width:640px){.felt{border-width:6px;border-radius:30px}}
+
+
+
+/* FLOCKOJACK UX CONTROLS */
+.ux-source{position:absolute!important;width:1px!important;height:1px!important;opacity:0!important;overflow:hidden!important;clip-path:inset(50%)!important;pointer-events:none!important}
+.ux-segment{display:flex;flex-wrap:wrap;gap:7px;margin-top:8px}
+.ux-segment-option{min-height:38px;padding:8px 13px;border:1px solid #49436b;border-radius:8px;background:#17152d;color:#bbb5d6;font:700 12px/1.1 inherit;cursor:pointer;transition:background .16s,border-color .16s,transform .16s}
+.ux-segment-option:hover{border-color:#9c8ae2;background:#272247;transform:translateY(-1px)}
+.ux-segment-option.is-active{border-color:#a994ff;background:linear-gradient(135deg,#59428d,#35305f);color:#fff;box-shadow:0 0 0 2px #a994ff20}
+.ux-game-choice .ux-segment-option{min-width:132px;min-height:44px;font-size:13px}
+.ux-visibility{margin:0 0 2px}
+.ux-context-hint{margin:8px 0 0;color:#9e9abf;font-size:11px;line-height:1.45}
+.ux-range-control{display:grid;gap:7px;margin:10px 0 12px;padding:10px 12px;border:1px solid #393554;border-radius:9px;background:linear-gradient(120deg,#17152b,#111124)}
+.ux-range-head{display:flex;justify-content:space-between;align-items:center;gap:12px;color:#a6a0c5;font-size:10px;letter-spacing:.8px;text-transform:uppercase}
+.ux-range-value{color:#f1d18a;font-size:14px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:0}
+.ux-range{width:100%;height:7px;margin:5px 0 3px;border-radius:99px;appearance:none;background:linear-gradient(90deg,#9d8aff var(--range-progress,0%),#3a3557 var(--range-progress,0%));cursor:pointer;touch-action:pan-y}
+.ux-range::-webkit-slider-thumb{appearance:none;width:19px;height:19px;border:3px solid #fff;border-radius:50%;background:#a994ff;box-shadow:0 0 0 4px #a994ff26,0 3px 10px #0008}
+.ux-range::-moz-range-thumb{width:14px;height:14px;border:3px solid #fff;border-radius:50%;background:#a994ff;box-shadow:0 0 0 4px #a994ff26}
+.ux-range:focus-visible{outline:2px solid #8ce5ff;outline-offset:5px}
+.controls{gap:12px}
+.betbox input[type=number],.raise-control input[type=number]{font-variant-numeric:tabular-nums}
+#betbox .ux-range-control{margin-bottom:0}
+#pokerTurnbox .ux-range-control{grid-column:1/-1}
+.ux-source-label{display:none!important}
+@media(max-width:720px){
+ .ux-game-choice{display:grid;grid-template-columns:1fr 1fr}
+ .ux-game-choice .ux-segment-option{min-width:0;width:100%}
+ .ux-visibility{width:100%}
+ .ux-range-control{padding:9px 10px}
+ .controls{position:sticky;bottom:max(8px,env(safe-area-inset-bottom));z-index:5;padding:10px;border:1px solid #ffffff25;border-radius:13px;background:rgba(15,13,31,.94);backdrop-filter:blur(12px);box-shadow:0 14px 35px #0008}
+}
