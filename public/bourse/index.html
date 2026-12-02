@@ -672,6 +672,32 @@ body::after{
 @media(prefers-reduced-motion:reduce){body::before{animation:none}}
 
 </style>
+<style id="flocko-bourse-ux">
+
+/* FLOCKO BOURSE UX — CURSORS & FEEDBACK */
+#app .ux-native-control{position:absolute!important;width:1px!important;height:1px!important;opacity:0!important;overflow:hidden!important;clip-path:inset(50%)!important;pointer-events:none!important}
+#app .ux-range-control,#app .ux-number-slider{display:grid;gap:7px;margin:9px 0 14px;padding:10px 12px;border:1px solid rgba(135,165,220,.2);border-radius:9px;background:linear-gradient(115deg,rgba(56,73,125,.16),rgba(14,24,50,.44))}
+#app .ux-range-head{display:flex;justify-content:space-between;align-items:center;gap:10px;color:var(--mu);font-size:10px;letter-spacing:.7px;text-transform:uppercase}
+#app .ux-range-value{color:#dbeaff;font-size:13px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:0}
+#app .ux-range{width:100%;height:7px;margin:4px 0;border-radius:99px;appearance:none;background:linear-gradient(90deg,#66dfff var(--range-progress,0%),#35415f var(--range-progress,0%));cursor:pointer;touch-action:pan-y}
+#app .ux-range::-webkit-slider-thumb{appearance:none;width:18px;height:18px;border:3px solid #e8f7ff;border-radius:50%;background:#7ddfff;box-shadow:0 0 0 4px #72dfff24,0 3px 9px #0008}
+#app .ux-range::-moz-range-thumb{width:13px;height:13px;border:3px solid #e8f7ff;border-radius:50%;background:#7ddfff;box-shadow:0 0 0 4px #72dfff24}
+#app .ux-range:focus-visible{outline:2px solid #a68eff;outline-offset:5px}
+#app .ux-range-ticks{display:flex;justify-content:space-between;gap:8px;color:#7f91b2;font-size:9px}
+#app .ux-number-slider{margin-top:7px}
+#app .ux-order-summary{display:flex;justify-content:space-between;align-items:center;margin:10px 0;padding:9px 11px;border-left:2px solid #72dfff;background:linear-gradient(90deg,#31557933,transparent);color:#9eafce;font-size:10px;letter-spacing:.7px;text-transform:uppercase}
+#app .ux-order-summary strong{color:#8ce7ff;font-size:17px;font-variant-numeric:tabular-nums;letter-spacing:0}
+#app .order-card input[type=number]{font-variant-numeric:tabular-nums}
+#app .lobby-field:has(.ux-range-control) label,#app .lobby-field:has(.ux-number-slider) label{display:block;margin-bottom:3px}
+#app .ux-range-control:has(input:disabled),#app .ux-number-slider:has(input:disabled){opacity:.55}
+@media(max-width:720px){
+ #app .ux-range-control,#app .ux-number-slider{padding:9px 10px}
+ #app .ux-range{height:9px}
+ #app .ux-range::-webkit-slider-thumb{width:22px;height:22px}
+ #app .ux-order-summary{font-size:9px}
+}
+
+</style>
 </head>
 <body>
 <a class="flocko-return" href="/" aria-label="Retour à FlockoGames">← FlockoGames</a>
@@ -1146,5 +1172,6 @@ async function closePos(id){
 }
 init();
 </script>
+<script src="/bourse/ux.js" defer></script>
 </body>
 </html>
