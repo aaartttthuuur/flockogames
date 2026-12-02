@@ -1,0 +1,58 @@
+/* FLOCKOBALL THEME V7 : pelouse verte, néon violet/rose, peu de texte */
+:root{--fb-g1:#22c55e;--fb-g2:#bef264;--fb-p1:#ff5fa2;--fb-p2:#7c5cff;--fb-red:#fb7185;--fb-blue:#38bdf8;--fb-glass:rgba(16,14,42,.72);--fb-line:rgba(255,255,255,.16)}
+body{font-family:Outfit,'DM Sans',system-ui,sans-serif!important}
+#menu.panel,#room.panel{background:var(--fb-glass)!important;border:1px solid var(--fb-line)!important;border-radius:30px!important;padding:28px 30px!important;box-shadow:0 40px 100px -24px #000,0 0 0 1px #ffffff0d inset,0 0 80px -30px var(--fb-p2)!important}
+#menu .flockoball-title{display:flex;align-items:center;gap:14px;margin:0 0 4px!important}
+#menu .flockoball-title svg{width:clamp(44px,6vw,64px);height:auto;flex:none;filter:drop-shadow(0 8px 18px #22c55e88)}
+#menu .flockoball-title span{color:#fff!important}
+#menu .flockoball-title em{background:linear-gradient(100deg,var(--fb-g2),var(--fb-g1) 45%,#38bdf8)!important;-webkit-background-clip:text!important;background-clip:text!important}
+.sub{color:#b9b5dd!important;font-weight:600;letter-spacing:.4px}
+label{color:#cfcbef!important;font-weight:600;font-size:13px}
+input,select{background:#0b0922aa!important;border:1.5px solid #ffffff26!important;border-radius:14px!important;padding:12px 14px!important;color:#fff!important;transition:border-color .2s,box-shadow .2s}
+input:focus,select:focus{outline:0;border-color:var(--fb-g1)!important;box-shadow:0 0 0 4px #22c55e30!important}
+.btn{background:#ffffff14!important;border:1px solid #ffffff26!important;border-radius:14px!important;padding:12px 20px!important;font-weight:700!important;transition:transform .15s,box-shadow .15s,background .15s}
+.btn:hover:not(:disabled){background:#ffffff26!important;transform:translateY(-2px)}
+.btn.primary{background:linear-gradient(135deg,var(--fb-g1),var(--fb-g2))!important;color:#0d2b12!important;border:0!important;box-shadow:0 12px 28px -10px var(--fb-g1)}
+.btn.primary:hover:not(:disabled){filter:brightness(1.08)}
+.btn.ghost{background:transparent!important}
+a.btn.ghost[href="/"]{background:#0b0922b3!important;backdrop-filter:blur(8px);border-radius:99px!important;padding:9px 18px!important}
+.link{color:var(--fb-g2)!important;text-decoration:none!important;font-weight:700}
+.host-panel,.join-panel,.help,.server-admin{background:linear-gradient(145deg,#ffffff12,#ffffff05)!important;border:1px solid #ffffff1a!important;border-radius:22px!important;padding:16px 18px!important}
+.host-panel-title b,.join-panel>b,.server-admin-head b{font-size:16px!important;letter-spacing:.3px!important;color:#fff!important}
+.host-panel-title span{display:none}
+.lbl{color:#cfcbef!important;font-weight:700;letter-spacing:.4px!important;text-transform:none!important;font-size:15px!important}
+#rooms .it,.it{background:#ffffff0f!important;border:1px solid #ffffff1a;border-radius:16px!important;padding:10px 14px!important;transition:transform .15s,border-color .15s}
+#rooms .it:hover{transform:translateX(4px);border-color:var(--fb-g1)}
+#rcode{color:var(--fb-g2)!important;font-weight:800;background:#ffffff14;border-radius:12px;padding:2px 12px}
+/* équipes */
+.teams{gap:14px!important}
+.col{background:#ffffff0c!important;border:1px solid #ffffff17;border-radius:22px!important;padding:14px!important}
+.col h3{font-size:13px!important;letter-spacing:2px!important;font-weight:800;color:#e9e6ff!important}
+.col.red{border-top:0!important;background:linear-gradient(180deg,#fb718533,#ffffff08)!important;border-color:#fb718566}
+.col.blue{border-top:0!important;background:linear-gradient(180deg,#38bdf833,#ffffff08)!important;border-color:#38bdf866}
+.col.red h3{color:#ffb3bf!important}.col.blue h3{color:#a5e1ff!important}
+.pl{background:#00000033;border-radius:12px!important;padding:6px 10px!important}
+/* options de salon */
+#cfg{gap:12px!important}
+#cfg label.ck{background:#ffffff0c;border:1px solid #ffffff17;border-radius:14px;padding:10px 14px}
+#cfg label small,.server-admin-actions small,.help summary+*{color:#9a96c4}
+#cfg label small{display:none}
+.ux-choice{border-radius:99px!important;background:#ffffff14!important;border:1px solid #ffffff26!important;color:#fff!important}
+.ux-choice[aria-pressed=true]{background:linear-gradient(135deg,var(--fb-g1),var(--fb-g2))!important;color:#0d2b12!important;border-color:transparent!important;font-weight:800}
+.ux-range{accent-color:var(--fb-g1)}
+.ux-slider-value{color:var(--fb-g2)!important;font-weight:800}
+.ux-password-dialog{background:#15123a!important;border:1px solid var(--fb-line)!important;border-radius:26px!important}
+/* HUD de match */
+#hud{display:flex;align-items:center;gap:14px;padding:8px 26px!important;border-radius:99px!important;background:linear-gradient(135deg,#13103aee,#0b0922ee)!important;border:1px solid #ffffff2e!important;box-shadow:0 14px 40px -10px #000,0 0 40px -14px var(--fb-p2)!important}
+#hud b{font-size:30px!important;font-weight:800;min-width:26px;text-align:center}
+#hud .sq{width:14px!important;height:14px!important;border-radius:5px!important}
+#hud .sq.red{background:var(--fb-red)!important;box-shadow:0 0 14px var(--fb-red)}
+#hud .sq.blue{background:var(--fb-blue)!important;box-shadow:0 0 14px var(--fb-blue)}
+#hud em{font-style:normal;font-weight:800;color:var(--fb-g2)!important;background:#ffffff14;border-radius:99px;padding:3px 14px}
+#hud u{text-decoration:none;color:#ffd166;font-weight:800}
+#sobar,#trbar,#pick{background:var(--fb-glass)!important;border:1px solid var(--fb-line)!important;border-radius:22px!important;backdrop-filter:blur(10px)}
+#banner{font-weight:800!important;text-shadow:0 6px 30px #000a}
+#chat #log{background:transparent}#chat input{background:#0b0922cc!important;border-radius:99px!important}
+#hint{background:#0b0922b3!important;border-radius:99px!important;color:#cfcbef!important;padding:6px 16px!important}
+.net-badge{border-radius:99px!important;background:#0b0922cc!important;border:1px solid #ffffff26!important}
+@media(max-width:700px){#menu.panel,#room.panel{padding:20px 16px!important;border-radius:22px!important}#hud{padding:6px 16px!important}#hud b{font-size:24px!important}}
