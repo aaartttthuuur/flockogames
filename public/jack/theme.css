@@ -53,7 +53,7 @@ kbd{background:#ffffff26;border-radius:6px;padding:1px 6px;font-family:inherit;f
 /* FLOCKOJACK UX CONTROLS */
 .ux-source{position:absolute!important;width:1px!important;height:1px!important;opacity:0!important;overflow:hidden!important;clip-path:inset(50%)!important;pointer-events:none!important}
 .ux-segment{display:flex;flex-wrap:wrap;gap:7px;margin-top:8px}
-.ux-segment-option{min-height:38px;padding:8px 13px;border:1px solid #49436b;border-radius:8px;background:#17152d;color:#bbb5d6;font:700 12px/1.1 inherit;cursor:pointer;transition:background .16s,border-color .16s,transform .16s}
+.ux-segment-option{min-height:38px;padding:8px 13px;border:1px solid #49436b;border-radius:8px;background:#17152d;color:#bbb5d6;font-family:inherit;font-size:12px;font-weight:700;line-height:1.1;cursor:pointer;transition:background .16s,border-color .16s,transform .16s}
 .ux-segment-option:hover{border-color:#9c8ae2;background:#272247;transform:translateY(-1px)}
 .ux-segment-option.is-active{border-color:#a994ff;background:linear-gradient(135deg,#59428d,#35305f);color:#fff;box-shadow:0 0 0 2px #a994ff20}
 .ux-game-choice .ux-segment-option{min-width:132px;min-height:44px;font-size:13px}
