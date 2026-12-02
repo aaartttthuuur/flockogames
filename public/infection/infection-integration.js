@@ -1,5 +1,6 @@
 'use strict';
 
+const fs = require('node:fs');
 const path = require('node:path');
 const express = require('express');
 const { WebSocketServer } = require('ws');
@@ -13,7 +14,19 @@ async function attachInfection({ app, server }) {
     import('./infection-runtime/server/foot.js')
   ]);
 
-  // Toutes les ressources du FPS sont isolées sous /infection/.
+  // Couteau HUD : injection dans la page FPS, sans modifier l'archive source.
+  app.get(['/infection/', '/infection/index.html'], (req, res, next) => {
+    fs.readFile(path.join(publicDir, 'index.html'), 'utf8', (error, html) => {
+      if (error) return next(error);
+      const script = '<script src="/infection/knife.js" defer></script>';
+      const output = html.includes('</body>') ? html.replace('</body>', script + '</body>') : html + script;
+      res.type('html').send(output);
+    });
+  });
+  app.get('/infection/knife.js', (req, res) => {
+    res.type('application/javascript').sendFile(path.join(__dirname, 'knife.js'));
+  });
+
   app.use('/infection/shared', express.static(path.join(root, 'shared'), { maxAge: '1h', etag: true }));
   const appRoot = path.resolve(__dirname, '../..');
   app.use('/infection/vendor', express.static(path.join(appRoot, 'node_modules', 'three', 'build'), { maxAge: '1d', etag: true }));
@@ -41,11 +54,9 @@ async function attachInfection({ app, server }) {
 
   server.on('upgrade', (req, socket, head) => {
     let pathname;
-    try { pathname = new URL(req.url, 'http://localhost').pathname; }
-    catch { return; }
+    try { pathname = new URL(req.url, 'http://localhost').pathname; } catch { return; }
     const target = (pathname === '/infection-ws' || pathname === '/infection/ws') ? infectionWss
       : (pathname === '/infection-foot-ws' || pathname === '/infection/foot-ws') ? footWss : null;
-    // Les autres upgrades (notamment Socket.IO pour FlockoJack) restent aux autres listeners.
     if (!target) return;
     target.handleUpgrade(req, socket, head, (ws) => target.emit('connection', ws, req));
   });
@@ -60,10 +71,7 @@ async function attachInfection({ app, server }) {
   heartbeat.unref();
 
   return {
-    lobby,
-    foot,
-    infectionWss,
-    footWss,
+    lobby, foot, infectionWss, footWss,
     close() {
       clearInterval(heartbeat);
       for (const wss of [infectionWss, footWss]) {
