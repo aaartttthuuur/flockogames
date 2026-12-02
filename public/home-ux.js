@@ -15,7 +15,7 @@
       card.hidden = !visible;
       if (visible) shown++;
     });
-    if (output) output.textContent = shown + ' jeu' + (shown > 1 ? 'x' : '') + ' disponible' + (shown > 1 ? 's' : '');
+    if (output) output.textContent = shown === 0 ? 'Aucun jeu trouvé' : shown + ' jeu' + (shown > 1 ? 'x' : '') + ' disponible' + (shown > 1 ? 's' : '');
   }
   filters.forEach((button) => button.addEventListener('click', () => {
     category = button.dataset.homeFilter;
