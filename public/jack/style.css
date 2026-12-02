@@ -919,8 +919,7 @@ body::before{
  content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;
  background-image:url('/assets/flocko-casino.svg');
  background-size:cover;background-position:center;background-repeat:no-repeat;
- opacity:.43;filter:saturate(.88);
- animation:jackPan 48s ease-in-out infinite alternate;
+ opacity:.32;filter:none;animation:none;
 }
 body::after{
  content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
@@ -931,4 +930,13 @@ body::after{
 header,main,footer{position:relative;z-index:1}
 .ambient{display:none!important}
 @keyframes jackPan{from{transform:scale(1.035) translate3d(.4%,0,0)}to{transform:scale(1.09) translate3d(-.4%,-.5%,0)}}
+@media(max-width:720px){
+ body::before{opacity:.18;background-position:center top;background-size:auto 100vh;filter:none;animation:none;transform:none}
+ .panel,.seat,.controls{backdrop-filter:none!important}
+ .panel{box-shadow:0 10px 24px #0005}
+ .felt{box-shadow:none}
+ .seat{box-shadow:none!important}
+ .playing-card{box-shadow:0 2px 5px #0005}
+ button,input,select{transition:none!important}
+}
 @media(prefers-reduced-motion:reduce){body::before{animation:none}}
