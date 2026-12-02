@@ -78,3 +78,12 @@ kbd{background:#ffffff26;border-radius:6px;padding:1px 6px;font-family:inherit;f
  .ux-range-control{padding:9px 10px}
  .controls{position:sticky;bottom:max(8px,env(safe-area-inset-bottom));z-index:5;padding:10px;border:1px solid #ffffff25;border-radius:13px;background:rgba(15,13,31,.94);backdrop-filter:blur(12px);box-shadow:0 14px 35px #0008}
 }
+
+/* Mobile rendering safety: avoid expensive blur/shadow layers on the table. */
+@media(max-width:720px){
+  body::before{animation:none!important;filter:none!important;transform:none!important;opacity:.18!important}
+  .panel,.seat,.controls{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+  .panel,.felt,.seat,.playing-card,.controls{box-shadow:none!important}
+  .playing-card.new{animation:none!important}
+  button,input,select{transition:none!important}
+}
