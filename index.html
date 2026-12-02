@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0b0820">
+  <meta name="description" content="FlockoGames : poker, blackjack, trading, FPS et football multijoueur.">
+  <title>FlockoGames</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/home.css">
+</head>
+<body>
+  <div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
+  <header>
+    <a class="brand" href="/" aria-label="FlockoGames">
+      <svg class="logo" viewBox="0 0 48 48" aria-hidden="true">
+        <defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff5fa2"/><stop offset="1" stop-color="#7c5cff"/></linearGradient></defs>
+        <rect width="48" height="48" rx="14" fill="url(#lg)"/>
+        <path d="M17 35V13h16M17 24h11" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+        <circle cx="35" cy="33" r="3.5" fill="#ffe27a"/>
+      </svg>
+      <span>Flocko<b>Games</b></span>
+    </a>
+    <div class="live"><i></i>En ligne</div>
+  </header>
+
+  <main>
+    <h1>À toi de <em>jouer</em></h1>
+    <section class="games" aria-label="Choisir un jeu">
+
+      <a class="card jack" href="/jack/" aria-label="FlockoJack : blackjack et poker">
+        <div class="tile"><svg viewBox="0 0 64 64" fill="none" stroke="#fff" stroke-width="3.5" stroke-linejoin="round">
+          <rect x="10" y="10" width="28" height="40" rx="6" transform="rotate(-12 24 30)" fill="#ffffff22"/>
+          <rect x="26" y="12" width="28" height="40" rx="6" transform="rotate(10 40 32)" fill="#ffffff33"/>
+          <path d="M40 27c-3-6-10-2-8 3 1 2 4 4 8 8 4-4 7-6 8-8 2-5-5-9-8-3Z" fill="#fff" stroke="none"/></svg></div>
+        <h2>FlockoJack</h2>
+        <p class="tags"><span>♠ Blackjack</span><span>♥ Poker</span></p>
+        <span class="go">Jouer</span>
+      </a>
+
+      <a class="card bourse" href="/bourse/" aria-label="Flocko Bourse : trading">
+        <div class="tile"><svg viewBox="0 0 64 64" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M14 52V12M14 52h38" stroke-opacity=".6"/>
+          <path d="M22 40v-8m0 16v-4m0-24v-4" stroke-width="2.5"/><rect x="18" y="32" width="8" height="10" rx="2" fill="#fff"/>
+          <path d="M34 34v-8m0 20v-4m0-22v-4" stroke-width="2.5"/><rect x="30" y="26" width="8" height="12" rx="2" fill="#ffffff55"/>
+          <path d="M46 26v-8m0 20v-4m0-22v-4" stroke-width="2.5"/><rect x="42" y="18" width="8" height="14" rx="2" fill="#fff"/></svg></div>
+        <h2>Flocko Bourse</h2>
+        <p class="tags"><span>₿ Crypto</span><span>▲ Live</span></p>
+        <span class="go">Trader</span>
+      </a>
+
+      <a class="card infection" href="/infection/" aria-label="Infection Survival : FPS">
+        <div class="tile"><svg viewBox="0 0 64 64" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round">
+          <circle cx="32" cy="32" r="18"/><circle cx="32" cy="32" r="6" fill="#fff"/>
+          <path d="M32 6v10M32 48v10M6 32h10M48 32h10"/></svg></div>
+        <h2>Infection</h2>
+        <p class="tags"><span>◎ FPS</span><span>☣ Survie</span></p>
+        <span class="go">Survivre</span>
+      </a>
+
+      <a class="card foot" href="/infection/foot/" aria-label="FlockoBall : football">
+        <div class="tile"><svg viewBox="0 0 64 64" fill="none" stroke="#fff" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round">
+          <circle cx="32" cy="32" r="22"/><path d="m32 19 11 8-4 13H25l-4-13 11-8Z" fill="#fff"/>
+          <path d="M32 19v-9M43 27l9-3M39 40l6 8M25 40l-6 8M21 27l-9-3"/></svg></div>
+        <h2>FlockoBall</h2>
+        <p class="tags"><span>⚽ Foot 2D</span><span>👥 Multi</span></p>
+        <span class="go">Marquer</span>
+      </a>
+
+    </section>
+  </main>
+  <footer>Jetons virtuels · Aucun argent réel</footer>
+</body>
+</html>
