@@ -3,7 +3,10 @@
   const path = location.pathname;
   const isInfection = /^\/infection\/?(?:index\.html)?$/.test(path);
   const isFoot = /^\/infection\/foot\/?(?:index\.html)?$/.test(path);
-  const mobile = matchMedia('(pointer:coarse)').matches || navigator.maxTouchPoints > 0 || innerWidth < 800;
+  // commandes tactiles seulement sur téléphone / tablette : un PC à écran tactile (avec souris ou pavé tactile) joue à la souris
+  const phone = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+  const touchOnly = matchMedia('(pointer:coarse)').matches && !matchMedia('(any-pointer:fine)').matches;
+  const mobile = phone || touchOnly || (navigator.maxTouchPoints > 0 && innerWidth < 800 && !matchMedia('(any-pointer:fine)').matches);
   if ((!isInfection && !isFoot) || !mobile) return;
 
   document.documentElement.classList.add('flocko-touch');
@@ -17,6 +20,19 @@
   const ui = document.createElement('div');
   ui.className = 'mobile-touch-ui';
   document.body.appendChild(ui);
+  // Les commandes ne s'affichent qu'en pleine partie : dans les menus (accueil, salon, pause, casier, paramètres,
+  // écran de fin) elles recouvraient les boutons et bloquaient les clics.
+  if (isInfection) {
+    const MENUS = ['screen-menu', 'screen-create', 'screen-join', 'screen-lobby', 'pause', 'screen-settings', 'locker', 'end'];
+    let wasMenu = null;
+    const sync = () => {
+      const menu = MENUS.some(id => { const el = document.getElementById(id); return el && !el.classList.contains('hidden') && getComputedStyle(el).display !== 'none'; });
+      if (menu === wasMenu) return; wasMenu = menu;
+      ui.style.display = menu ? 'none' : ''; toggle.style.display = menu ? 'none' : '';
+      if (menu) for (const code of [...pressed]) key(code, false);
+    };
+    setInterval(sync, 250); setTimeout(sync, 0);
+  }
 
   const pressed = new Set();
   function key(code, down) {
