@@ -81,3 +81,5 @@ header,main,footer{position:relative;z-index:1}
  .home-filter{padding:7px 5px;font-size:10px}
  .home-results{margin-left:0}
 }
+
+.president{--c1:#ec4899;--c2:#a78bfa}
