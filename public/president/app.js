@@ -17,6 +17,7 @@
   $('roomCode').addEventListener('input',e=>{e.target.value=e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6);});
   $('startBtn').addEventListener('click',()=>emit('presidentStart'));
   $('playBtn').addEventListener('click',()=>{ if(selected.size) emit('presidentPlay',[...selected]); });
+  $('cutBtn').addEventListener('click',()=>{ if(selected.size) emit('presidentCutSquare',[...selected]); });
   $('passBtn').addEventListener('click',()=>emit('presidentPass'));
   $('nextBtn').addEventListener('click',()=>emit('presidentNext'));
   $('leaveBtn').addEventListener('click',()=>{ emit('presidentLeave'); });
@@ -51,7 +52,7 @@
     $('startBtn').disabled=state.hostId!==myId || state.players.length<2;
     $('startBtn').textContent=state.players.length<2?'En attente d’un joueur…':'Lancer la partie';
     if(playing){
-      const hand=me?.hand||[]; $('handCount').textContent=hand.length+' carte'+(hand.length>1?'s':'');
+      const hand=me?.hand||[]; const handIds=new Set(hand.map(c=>c.id)); selected=new Set([...selected].filter(id=>handIds.has(id))); $('handCount').textContent=hand.length+' carte'+(hand.length>1?'s':'');
       $('hand').innerHTML='';
       hand.forEach(c=>{
         const button=document.createElement('button');button.type='button';button.className='playing-card'+('♥♦'.includes(c.suit)?' red':'')+(selected.has(c.id)?' selected':'');
@@ -63,7 +64,10 @@
       const isTurn=state.turn===myId;
       $('playBtn').disabled=!isTurn||selected.size===0;
       $('passBtn').disabled=!isTurn||!state.trick||state.trick.playerId===myId;
-      $('handHint').textContent=isTurn?'À toi : sélectionne 1 à 4 cartes de même valeur.':'En attente du tour…';
+      const canCut=(state.canCutSquare||[]).includes(myId), cutNeeded=state.trick?4-state.trick.cards.length:0;
+      $('cutBtn').classList.toggle('hidden',!canCut);
+      $('cutBtn').disabled=!canCut||selected.size!==cutNeeded;
+      $('handHint').textContent=(state.canCutSquare||[]).includes(myId)?'Tu peux couper le tour : sélectionne les cartes pour compléter le carré.':isTurn?'À toi : sélectionne 1 à 4 cartes de même valeur.':'En attente du tour…';
     }
     if(finished){
       $('ranking').innerHTML=state.results.map(r=>'<li>'+escapeHtml(r.name)+' — '+escapeHtml(r.role)+'</li>').join('');
