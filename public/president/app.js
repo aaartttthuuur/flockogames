@@ -9,7 +9,7 @@
   const name = () => ($('playerName').value.trim().replace(/[<>]/g,'').slice(0,16) || 'Joueur');
   function showError(message) { $('entryError').textContent=message || ''; }
   function enter(payload) {
-    myId=payload.id; joined=true; entry.classList.add('hidden'); game.classList.remove('hidden');
+    myId=payload.id; joined=true; entry.classList.add('hidden'); $('publicLobby').classList.add('hidden'); game.classList.remove('hidden');
     $('codeLabel').textContent=payload.code; selected.clear();
   }
   $('createBtn').addEventListener('click',()=>{ showError(''); emit('presidentCreate',{name:name(),isPublic:$('publicRoom').checked}); });
@@ -39,7 +39,7 @@
   });
   socket.on('presidentError',message=>{ if(!joined) showError(message); else notify(message); });
   socket.on('presidentState',next=>{state=next;render();});
-  socket.on('presidentLeft',()=>{joined=false;state=null;myId=null;selected.clear();game.classList.add('hidden');entry.classList.remove('hidden');showError('Tu as quitté le salon.');});
+  socket.on('presidentLeft',()=>{joined=false;state=null;myId=null;selected.clear();game.classList.add('hidden');entry.classList.remove('hidden');$('publicLobby').classList.remove('hidden');emit('presidentListRooms');showError('Tu as quitté le salon.');});
   socket.on('connect',()=>{});
   function render(){
     if(!state)return;
