@@ -12,7 +12,14 @@
     myId=payload.id; joined=true; entry.classList.add('hidden'); game.classList.remove('hidden');
     $('codeLabel').textContent=payload.code; selected.clear();
   }
-  $('createBtn').addEventListener('click',()=>{ showError(''); emit('presidentCreate',{name:name()}); });
+  $('createBtn').addEventListener('click',()=>{ showError(''); emit('presidentCreate',{name:name(),isPublic:$('publicRoom').checked}); });
+  $('refreshRooms').addEventListener('click',()=>emit('presidentListRooms'));
+  $('publicRoomList').addEventListener('click',e=>{
+    const button=e.target.closest('[data-room-code]');
+    if(!button)return;
+    $('roomCode').value=button.dataset.roomCode;
+    emit('presidentJoin',{name:name(),code:button.dataset.roomCode});
+  });
   $('joinBtn').addEventListener('click',()=>{ showError(''); emit('presidentJoin',{name:name(),code:$('roomCode').value.trim().toUpperCase()}); });
   $('roomCode').addEventListener('input',e=>{e.target.value=e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6);});
   $('startBtn').addEventListener('click',()=>emit('presidentStart'));
@@ -23,6 +30,13 @@
   $('leaveBtn').addEventListener('click',()=>{ emit('presidentLeave'); });
   $('copyCode').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(state.code);notify('Code copié.');}catch{notify('Code : '+state.code);}});
   socket.on('presidentJoined',enter);
+  socket.on('connect',()=>emit('presidentListRooms'));
+  socket.on('publicRooms',()=>{});
+  socket.on('presidentPublicRooms',rooms=>{
+    const list=$('publicRoomList');
+    if(!Array.isArray(rooms)||!rooms.length){list.innerHTML='<p class="empty-rooms">Aucun salon public disponible. Crée la première table.</p>';return;}
+    list.innerHTML=rooms.map(room=>'<article class="public-room"><div class="public-room-info"><div class="public-room-title">'+escapeHtml(room.title)+'</div><div class="public-room-meta">'+escapeHtml(room.host)+' · '+room.players+'/'+room.maxPlayers+' joueurs</div><div class="public-room-code">'+escapeHtml(room.code)+'</div></div><button class="secondary" data-room-code="'+escapeHtml(room.code)+'">Rejoindre</button></article>').join('');
+  });
   socket.on('presidentError',message=>{ if(!joined) showError(message); else notify(message); });
   socket.on('presidentState',next=>{state=next;render();});
   socket.on('presidentLeft',()=>{joined=false;state=null;myId=null;selected.clear();game.classList.add('hidden');entry.classList.remove('hidden');showError('Tu as quitté le salon.');});
@@ -54,8 +68,11 @@
     if(playing){
       const hand=me?.hand||[]; const handIds=new Set(hand.map(c=>c.id)); selected=new Set([...selected].filter(id=>handIds.has(id))); $('handCount').textContent=hand.length+' carte'+(hand.length>1?'s':'');
       $('hand').innerHTML='';
-      hand.forEach(c=>{
+      hand.forEach((c,index)=>{
         const button=document.createElement('button');button.type='button';button.className='playing-card'+('♥♦'.includes(c.suit)?' red':'')+(selected.has(c.id)?' selected':'');
+        const spread=hand.length>1?Math.min(11,Math.max(-11,(index-(hand.length-1)/2)*2.1)):0;
+        button.style.transform=selected.has(c.id)?'translateY(-24px) rotate(0deg)':'rotate('+spread+'deg)';
+        button.style.zIndex=String(index+1);
         button.setAttribute('aria-pressed',String(selected.has(c.id)));button.setAttribute('aria-label',c.rank+' '+c.suit);
         button.innerHTML='<span class="rank">'+c.rank+'</span><span class="suit">'+c.suit+'</span><span class="rank">'+c.rank+'</span>';
         button.addEventListener('click',()=>{if(selected.has(c.id))selected.delete(c.id);else if(selected.size<4)selected.add(c.id);render();});
