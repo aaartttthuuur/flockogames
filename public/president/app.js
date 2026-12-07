@@ -72,7 +72,6 @@
         const button=document.createElement('button');button.type='button';button.className='playing-card'+('♥♦'.includes(c.suit)?' red':'')+(selected.has(c.id)?' selected':'');
         const spread=hand.length>1?Math.min(11,Math.max(-11,(index-(hand.length-1)/2)*2.1)):0;
         button.style.setProperty('--fan-angle',spread+'deg');
-        button.style.zIndex=String(index+1);
         button.setAttribute('aria-pressed',String(selected.has(c.id)));button.setAttribute('aria-label',c.rank+' '+c.suit);
         button.innerHTML='<span class="rank">'+c.rank+'</span><span class="suit">'+c.suit+'</span><span class="rank">'+c.rank+'</span>';
         button.addEventListener('click',()=>{if(selected.has(c.id))selected.delete(c.id);else if(selected.size<4)selected.add(c.id);render();});
