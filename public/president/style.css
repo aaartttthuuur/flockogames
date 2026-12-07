@@ -13,7 +13,7 @@
 .public-room .secondary{min-height:36px;padding:0 12px;font-size:11px}
 .empty-rooms{color:var(--muted);font-size:12px;margin:8px 0}
 .hand{display:flex;justify-content:center;align-items:flex-end;flex-wrap:nowrap;gap:0;padding:34px 18px 20px;min-height:170px;overflow-x:auto;overflow-y:visible;scrollbar-width:thin}
-.playing-card{flex:0 0 76px;width:76px;height:112px;margin-left:-25px;transform-origin:50% 115%;z-index:1}
+.playing-card{flex:0 0 76px;width:76px;height:112px;margin-left:-25px;transform-origin:50% 115%;transform:rotate(var(--fan-angle,0deg));z-index:1}
 .playing-card:first-child{margin-left:0}
 .playing-card:hover{transform:translateY(-22px) rotate(0deg);z-index:20}
 .playing-card.selected{transform:translateY(-24px) rotate(0deg);z-index:15}
