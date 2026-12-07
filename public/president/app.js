@@ -1,0 +1,75 @@
+'use strict';
+(() => {
+  const $ = id => document.getElementById(id);
+  const socket = io();
+  let state = null, myId = null, selected = new Set(), joined = false;
+  const entry = $('entry'), game = $('game');
+  const notify = message => { const el=$('toast'); el.textContent=message; el.classList.add('show'); clearTimeout(notify.timer); notify.timer=setTimeout(()=>el.classList.remove('show'),2400); };
+  const emit = (event,payload) => socket.emit(event,payload);
+  const name = () => ($('playerName').value.trim().replace(/[<>]/g,'').slice(0,16) || 'Joueur');
+  function showError(message) { $('entryError').textContent=message || ''; }
+  function enter(payload) {
+    myId=payload.id; joined=true; entry.classList.add('hidden'); game.classList.remove('hidden');
+    $('codeLabel').textContent=payload.code; selected.clear();
+  }
+  $('createBtn').addEventListener('click',()=>{ showError(''); emit('presidentCreate',{name:name()}); });
+  $('joinBtn').addEventListener('click',()=>{ showError(''); emit('presidentJoin',{name:name(),code:$('roomCode').value.trim().toUpperCase()}); });
+  $('roomCode').addEventListener('input',e=>{e.target.value=e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6);});
+  $('startBtn').addEventListener('click',()=>emit('presidentStart'));
+  $('playBtn').addEventListener('click',()=>{ if(selected.size) emit('presidentPlay',[...selected]); });
+  $('passBtn').addEventListener('click',()=>emit('presidentPass'));
+  $('nextBtn').addEventListener('click',()=>emit('presidentNext'));
+  $('leaveBtn').addEventListener('click',()=>{ emit('presidentLeave'); });
+  $('copyCode').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(state.code);notify('Code copié.');}catch{notify('Code : '+state.code);}});
+  socket.on('presidentJoined',enter);
+  socket.on('presidentError',message=>{ if(!joined) showError(message); else notify(message); });
+  socket.on('presidentState',next=>{state=next;render();});
+  socket.on('presidentLeft',()=>{joined=false;state=null;myId=null;selected.clear();game.classList.add('hidden');entry.classList.remove('hidden');showError('Tu as quitté le salon.');});
+  socket.on('connect',()=>{});
+  function render(){
+    if(!state)return;
+    $('roundLabel').textContent=state.phase==='lobby'?'EN ATTENTE':state.phase==='finished'?'MANCHE TERMINÉE':'MANCHE '+state.round;
+    $('statusText').textContent=state.message;
+    const me=state.players.find(p=>p.id===myId);
+    $('players').innerHTML='';
+    const count=state.players.length;
+    state.players.forEach((p,i)=>{
+      const angle=(Math.PI*2*i/count)-Math.PI/2, rx=innerWidth<700?39:39, ry=innerWidth<700?38:36;
+      const x=50+Math.cos(angle)*rx, y=50+Math.sin(angle)*ry;
+      const seat=document.createElement('div'); seat.className='player-seat'+(p.id===myId?' me':'')+(state.turn===p.id?' active':'');
+      seat.style.left=x+'%';seat.style.top=y+'%';seat.style.transform='translate(-50%,-50%)';
+      const role=p.role?'<div class="seat-role">'+p.role+'</div>':'';
+      seat.innerHTML='<div class="avatar">'+escapeHtml(p.name.slice(0,1).toUpperCase())+'</div><div><div class="seat-name">'+escapeHtml(p.name)+(p.id===myId?' (toi)':'')+'</div><div class="seat-meta">'+(p.finished?'Terminé · '+(p.place+1)+'e':p.cardCount+' cartes')+'</div>'+role+'</div>';
+      $('players').append(seat);
+    });
+    $('trick').innerHTML='';
+    if(state.trick)state.trick.cards.forEach(c=>{const el=document.createElement('div');el.className='mini-card'+('♥♦'.includes(c.suit)?' red':'');el.textContent=c.rank+c.suit;$('trick').append(el);});
+    const lobby=state.phase==='lobby', playing=state.phase==='playing', finished=state.phase==='finished';
+    $('lobbyControls').classList.toggle('hidden',!lobby);
+    $('playControls').classList.toggle('hidden',!playing);
+    $('results').classList.toggle('hidden',!finished);
+    $('startBtn').disabled=state.hostId!==myId || state.players.length<2;
+    $('startBtn').textContent=state.players.length<2?'En attente d’un joueur…':'Lancer la partie';
+    if(playing){
+      const hand=me?.hand||[]; $('handCount').textContent=hand.length+' carte'+(hand.length>1?'s':'');
+      $('hand').innerHTML='';
+      hand.forEach(c=>{
+        const button=document.createElement('button');button.type='button';button.className='playing-card'+('♥♦'.includes(c.suit)?' red':'')+(selected.has(c.id)?' selected':'');
+        button.setAttribute('aria-pressed',String(selected.has(c.id)));button.setAttribute('aria-label',c.rank+' '+c.suit);
+        button.innerHTML='<span class="rank">'+c.rank+'</span><span class="suit">'+c.suit+'</span><span class="rank">'+c.rank+'</span>';
+        button.addEventListener('click',()=>{if(selected.has(c.id))selected.delete(c.id);else if(selected.size<4)selected.add(c.id);render();});
+        $('hand').append(button);
+      });
+      const isTurn=state.turn===myId;
+      $('playBtn').disabled=!isTurn||selected.size===0;
+      $('passBtn').disabled=!isTurn||!state.trick||state.trick.playerId===myId;
+      $('handHint').textContent=isTurn?'À toi : sélectionne 1 à 4 cartes de même valeur.':'En attente du tour…';
+    }
+    if(finished){
+      $('ranking').innerHTML=state.results.map(r=>'<li>'+escapeHtml(r.name)+' — '+escapeHtml(r.role)+'</li>').join('');
+      $('nextBtn').classList.toggle('hidden',state.hostId!==myId);
+    }
+  }
+  function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+  window.addEventListener('beforeunload',()=>{if(joined)socket.emit('presidentLeave');});
+})();
