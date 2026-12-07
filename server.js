@@ -214,6 +214,7 @@ io.on('connection', (socket) => {
   });
   socket.on('presidentStart', runPresident((room, player) => room.start(player)));
   socket.on('presidentPlay', runPresident((room, player, ids) => room.play(player, ids)));
+  socket.on('presidentCutSquare', runPresident((room, player, ids) => room.cutSquare(player, ids)));
   socket.on('presidentPass', runPresident((room, player) => room.pass(player)));
   socket.on('presidentNext', runPresident((room, player) => room.nextRound(player)));
   socket.on('presidentLeave', () => leavePresident());
