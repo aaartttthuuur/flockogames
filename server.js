@@ -126,6 +126,20 @@ function publicRoomList() {
     .sort((a,b) => a.gameType.localeCompare(b.gameType) || a.code.localeCompare(b.code));
 }
 function publishPublicRooms() { io.emit('publicRooms', publicRoomList()); }
+function presidentPublicRoomList() {
+  return [...presidentRooms.values()]
+    .filter(room => room.isPublic && room.phase === 'lobby' && room.players.length < 8)
+    .map(room => ({
+      code: room.code,
+      title: 'Flocko Président',
+      players: room.players.length,
+      maxPlayers: 8,
+      phase: room.phase,
+      host: room.players.find(p => p.id === room.hostId)?.name || 'Hôte'
+    }))
+    .sort((a,b) => a.code.localeCompare(b.code));
+}
+function publishPresidentPublicRooms() { io.emit('presidentPublicRooms', presidentPublicRoomList()); }
 function broadcast(room) {
   for (const player of room.players) {
     if (player.connected && player.socketId) io.to(player.socketId).emit('state', room.publicState(player.id));
@@ -170,6 +184,7 @@ io.on('connection', (socket) => {
     for (const player of room.players) {
       if (player.connected && player.socketId) io.to(player.socketId).emit('presidentState', room.publicState(player.id));
     }
+    publishPresidentPublicRooms();
   };
   const attachPresident = (room, player) => {
     socket.data.presidentRoom = room.code;
@@ -184,6 +199,7 @@ io.on('connection', (socket) => {
     socket.data.presidentRoom = null;
     room.removePlayer(player);
     if (!room.players.length) presidentRooms.delete(room.code);
+    publishPresidentPublicRooms();
     if (notify) socket.emit('presidentLeft');
   };
   const runPresident = (fn) => (payload) => {
@@ -198,11 +214,14 @@ io.on('connection', (socket) => {
     const code = newCode();
     if (!code) return socket.emit('presidentError', 'Impossible de créer le salon.');
     const room = new PresidentRoom(code, broadcastPresident);
+    room.isPublic = payload?.isPublic !== false;
     const result = room.addPlayer(cleanName(payload?.name), socket.id);
     if (!result.ok) return socket.emit('presidentError', result.error);
     presidentRooms.set(code, room);
     attachPresident(room, result.player);
+    publishPresidentPublicRooms();
   });
+  socket.on('presidentListRooms', () => socket.emit('presidentPublicRooms', presidentPublicRoomList()));
   socket.on('presidentJoin', (payload) => {
     if (socket.data.room || socket.data.presidentRoom) return socket.emit('presidentError', 'Quitte ton salon actuel avant de rejoindre celui-ci.');
     const code = cleanCode(payload?.code);
@@ -300,6 +319,7 @@ const sweeper = setInterval(() => {
       io.to('president:' + code).emit('presidentError', 'Salon fermé pour inactivité.');
       room.destroy();
       presidentRooms.delete(code);
+      publishPresidentPublicRooms();
     }
   }
   for (const [code, room] of rooms) {
