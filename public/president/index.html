@@ -15,7 +15,11 @@
 <section class="hero"><div><p class="eyebrow">LE CLASSIQUE ENTRE AMIS</p><h1>Flocko <em>Président</em></h1><p class="sub">Débarrasse-toi de tes cartes. Prends la tête de la table.</p></div><div class="hero-chip"><span>♠</span><span>♥</span><span>♦</span><span>♣</span></div></section>
 <section id="entry" class="entry panel">
 <div class="entry-copy"><span class="eyebrow">REJOINS LA TABLE</span><h2>La prochaine place est pour toi.</h2><p>Crée un salon privé ou retrouve tes amis avec un code à 6 caractères.</p><div class="rules"><span>52 cartes</span><span>2 à 8 joueurs</span><span>Parties gratuites</span></div></div>
-<div class="entry-form"><label for="playerName">Ton pseudo</label><input id="playerName" maxlength="16" autocomplete="nickname" placeholder="Ex. Arthur"><button id="createBtn" class="primary">Créer une partie <span>→</span></button><div class="join-row"><input id="roomCode" maxlength="6" placeholder="CODE SALON" aria-label="Code du salon"><button id="joinBtn" class="secondary">Rejoindre</button></div><p id="entryError" class="error" role="alert"></p></div>
+<div class="entry-form"><label for="playerName">Ton pseudo</label><input id="playerName" maxlength="16" autocomplete="nickname" placeholder="Ex. Arthur"><label class="public-toggle"><input id="publicRoom" type="checkbox" checked><span>Rendre mon salon public</span></label><button id="createBtn" class="primary">Créer une partie <span>→</span></button><div class="join-row"><input id="roomCode" maxlength="6" placeholder="CODE SALON" aria-label="Code du salon"><button id="joinBtn" class="secondary">Rejoindre</button></div><p id="entryError" class="error" role="alert"></p></div>
+</section>
+<section id="publicLobby" class="public-lobby panel">
+  <div class="public-lobby-head"><div><span class="eyebrow">EN LIGNE</span><h2>Salons publics</h2><p>Rejoins une table ouverte sans code.</p></div><button id="refreshRooms" class="secondary">Actualiser</button></div>
+  <div id="publicRoomList" class="public-room-list"><p class="empty-rooms">Recherche des salons disponibles…</p></div>
 </section>
 <section id="game" class="game hidden">
 <div class="game-head"><div><span class="eyebrow">TABLE PRIVÉE</span><h2>Salon <strong id="codeLabel">------</strong> <button id="copyCode" class="copy" aria-label="Copier le code">Copier</button></h2></div><div class="game-head-actions"><span id="roundLabel" class="round-pill">EN ATTENTE</span><button id="leaveBtn" class="quiet">Quitter</button></div></div>
