@@ -9,6 +9,7 @@ const { Server } = require('socket.io');
 const { Room } = require('./lib/room');
 require('./lib/room-extension');
 const { PokerRoom } = require('./lib/poker-room');
+const { PresidentRoom } = require('./lib/president-room');
 const { attachInfection } = require('./public/infection/infection-integration');
 
 const MAX_ROOMS = 200;
@@ -24,6 +25,7 @@ app.set('trust proxy', 1);
 const server = http.createServer(app);
 const io = new Server(server, { maxHttpBufferSize: 10_000, serveClient: true });
 const rooms = new Map();
+const presidentRooms = new Map();
 
 // ---------- Sécurité et HTTP ----------
 app.use((req, res, next) => {
@@ -104,7 +106,7 @@ function cleanCode(value) {
 function newCode() {
   for (let i = 0; i < 20; i++) {
     const code = crypto.randomBytes(3).toString('hex').toUpperCase();
-    if (!rooms.has(code)) return code;
+    if (!rooms.has(code) && !presidentRooms.has(code)) return code;
   }
   return null;
 }
@@ -159,6 +161,62 @@ io.on('connection', (socket) => {
     if (socket.data.room) socket.leave(socket.data.room);
     socket.data.room = null;
   };
+  const currentPresident = () => {
+    const room = presidentRooms.get(socket.data.presidentRoom);
+    const player = room ? room.findBySocket(socket.id) : null;
+    return { room, player };
+  };
+  const broadcastPresident = (room) => {
+    for (const player of room.players) {
+      if (player.connected && player.socketId) io.to(player.socketId).emit('presidentState', room.publicState(player.id));
+    }
+  };
+  const attachPresident = (room, player) => {
+    socket.data.presidentRoom = room.code;
+    socket.join('president:' + room.code);
+    socket.emit('presidentJoined', { code:room.code, id:player.id });
+    broadcastPresident(room);
+  };
+  const leavePresident = (notify = true) => {
+    const { room, player } = currentPresident();
+    if (!room || !player) return;
+    socket.leave('president:' + room.code);
+    socket.data.presidentRoom = null;
+    room.removePlayer(player);
+    if (!room.players.length) presidentRooms.delete(room.code);
+    if (notify) socket.emit('presidentLeft');
+  };
+  const runPresident = (fn) => (payload) => {
+    const { room, player } = currentPresident();
+    if (!room || !player) return;
+    const result = fn(room, player, payload);
+    if (result && !result.ok) socket.emit('presidentError', result.error);
+  };
+  socket.on('presidentCreate', (payload) => {
+    if (socket.data.room || socket.data.presidentRoom) return socket.emit('presidentError', 'Quitte ton salon actuel avant d’en créer un autre.');
+    if (rooms.size + presidentRooms.size >= MAX_ROOMS) return socket.emit('presidentError', 'Le club est complet, réessaie plus tard.');
+    const code = newCode();
+    if (!code) return socket.emit('presidentError', 'Impossible de créer le salon.');
+    const room = new PresidentRoom(code, broadcastPresident);
+    const result = room.addPlayer(cleanName(payload?.name), socket.id);
+    if (!result.ok) return socket.emit('presidentError', result.error);
+    presidentRooms.set(code, room);
+    attachPresident(room, result.player);
+  });
+  socket.on('presidentJoin', (payload) => {
+    if (socket.data.room || socket.data.presidentRoom) return socket.emit('presidentError', 'Quitte ton salon actuel avant de rejoindre celui-ci.');
+    const code = cleanCode(payload?.code);
+    const room = code ? presidentRooms.get(code) : null;
+    if (!room) return socket.emit('presidentError', 'Salon introuvable.');
+    const result = room.addPlayer(cleanName(payload?.name), socket.id);
+    if (!result.ok) return socket.emit('presidentError', result.error);
+    attachPresident(room, result.player);
+  });
+  socket.on('presidentStart', runPresident((room, player) => room.start(player)));
+  socket.on('presidentPlay', runPresident((room, player, ids) => room.play(player, ids)));
+  socket.on('presidentPass', runPresident((room, player) => room.pass(player)));
+  socket.on('presidentNext', runPresident((room, player) => room.nextRound(player)));
+  socket.on('presidentLeave', () => leavePresident());
   const run = (fn) => (payload) => {
     const { room, player } = current();
     if (!room || !player) return;
@@ -228,12 +286,21 @@ io.on('connection', (socket) => {
   socket.on('disconnect', () => {
     const { room, player } = current();
     if (room && player) room.disconnect(player);
+    leavePresident(false);
   });
 });
 
 // ---------- Nettoyage ----------
 const sweeper = setInterval(() => {
   const now = Date.now();
+  for (const [code, room] of presidentRooms) {
+    const idle = now - room.lastActivity;
+    if (!room.players.length || idle > ROOM_IDLE_MS) {
+      io.to('president:' + code).emit('presidentError', 'Salon fermé pour inactivité.');
+      room.destroy();
+      presidentRooms.delete(code);
+    }
+  }
   for (const [code, room] of rooms) {
     const idle = now - room.lastActivity;
     const empty = room.players.length === 0 || room.connectedCount() === 0;
@@ -251,6 +318,7 @@ async function shutdown() {
   io.emit('errorMsg', 'Le serveur redémarre, reconnexion automatique…');
   clearInterval(sweeper);
   for (const room of rooms.values()) room.destroy();
+  for (const room of presidentRooms.values()) room.destroy();
   try { const runtime = await infectionReady; runtime.close(); }
   catch (error) { console.error('Infection shutdown:', error.message); }
   io.close(() => process.exit(0));
@@ -266,4 +334,4 @@ if (require.main === module) {
     .catch((error) => { console.error('FlockoGames startup failed:', error); process.exit(1); });
 }
 
-module.exports = { app, server, io, rooms, infectionReady };
+module.exports = { app, server, io, rooms, presidentRooms, infectionReady };
