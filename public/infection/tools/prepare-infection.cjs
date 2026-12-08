@@ -24,7 +24,7 @@ const encoded = chunks.map((name) => fs.readFileSync(path.join(sourceDir, name),
 if (!/^[A-Za-z0-9+/]+={0,2}$/.test(encoded)) throw new Error('Archive Infection Survival : base64 invalide');
 const archive = Buffer.from(encoded, 'base64');
 const digest = crypto.createHash('sha256').update(archive).digest('hex');
-const expectedDigest = '451519a14ac8a0c10f54b0e609b627094f15f2201e757ffedea001e2d1713828';
+const expectedDigest = '2bdc89ca1aee108e2d9ea522e7afa4491a0ebdfd4d0698269366ac50c4b820b6';
 if (digest !== expectedDigest) throw new Error(`Archive Infection Survival corrompue (SHA-256 ${digest})`);
 
 const archivePath = path.join(os.tmpdir(), 'flockogames-infection-runtime.tar.xz');
