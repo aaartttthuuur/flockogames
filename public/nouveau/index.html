@@ -2,7 +2,9 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
   <title>Nouveau jeu · FlockoGames</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/nouveau/style.css">
@@ -14,6 +16,15 @@
       }
     }
   </script>
+  <script>
+    // Si le jeu ne se charge pas, on le dit au lieu de laisser un bouton inerte.
+    window.addEventListener('error', function (e) {
+      var b = document.getElementById('play'), m = document.getElementById('msg');
+      if (!b || b.dataset.ready) return;
+      b.textContent = 'Erreur de chargement';
+      if (m) { m.hidden = false; m.textContent = 'Le jeu n’a pas pu se charger. Recharge la page.' + (e && e.message ? ' (' + e.message + ')' : ''); }
+    }, true);
+  </script>
 </head>
 <body>
   <canvas id="scene" aria-label="Carte 3D"></canvas>
@@ -21,12 +32,25 @@
   <div id="mode" class="mode" hidden></div>
   <div id="info" class="info"></div>
 
+  <div id="touch" class="touch" hidden>
+    <div id="stick" class="stick" hidden><div id="knob" class="knob"></div></div>
+    <div class="tbar">
+      <button type="button" class="tbtn small" data-act="pause" aria-label="Pause">II</button>
+      <button type="button" class="tbtn small" data-act="map" aria-label="Vue du dessus">Carte</button>
+      <button type="button" class="tbtn small" data-act="fly" aria-label="Vol libre">Vol</button>
+      <button type="button" class="tbtn small" data-act="spawn" aria-label="Point d'apparition suivant">Spawn</button>
+    </div>
+    <button type="button" class="tbtn big jump" data-act="jump" aria-label="Sauter">Saut</button>
+    <button type="button" class="tbtn big crouch" data-act="crouch" aria-label="S'accroupir">Accr.</button>
+  </div>
+
   <div id="overlay" class="overlay">
     <div class="panel">
       <p class="kicker">Exploration de la carte</p>
-      <h1 id="mapName">Carte</h1>
-      <button type="button" class="play">Cliquer pour explorer</button>
-      <ul class="keys">
+      <h1 id="mapName">Vieille Ville</h1>
+      <button type="button" id="play" class="play" disabled>Chargement…</button>
+      <p id="msg" class="msg" hidden></p>
+      <ul class="keys desktop-only">
         <li><kbd>Z Q S D</kbd> se déplacer</li>
         <li><kbd>Souris</kbd> viser</li>
         <li><kbd>Maj</kbd> sprinter</li>
@@ -36,6 +60,12 @@
         <li><kbd>M</kbd> vue du dessus</li>
         <li><kbd>R</kbd> point d'apparition suivant</li>
         <li><kbd>Échap</kbd> pause</li>
+      </ul>
+      <ul class="keys touch-only">
+        <li>Pouce gauche : se déplacer (à fond = sprint)</li>
+        <li>Glisser à droite : viser</li>
+        <li><b>Saut</b> / <b>Accr.</b> : sauter, s'accroupir</li>
+        <li>En vol : Saut monte, Accr. descend</li>
       </ul>
       <a class="back" href="/">← Accueil</a>
     </div>

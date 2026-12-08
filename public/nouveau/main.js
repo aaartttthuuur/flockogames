@@ -3,10 +3,15 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildMap, MAP_NAME } from './map.js';
 import { World, Player, PLAYER } from './physics.js';
 
+// Écran tactile sans souris : commandes à l'écran au lieu de la capture du pointeur.
+const mq = (q) => window.matchMedia(q).matches;
+const TOUCH = mq('(pointer: coarse)') || ((navigator.maxTouchPoints || 0) > 0 && !mq('(any-pointer: fine)'));
+document.body.classList.toggle('is-touch', TOUCH);
+
 // ---------- Rendu ----------
 const canvas = document.getElementById('scene');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: !TOUCH, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, TOUCH ? 1.5 : 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
@@ -22,7 +27,7 @@ scene.add(new THREE.HemisphereLight(0xe3eefa, 0x8c7b5e, 1.5));
 const sun = new THREE.DirectionalLight(0xfff1dc, 2.2);
 sun.position.set(40, 70, 25);
 sun.castShadow = true;
-sun.shadow.mapSize.set(4096, 4096);
+sun.shadow.mapSize.set(TOUCH ? 2048 : 4096, TOUCH ? 2048 : 4096);
 Object.assign(sun.shadow.camera, { left: -80, right: 80, top: 80, bottom: -80, near: 1, far: 220 });
 sun.shadow.bias = -0.0004;
 sun.shadow.normalBias = 0.04;
@@ -109,32 +114,81 @@ respawn(0);
 // ---------- Entrées ----------
 const keys = new Set();
 const overlay = document.getElementById('overlay');
+const playBtn = document.getElementById('play');
+const msg = document.getElementById('msg');
+const touchLayer = document.getElementById('touch');
 const hudInfo = document.getElementById('info');
 const hudMode = document.getElementById('mode');
 document.getElementById('mapName').textContent = MAP_NAME;
 let topView = false;
+let playing = false;
+
+const touch = { fwd: 0, right: 0, sprint: false, jump: false, crouch: false };
 
 function locked() { return document.pointerLockElement === canvas; }
-overlay.addEventListener('click', () => canvas.requestPointerLock());
-canvas.addEventListener('click', () => { if (!locked()) canvas.requestPointerLock(); });
-document.addEventListener('pointerlockchange', () => {
-  overlay.hidden = locked();
-  if (!locked()) keys.clear();
+
+function setPlaying(v) {
+  playing = v;
+  overlay.hidden = v;
+  touchLayer.hidden = !(v && TOUCH);
+  if (!v) { keys.clear(); resetTouch(); }
+}
+
+function showMsg(text) {
+  msg.textContent = text;
+  msg.hidden = false;
+}
+
+function start() {
+  if (!playBtn.dataset.ready) return;
+  msg.hidden = true;
+  if (TOUCH) {
+    setPlaying(true);
+    const fs = document.documentElement.requestFullscreen;
+    if (fs && !document.fullscreenElement) {
+      fs.call(document.documentElement, { navigationUI: 'hide' })
+        .then(() => screen.orientation?.lock?.('landscape'))
+        .catch(() => {});
+    }
+    return;
+  }
+  // Le navigateur refuse la capture quelques instants après un Échap : on le signale au lieu de ne rien faire.
+  const refused = () => showMsg('Le navigateur a refusé de capturer la souris. Attends une seconde puis clique à nouveau.');
+  try {
+    const r = canvas.requestPointerLock();
+    if (r && typeof r.catch === 'function') r.catch(refused);
+  } catch (_) {
+    refused();
+  }
+}
+
+overlay.addEventListener('click', (e) => {
+  if (e.target.closest('a')) return;
+  start();
+});
+canvas.addEventListener('click', () => { if (!TOUCH && !locked() && playing === false) start(); });
+document.addEventListener('pointerlockchange', () => { if (!TOUCH) setPlaying(locked()); });
+document.addEventListener('pointerlockerror', () => {
+  if (!TOUCH) showMsg('Le navigateur a refusé de capturer la souris. Attends une seconde puis clique à nouveau.');
 });
 document.addEventListener('mousemove', (e) => {
   if (!locked() || topView) return;
   yaw -= e.movementX * 0.0022;
   pitch = Math.max(-1.55, Math.min(1.55, pitch - e.movementY * 0.0022));
 });
+
+function toggleFly() { player.fly = !player.fly; player.v.y = 0; updateMode(); }
+function toggleMap() { topView = !topView; updateMode(); }
+function nextSpawn() { respawn(++spawnIndex); }
+
 window.addEventListener('keydown', (e) => {
-  if (!locked()) return;
+  if (!playing) return;
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
   if (e.repeat) return;
   keys.add(e.code);
-  if (e.code === 'KeyN') { player.fly = !player.fly; player.v.y = 0; }
-  if (e.code === 'KeyM') topView = !topView;
-  if (e.code === 'KeyR') respawn(++spawnIndex);
-  updateMode();
+  if (e.code === 'KeyN') toggleFly();
+  if (e.code === 'KeyM') toggleMap();
+  if (e.code === 'KeyR') nextSpawn();
 });
 window.addEventListener('keyup', (e) => keys.delete(e.code));
 window.addEventListener('blur', () => keys.clear());
@@ -145,6 +199,90 @@ function updateMode() {
   if (topView) modes.push('Vue du dessus');
   hudMode.textContent = modes.join(' · ');
   hudMode.hidden = modes.length === 0;
+}
+
+// ---------- Commandes tactiles ----------
+// Moitié gauche : joystick qui apparaît sous le pouce. Reste de l'écran : glisser pour viser.
+const stick = document.getElementById('stick');
+const knob = document.getElementById('knob');
+const STICK_R = 55;
+let moveId = null, lookId = null, stickX = 0, stickY = 0, lookX = 0, lookY = 0;
+
+function resetTouch() {
+  moveId = lookId = null;
+  Object.assign(touch, { fwd: 0, right: 0, sprint: false, jump: false });
+  stick.hidden = true;
+  touchLayer.querySelectorAll('.tbtn.on[data-act="jump"]').forEach((b) => b.classList.remove('on'));
+}
+
+touchLayer.addEventListener('touchstart', (e) => {
+  for (const t of e.changedTouches) {
+    if (t.target.closest('.tbtn')) continue;
+    if (t.clientX < window.innerWidth * 0.45 && moveId === null) {
+      moveId = t.identifier;
+      stickX = t.clientX; stickY = t.clientY;
+      stick.style.left = stickX + 'px';
+      stick.style.top = stickY + 'px';
+      knob.style.transform = 'translate(-50%, -50%)';
+      stick.hidden = false;
+    } else if (lookId === null) {
+      lookId = t.identifier;
+      lookX = t.clientX; lookY = t.clientY;
+    }
+  }
+  e.preventDefault();
+}, { passive: false });
+
+touchLayer.addEventListener('touchmove', (e) => {
+  for (const t of e.changedTouches) {
+    if (t.identifier === moveId) {
+      let dx = t.clientX - stickX, dy = t.clientY - stickY;
+      const d = Math.hypot(dx, dy);
+      if (d > STICK_R) { dx *= STICK_R / d; dy *= STICK_R / d; }
+      knob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+      touch.right = dx / STICK_R;
+      touch.fwd = -dy / STICK_R;
+      touch.sprint = d > STICK_R * 1.15 && touch.fwd > 0.5;
+    } else if (t.identifier === lookId && !topView) {
+      yaw -= (t.clientX - lookX) * 0.006;
+      pitch = Math.max(-1.55, Math.min(1.55, pitch - (t.clientY - lookY) * 0.006));
+      lookX = t.clientX; lookY = t.clientY;
+    }
+  }
+  e.preventDefault();
+}, { passive: false });
+
+function endTouches(e) {
+  for (const t of e.changedTouches) {
+    if (t.identifier === moveId) {
+      moveId = null;
+      touch.fwd = touch.right = 0;
+      touch.sprint = false;
+      stick.hidden = true;
+    }
+    if (t.identifier === lookId) lookId = null;
+  }
+}
+touchLayer.addEventListener('touchend', endTouches);
+touchLayer.addEventListener('touchcancel', endTouches);
+
+for (const btn of touchLayer.querySelectorAll('.tbtn')) {
+  const act = btn.dataset.act;
+  btn.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (act === 'jump') { touch.jump = true; btn.classList.add('on'); }
+    if (act === 'crouch') { touch.crouch = !touch.crouch; btn.classList.toggle('on', touch.crouch); }
+    if (act === 'fly') { toggleFly(); btn.classList.toggle('on', player.fly); }
+    if (act === 'map') { toggleMap(); btn.classList.toggle('on', topView); }
+    if (act === 'spawn') nextSpawn();
+    if (act === 'pause') setPlaying(false);
+  }, { passive: false });
+  if (act === 'jump') {
+    const up = (e) => { e.preventDefault(); touch.jump = false; btn.classList.remove('on'); };
+    btn.addEventListener('touchend', up);
+    btn.addEventListener('touchcancel', up);
+  }
 }
 
 // ---------- Boucle ----------
@@ -162,13 +300,16 @@ let fpsTime = 0, fpsFrames = 0, fps = 0;
 renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 0.05);
   const k = (c) => keys.has(c);
+  const kfwd = (k('KeyW') || k('ArrowUp') ? 1 : 0) - (k('KeyS') || k('ArrowDown') ? 1 : 0);
+  const kright = (k('KeyD') || k('ArrowRight') ? 1 : 0) - (k('KeyA') || k('ArrowLeft') ? 1 : 0);
+  const crouch = k('KeyC') || k('ControlLeft') || touch.crouch;
   player.update(dt, {
-    fwd: (k('KeyW') || k('ArrowUp') ? 1 : 0) - (k('KeyS') || k('ArrowDown') ? 1 : 0),
-    right: (k('KeyD') || k('ArrowRight') ? 1 : 0) - (k('KeyA') || k('ArrowLeft') ? 1 : 0),
+    fwd: kfwd || touch.fwd,
+    right: kright || touch.right,
     yaw, pitch,
-    jump: k('Space'), up: k('Space'),
-    sprint: k('ShiftLeft') || k('ShiftRight'),
-    crouch: k('KeyC') || k('ControlLeft'), down: k('KeyC') || k('ControlLeft'),
+    jump: k('Space') || touch.jump, up: k('Space') || touch.jump,
+    sprint: k('ShiftLeft') || k('ShiftRight') || touch.sprint,
+    crouch, down: crouch,
   });
 
   eye += (player.h - 0.12 - eye) * Math.min(1, dt * 14);
@@ -195,4 +336,9 @@ renderer.setAnimationLoop(() => {
   }
 });
 
-window.__fps = { player, respawn, setView: (v) => { topView = v; updateMode(); }, look: (y, p) => { yaw = y; pitch = p; } };
+window.__fps = { touch, player, respawn, setView: (v) => { topView = v; updateMode(); }, look: (y, p) => { yaw = y; pitch = p; } };
+
+// Le jeu est prêt : le bouton devient actif.
+playBtn.dataset.ready = '1';
+playBtn.disabled = false;
+playBtn.textContent = TOUCH ? 'Toucher pour jouer' : 'Cliquer pour explorer';

@@ -16,3 +16,25 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0b0a1f;font-family:sy
 kbd{display:inline-block;min-width:16px;padding:1px 6px;margin-right:4px;border-radius:6px;background:#ffffff1f;border:1px solid #ffffff33;font:12px system-ui;color:#fff}
 .back{color:#a5b4fc;font-size:14px;text-decoration:none}
 .back:hover{text-decoration:underline}
+html,body{touch-action:none;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+.play:disabled{opacity:.6;cursor:wait}
+.msg{margin:12px 0 0;color:#fca5a5;font-size:13px}
+.touch-only{display:none}
+.is-touch .touch-only{display:grid;grid-template-columns:1fr}
+.is-touch .desktop-only{display:none}
+/* Commandes tactiles */
+.touch{position:fixed;inset:0;z-index:5;touch-action:none}
+.touch[hidden]{display:none}
+.stick{position:fixed;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;background:#ffffff1f;border:2px solid #ffffff59;pointer-events:none}
+.stick[hidden]{display:none}
+.knob{position:absolute;left:50%;top:50%;width:52px;height:52px;border-radius:50%;background:#ffffffb3;transform:translate(-50%,-50%)}
+.tbtn{position:fixed;border:2px solid #ffffff66;background:#0000004d;color:#fff;font:700 14px system-ui,sans-serif;border-radius:50%;touch-action:none;-webkit-user-select:none;user-select:none}
+.tbtn.on{background:#8b5cf6cc;border-color:#c4b5fd}
+.tbtn.big{width:76px;height:76px}
+.jump{right:calc(24px + env(safe-area-inset-right));bottom:calc(36px + env(safe-area-inset-bottom))}
+.crouch{right:calc(112px + env(safe-area-inset-right));bottom:calc(20px + env(safe-area-inset-bottom));width:62px!important;height:62px!important;font-size:12px}
+.tbar{position:fixed;top:calc(10px + env(safe-area-inset-top));right:calc(10px + env(safe-area-inset-right));display:flex;gap:8px}
+.tbar .tbtn{position:static;border-radius:12px;padding:8px 10px;font-size:12px}
+.is-touch .info{font-size:10px;left:calc(10px + env(safe-area-inset-left))}
+.is-touch .mode{top:auto;bottom:10px}
+@media (max-height:420px){.panel{padding:16px;max-height:92vh;overflow:auto}.panel h1{font-size:22px;margin-bottom:10px}.keys{margin:10px 0;font-size:12px}}
