@@ -50,7 +50,7 @@
   function render(){
     if(!state)return;
     $('roundLabel').textContent=state.phase==='lobby'?'EN ATTENTE':state.phase==='finished'?'MANCHE TERMINÉE':'MANCHE '+state.round;
-    $('statusText').textContent=state.message;
+    $('statusText').textContent=(state.revolution?'🔄 RÉVOLUTION (ordre inversé, le 3 est la plus forte) · ':'')+(state.orNothing?'⚠️ '+state.orNothing+' ou rien · ':'')+state.message;
     const me=state.players.find(p=>p.id===myId);
     $('players').innerHTML='';
     const count=state.players.length;
