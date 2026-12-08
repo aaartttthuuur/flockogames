@@ -9,14 +9,14 @@ async function attachInfection({ app, server }) {
   const root = path.join(__dirname, 'infection-runtime');
   const publicDir = path.join(root, 'public');
 
-  const [{ Lobby }, { FootHub }] = await Promise.all([
+  const [{ Lobby }, { RagHub }] = await Promise.all([
     import('./infection-runtime/server/lobby.js'),
-    import('./infection-runtime/server/foot.js')
+    import('./infection-runtime/server/ragfoot.js')
   ]);
 
   // (l'ancien couteau 2D injecté par-dessus le jeu a été retiré : le jeu a son propre couteau 3D)
 
-  // Adaptation mobile commune aux pages Infection Survival et FlockoBall.
+  // Adaptation mobile commune aux pages Infection Survival et Ragdoll Foot.
   // Les pages HTML sont servies après injection, sans modifier l'archive runtime.
   app.use('/infection', (req, res, next) => {
     let requestPath;
@@ -56,9 +56,9 @@ async function attachInfection({ app, server }) {
   app.use('/infection', express.static(publicDir, { maxAge: '1h', etag: true, fallthrough: true }));
 
   const lobby = new Lobby();
-  const foot = new FootHub();
+  const foot = new RagHub();   // Ragdoll Foot (foot 3D)
   const infectionWss = new WebSocketServer({ noServer: true, maxPayload: 48 * 1024 });   // skins importés (images ≤ 42 Ko)
-  const footWss = new WebSocketServer({ noServer: true, maxPayload: 700 * 1024 });
+  const footWss = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 });
 
   infectionWss.on('connection', (ws) => {
     ws.alive = true;

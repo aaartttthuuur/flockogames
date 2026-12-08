@@ -7,7 +7,7 @@
   const phone = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
   const touchOnly = matchMedia('(pointer:coarse)').matches && !matchMedia('(any-pointer:fine)').matches;
   const mobile = phone || touchOnly || (navigator.maxTouchPoints > 0 && innerWidth < 800 && !matchMedia('(any-pointer:fine)').matches);
-  if ((!isInfection && !isFoot) || !mobile) return;
+  if (!isInfection || !mobile) return;   // Ragdoll Foot (/infection/foot/) gère lui-même le tactile
 
   document.documentElement.classList.add('flocko-touch');
   const toggle = document.createElement('button');

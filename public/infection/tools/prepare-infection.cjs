@@ -24,7 +24,7 @@ const encoded = chunks.map((name) => fs.readFileSync(path.join(sourceDir, name),
 if (!/^[A-Za-z0-9+/]+={0,2}$/.test(encoded)) throw new Error('Archive Infection Survival : base64 invalide');
 const archive = Buffer.from(encoded, 'base64');
 const digest = crypto.createHash('sha256').update(archive).digest('hex');
-const expectedDigest = 'adf4ed8c5c40148bd3d1cd80e2e15a87636bf780e19bceba813beeea627ef144';
+const expectedDigest = 'f3235385a41e88000d6947a12888ca443078f8e013ec67469114f93b485d1351';
 if (digest !== expectedDigest) throw new Error(`Archive Infection Survival corrompue (SHA-256 ${digest})`);
 
 const archivePath = path.join(os.tmpdir(), 'flockogames-infection-runtime.tar.xz');
@@ -39,7 +39,7 @@ try {
 for (const required of [
   'package.json',
   'server/lobby.js',
-  'server/foot.js',
+  'server/ragfoot.js',
   'public/index.html',
   'public/foot/index.html',
   'public/models/CREDITS.txt',
@@ -72,4 +72,4 @@ if (manifest.type !== 'module') throw new Error('Le runtime Infection doit conse
 const patchScript = path.resolve(root, '../..', 'tools', 'patch-foot-runtime.cjs');
 execFileSync(process.execPath, [patchScript, targetDir], { stdio: 'inherit' });
 
-console.log(`Infection Survival et Flocko Foot préparés (${chunks.length} blocs vérifiés).`);
+console.log(`Infection Survival et Ragdoll Foot préparés (${chunks.length} blocs vérifiés).`);

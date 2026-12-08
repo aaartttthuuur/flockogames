@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { WebSocketServer } from 'ws';
-import { FootHub } from '../public/infection/infection-runtime/server/foot.js';
+import { RagHub } from '../public/infection/infection-runtime/server/ragfoot.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const RUNTIME = path.join(ROOT, 'public', 'infection', 'infection-runtime');
@@ -25,7 +25,7 @@ app.use('/infection/shared', express.static(path.join(RUNTIME, 'shared'), { maxA
 app.use('/infection', express.static(path.join(RUNTIME, 'public'), { maxAge: '1h', etag: true }));
 app.use((_req, res) => res.status(404).type('text').send('Introuvable'));
 
-const foot = new FootHub();
+const foot = new RagHub();
 const wss = new WebSocketServer({ noServer: true, maxPayload: 700 * 1024, perMessageDeflate: false });
 wss.on('connection', (ws) => {
   ws.localAlive = true;

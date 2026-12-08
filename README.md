@@ -1,6 +1,6 @@
 # FlockoGames
 
-Plateforme multijeux réunissant FlockoJack (Blackjack et Texas Hold'em), Flocko Bourse, Infection Survival et FlockoBall.
+Plateforme multijeux réunissant FlockoJack (Blackjack et Texas Hold'em), Flocko Bourse, Infection Survival et Ragdoll Foot.
 
 ## Déploiement unique
 - URL : https://flockogames.onrender.com
@@ -42,14 +42,14 @@ Le mode local sort les parties du serveur Render, force les snapshots à 60 Hz e
 
 ## Routes
 - `/infection/` : Infection Survival / Spike.
-- `/infection/foot/` : FlockoBall, football multijoueur.
+- `/infection/foot/` : Ragdoll Foot, football 3D multijoueur avec ragdolls.
 
 ## Structure du dépôt
 - `public/index.html` et `public/home.css` : accueil et ses styles.
 - `public/assets/` : illustrations et fonds animés.
 - `public/jack/` : interface et client FlockoJack, dont son thème.
 - `public/bourse/` : interface Flocko Bourse.
-- `public/infection/` : intégration FPS et FlockoBall.
+- `public/infection/` : intégration FPS et Ragdoll Foot.
 - `lib/` : logique des salons et moteurs de jeu.
 - `tools/` : scripts de préparation et d’hébergement local.
 - `test/` : tests du serveur et des moteurs.
