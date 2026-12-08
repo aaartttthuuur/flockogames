@@ -47,7 +47,7 @@ function onMsg(m) {
     case 'err': $('err').textContent = m.msg; toast(m.msg); break;
     case 'pong': rtt = performance.now() - m.c; break;
     case 'joined': {
-      room = { code: m.code, state: 'lobby' }; myPids.clear(); snaps.length = 0;
+      room = { code: m.code, state: 'lobby' }; myPids.clear(); snaps.length = 0; tickOff = null; lastRaw = -1; wrap = 0;
       const u = new URL(location.href); u.searchParams.set('salon', m.code); history.replaceState(null, '', u);
       $('code').textContent = m.code; hideMenu(); break;
     }
@@ -64,7 +64,10 @@ const snaps = []; let tickOff = null, lastRaw = -1, wrap = 0, serverState = 0, t
 function onSnap(buf) {
   const a = new Int16Array(buf);
   if (a[0] !== 1) return;
-  let raw = a[1]; if (lastRaw >= 0 && raw < lastRaw - 16000) wrap += 32768; lastRaw = raw;
+  let raw = a[1];
+  if (lastRaw >= 0 && raw < lastRaw - 16000) wrap += 32768;
+  else if (lastRaw >= 0 && raw < lastRaw - 30) { snaps.length = 0; tickOff = null; wrap = 0; }   // flux recommencé (nouveau serveur, nouveau salon) : on repart de zéro
+  lastRaw = raw;
   const tick = raw + wrap; serverState = a[2]; timeLeft = a[3];
   const nF = a[4], nD = a[5]; let k = 6;
   const fighters = new Map();
@@ -486,7 +489,7 @@ function onEvent(e) {
     case 'ko': audio.ko(); if ([...myPids.values()].includes(e.id)) { haptic([70, 50, 90]); setGrab(false); } feed(e.by ? `${who(e.by)} a assommé ${who(e.id)}` : `${who(e.id)} est K.O.`); break;
     case 'out': audio.out(); feed(e.by ? `${who(e.by)} a éjecté ${who(e.id)}` : `${who(e.id)} est tombé${e.re ? '' : ' !'}`); break;
     case 'go': audio.go(); banner('BASTON !', '', 1200); break;
-    case 'winner': if (e.draw || !e.id) banner('MANCHE NULLE', 'temps écoulé', 3000); else { audio.cheer(); banner(`${esc(nameOf(e.id))}`, 'gagne la manche', 3500, colorOf(e.id)); } break;
+    case 'winner': if (e.draw || !e.id) banner('MANCHE NULLE', e.draw ? 'temps écoulé' : 'personne n’a survécu', 3000); else { audio.cheer(); banner(`${esc(nameOf(e.id))}`, 'gagne la manche', 3500, colorOf(e.id)); } break;
     case 'champion': audio.cheer(); setTimeout(() => audio.cheer(), 700); banner(`${esc(nameOf(e.id))}`, 'remporte la partie !', 6500, colorOf(e.id)); break;
   }
 }
