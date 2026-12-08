@@ -41,6 +41,6 @@ La racine, `/jack/`, `/bourse/` et le proxy `/bourse-api/` restent conservés.
 
 ## Limites du paquet
 
-Le démarrage reconstruit `infection-runtime/` à partir des blocs de `infection-source/` ; il vérifie d'abord le SHA-256 `2f1850bfcb00f9c601ebf59c4ce1cd953fd3c60b8baddc6b51f633fd6e2afeaa`.
+Le démarrage reconstruit `infection-runtime/` à partir des blocs de `infection-source/` ; il vérifie d'abord le SHA-256 `bff6838acc6f4dfc6210b416e7c389a72ce0c83b4af97b578cd4363900351dcb`.
 
 La validation réalisée ici couvre l'intégrité de l'archive, l'extraction, la syntaxe des modules JavaScript et le chargement ESM des modules serveur. Elle ne remplace pas un test de partie complet dans un navigateur.
