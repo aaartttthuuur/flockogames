@@ -1,6 +1,7 @@
 // FLOCKO BASTON — client : rendu 3D, caméra, entrées (clavier, souris, manettes), interface, sons.
 // Le serveur fait foi ; le client affiche l'état reçu (interpolé ~100 ms en arrière) et envoie les commandes.
 import * as THREE from 'three';
+import { isTouch, touch, touchBits, setupTouch, setGrab, resetTouch, goFullscreen, haptic } from './touch.js?v=1';
 
 const $ = (id) => document.getElementById(id);
 const NJ = 15, HEAD = 0, NE = 1, PE = 2, LS = 3, LE = 4, LH = 5, RS = 6, RE = 7, RH = 8, LHP = 9, LK = 10, LF = 11, RHP = 12, RK = 13, RF = 14;
@@ -12,7 +13,7 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem('baston.' + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { localStorage.setItem('baston.' + k, JSON.stringify(v)); } catch {} },
 };
-const prefs = { name: store.get('name', ''), color: store.get('color', '#ff5a5f'), hat: store.get('hat', 'casquette'), vol: store.get('vol', 0.6), qual: store.get('qual', 1) };
+const prefs = { name: store.get('name', ''), color: store.get('color', '#ff5a5f'), hat: store.get('hat', 'casquette'), vol: store.get('vol', 0.6), qual: store.get('qual', isTouch ? 0 : 1) };
 
 // ---------- réseau ----------
 let ws = null, hello = null, room = null, roster = new Map(), myPids = new Map(), level = null, levelInfo = null, rtt = 0;
@@ -99,7 +100,7 @@ function sampleState() {
 
 // ---------- rendu ----------
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, prefs.qual ? 2 : 1));
+renderer.setPixelRatio(Math.min(devicePixelRatio, isTouch ? (prefs.qual ? 1.75 : 1.25) : prefs.qual ? 2 : 1));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = !!prefs.qual; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
@@ -110,7 +111,7 @@ const camera = new THREE.PerspectiveCamera(48, innerWidth / innerHeight, 0.1, 40
 camera.position.set(0, 10, 14);
 const hemi = new THREE.HemisphereLight(0xffffff, 0x445066, 1.1); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xffffff, 2.2);
-sun.position.set(8, 18, 6); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+sun.position.set(8, 18, 6); sun.castShadow = true; sun.shadow.mapSize.set(isTouch ? 1024 : 2048, isTouch ? 1024 : 2048);
 Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, near: 1, far: 60 });
 sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.02;
 scene.add(sun, sun.target);
@@ -332,7 +333,7 @@ function updateCamera(state, dt) {
   }
   c.y = Math.max(c.y, -2);
   camFocus.lerp(c, Math.min(1, dt * 3));
-  const want = Math.min(26, 9 + spread * 1.05);
+  const want = Math.min(30, (9 + spread * 1.05) * Math.max(1, 1.35 / camera.aspect));
   camDist += (want - camDist) * Math.min(1, dt * 1.5);
   const pitch = 0.78;
   camera.position.set(camFocus.x + Math.sin(camYaw) * Math.cos(pitch) * camDist, camFocus.y + Math.sin(pitch) * camDist + 0.5, camFocus.z + Math.cos(camYaw) * Math.cos(pitch) * camDist);
@@ -376,6 +377,7 @@ function kbInput(p2) {
     if (k('KeyC')) b |= BTN.armL | BTN.armR;
     if (k('KeyF')) b |= BTN.punch;
     if (k('KeyR')) b |= BTN.kick;
+    if (isTouch) { ix += touch.ix; iy += touch.iy; b |= touchBits(); }
   } else {
     ix = (k('ArrowRight') ? 1 : 0) - (k('ArrowLeft') ? 1 : 0); iy = (k('ArrowUp') ? 1 : 0) - (k('ArrowDown') ? 1 : 0);
     if (k('ShiftRight')) b |= BTN.run;
@@ -476,12 +478,12 @@ function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<'
 const sparks = [];
 function onEvent(e) {
   switch (e.e) {
-    case 'hit': audio.hit(e.p, e.h); spark(e.x, e.y, e.z, e.p); { const b = bodies.get(e.id); if (b) b.sq = Math.min(1, e.p / 25); } if (myPids.size && [...myPids.values()].includes(e.id) && e.p > 18) shake = 0.25; break;
+    case 'hit': audio.hit(e.p, e.h); spark(e.x, e.y, e.z, e.p); { const b = bodies.get(e.id); if (b) b.sq = Math.min(1, e.p / 25); } if (myPids.size && [...myPids.values()].includes(e.id)) { if (e.p > 18) shake = 0.25; haptic(e.p > 18 ? 45 : 20); } break;
     case 'swing': audio.swing(); break;
     case 'jump': audio.jump(); break;
     case 'grab': audio.grab(); break;
     case 'throw': audio.throw(); break;
-    case 'ko': audio.ko(); feed(e.by ? `${who(e.by)} a assommé ${who(e.id)}` : `${who(e.id)} est K.O.`); break;
+    case 'ko': audio.ko(); if ([...myPids.values()].includes(e.id)) { haptic([70, 50, 90]); setGrab(false); } feed(e.by ? `${who(e.by)} a assommé ${who(e.id)}` : `${who(e.id)} est K.O.`); break;
     case 'out': audio.out(); feed(e.by ? `${who(e.by)} a éjecté ${who(e.id)}` : `${who(e.id)} est tombé${e.re ? '' : ' !'}`); break;
     case 'go': audio.go(); banner('BASTON !', '', 1200); break;
     case 'winner': if (e.draw || !e.id) banner('MANCHE NULLE', 'temps écoulé', 3000); else { audio.cheer(); banner(`${esc(nameOf(e.id))}`, 'gagne la manche', 3500, colorOf(e.id)); } break;
@@ -512,6 +514,9 @@ function onRoom(m) {
   for (const [id, b] of bodies) if (!roster.has(id)) { b.dispose(); bodies.delete(id); }
   const amHost = [...myPids.values()].includes(m.host);
   $('hostbox').classList.toggle('hide', m.state !== 'lobby');
+  $('lobbyfab').classList.toggle('hide', m.state !== 'lobby');
+  $('lobbyfab').textContent = amHost ? '⚙ Salon · lancer la baston' : '⚙ Salon d’attente';
+  if (m.state !== 'lobby') document.body.classList.remove('hoston');
   $('hostbox').classList.toggle('host', amHost);
   $('botn').textContent = m.cfg.bots;
   $('lvl').value = m.cfg.level; $('wins').value = String(m.cfg.wins); $('pub').checked = m.cfg.pub;
@@ -554,14 +559,14 @@ function renderRooms(list) {
   for (const r of list) {
     const d = document.createElement('div'); d.className = 'room';
     d.innerHTML = `<span><b>${esc(r.code)}</b> · ${esc(r.host)} · ${r.n}/${r.max} · ${r.state === 'lobby' ? 'en attente' : 'en combat'}</span>`;
-    const b = document.createElement('button'); b.className = 'btn small'; b.textContent = 'Rejoindre'; b.onclick = () => joinRoom(r.code); d.append(b); el.append(d);
+    const b = document.createElement('button'); b.className = 'btn small'; b.textContent = 'Rejoindre'; b.onclick = () => { audio.resume(); goFullscreen(); joinRoom(r.code); }; d.append(b); el.append(d);
   }
 }
-$('quick').onclick = () => { audio.resume(); send({ t: 'quick', players: myPlayers() }); };
-$('create').onclick = () => { audio.resume(); send({ t: 'create', cfg: { pub: false, bots: 0, wins: 3 }, players: myPlayers() }); };
-$('join').onclick = () => { audio.resume(); const c = $('jcode').value.trim().toUpperCase(); if (c) joinRoom(c); };
+$('quick').onclick = () => { audio.resume(); goFullscreen(); send({ t: 'quick', players: myPlayers() }); };
+$('create').onclick = () => { audio.resume(); goFullscreen(); send({ t: 'create', cfg: { pub: false, bots: 0, wins: 3 }, players: myPlayers() }); };
+$('join').onclick = () => { audio.resume(); goFullscreen(); const c = $('jcode').value.trim().toUpperCase(); if (c) joinRoom(c); };
 const inv = new URLSearchParams(location.search).get('salon');
-if (inv && /^[A-Za-z0-9]{6}$/.test(inv)) { $('invite').classList.remove('hide'); $('invcode').textContent = inv.toUpperCase(); $('joininv').onclick = () => { audio.resume(); joinRoom(inv.toUpperCase()); }; $('jcode').value = inv.toUpperCase(); }
+if (inv && /^[A-Za-z0-9]{6}$/.test(inv)) { $('invite').classList.remove('hide'); $('invcode').textContent = inv.toUpperCase(); $('joininv').onclick = () => { audio.resume(); goFullscreen(); joinRoom(inv.toUpperCase()); }; $('jcode').value = inv.toUpperCase(); }
 $('copy').onclick = () => { const u = new URL(location.href); u.search = '?salon=' + room.code; navigator.clipboard?.writeText(u.toString()).then(() => toast('Lien copié : envoie-le à tes potes'), () => toast(u.toString())); };
 $('start').onclick = () => send({ t: 'start' });
 $('botm').onclick = () => send({ t: 'bots', n: (room?.cfg?.bots || 0) - 1 });
@@ -578,12 +583,21 @@ $('addkb2').onclick = () => {
   $('addkb2').blur();
 };
 function togglePause() { $('pause').classList.toggle('hide'); }
+// barre mobile
+const toggleHost = () => document.body.classList.toggle('hoston');
+$('mhost').onclick = toggleHost; $('lobbyfab').onclick = toggleHost; $('hostclose').onclick = () => document.body.classList.remove('hoston');
+$('mmenu').onclick = () => { audio.resume(); togglePause(); };
+$('mchat').onclick = () => { const on = document.body.classList.toggle('chaton'); if (on) $('say').focus(); };
+$('say').addEventListener('blur', () => setTimeout(() => document.body.classList.remove('chaton'), 150));
+$('rotok').onclick = () => document.body.classList.add('rotok');
+setupTouch({ onCam: (d) => { camYawT += d * Math.PI / 4; audio.resume(); } });
+document.addEventListener('pointerdown', () => audio.resume(), { once: true });
 $('resume').onclick = togglePause;
 $('leave').onclick = () => { send({ t: 'leave' }); room = null; myPids.clear(); kb2 = false; for (const b of bodies.values()) b.dispose(); bodies.clear(); $('pause').classList.add('hide'); showMenu(); const u = new URL(location.href); u.searchParams.delete('salon'); history.replaceState(null, '', u); send({ t: 'list' }); };
 $('vol').value = prefs.vol; $('vol').oninput = () => { prefs.vol = +$('vol').value; store.set('vol', prefs.vol); audio.vol(prefs.vol); };
 $('qual').value = String(prefs.qual); $('qual').onchange = () => { store.set('qual', +$('qual').value); location.reload(); };
-function showMenu() { $('menu').classList.remove('hide'); $('hud').classList.add('hide'); $('labels').innerHTML = ''; }
-function hideMenu() { $('menu').classList.add('hide'); $('hud').classList.remove('hide'); $('err').textContent = ''; }
+function showMenu() { resetTouch(); document.body.classList.remove('ingame', 'chaton', 'hoston'); $('menu').classList.remove('hide'); $('hud').classList.add('hide'); $('labels').innerHTML = ''; }
+function hideMenu() { document.body.classList.add('ingame'); $('menu').classList.add('hide'); $('hud').classList.remove('hide'); $('err').textContent = ''; }
 let toastT = null;
 function toast(t) { const el = $('toast'); el.textContent = t; el.classList.remove('hide'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.add('hide'), 3500); }
 // libellés des touches selon la disposition du clavier (ZQSD en AZERTY)

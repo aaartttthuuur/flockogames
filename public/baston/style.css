@@ -77,3 +77,110 @@ kbd{display:inline-block;min-width:18px;padding:1px 5px;margin:0 1px;border:1px 
 #pause .btn{width:100%;margin:6px 0}
 #toast{position:fixed;bottom:80px;left:50%;transform:translateX(-50%);background:#000d;padding:10px 16px;border-radius:12px;z-index:30;font-weight:600}
 @media (max-width:700px){#hostbox{top:auto;bottom:120px;transform:none;width:auto;right:12px}#keys{display:none}#scores{min-width:120px}}
+
+/* ---------- mobile / tactile ---------- */
+html,body{-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+#touch,#mbar,.touchonly,#rotate,#stick{display:none}
+body.touch{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+body.touch .touchonly{display:block}
+body.touch #keys,body.touch #addkb2,body.touch .local .sub{display:none}
+body.touch #view canvas{touch-action:none}
+body.touch #touch{display:block}
+body.touch #mbar{display:flex;gap:6px;pointer-events:auto}
+body.touch #roomtag #copy{padding:6px 10px}
+.mbtn{width:42px;height:42px;border-radius:12px;border:1px solid #ffffff30;background:#000a;color:#fff;font-size:19px;line-height:1;display:grid;place-items:center;cursor:pointer;padding:0}
+.mbtn.on{background:#ff7a45}
+#touch{position:absolute;inset:0;pointer-events:none}
+#stickzone{position:absolute;left:0;top:64px;bottom:0;width:48%;pointer-events:auto;touch-action:none}
+#stickhint{position:absolute;left:calc(14px + env(safe-area-inset-left));bottom:calc(30px + env(safe-area-inset-bottom));width:132px;height:132px;border-radius:50%;border:2px dashed #ffffff40;display:grid;place-items:center;text-align:center;font-size:12px;font-weight:700;color:#ffffffa0;background:#0003}
+#stickhint small{font-weight:500;opacity:.8}
+#stick{position:absolute;width:132px;height:132px;margin:-66px 0 0 -66px;border-radius:50%;background:radial-gradient(#ffffff18,#ffffff08);border:2px solid #ffffff55;pointer-events:none;box-shadow:0 0 0 6px #0002}
+#stick.on{display:block}
+#stick.on+#tbtns{}
+#stick.run{border-color:var(--acc);box-shadow:0 0 0 6px #ff7a4533,0 0 24px #ff7a4566}
+#knob{position:absolute;left:36px;top:36px;width:60px;height:60px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#cfcde6);box-shadow:0 4px 12px #0008}
+#stick.run #knob{background:radial-gradient(circle at 35% 30%,#ffd9c7,var(--acc))}
+body.touch #touch:has(#stick.on) #stickhint{opacity:0}
+#tbtns{position:absolute;right:calc(10px + env(safe-area-inset-right));bottom:calc(14px + env(safe-area-inset-bottom));width:250px;height:250px;pointer-events:none}
+.tb{position:absolute;pointer-events:auto;touch-action:none;border-radius:50%;border:2px solid #ffffff55;background:#000000a0;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;font:800 10px system-ui;letter-spacing:.05em;padding:0;box-shadow:0 4px 14px #0007;transition:transform .06s,background .1s}
+.tb b{font-size:24px;line-height:1.05;font-weight:400}
+.tb.down{transform:scale(.9);background:#ffffff40}
+.tb.jump{right:0;bottom:0;width:92px;height:92px;background:#1f8f5cd0;border-color:#7df0b8}
+.tb.jump b{font-size:32px}
+.tb.punch{right:98px;bottom:4px;width:80px;height:80px;background:#c2402ed0;border-color:#ffab9c}
+.tb.kick{right:12px;bottom:102px;width:72px;height:72px;background:#2f5fc2d0;border-color:#a8c4ff}
+.tb.grab{right:100px;bottom:94px;width:74px;height:74px;background:#6b4ab5c0;border-color:#cdb8ff}
+.tb.grab.active{background:#ffb02e;border-color:#fff;color:#1a1020;box-shadow:0 0 0 4px #ffb02e55,0 0 22px #ffb02e99}
+.tb.cam{width:42px;height:42px;font-size:20px;background:#0008}
+.tb.cam[data-cam="-1"]{right:190px;bottom:180px}
+.tb.cam[data-cam="1"]{right:140px;bottom:196px}
+#rotate{position:fixed;inset:0;z-index:40;background:#120d26f2;place-items:center;text-align:center}
+#rotate b{display:block;font-size:64px;animation:spin 1.6s ease-in-out infinite}
+#rotate p{font-size:18px;font-weight:700;margin:8px 0 16px}
+@keyframes spin{50%{transform:rotate(90deg)}}
+@media (orientation:portrait){body.touch.ingame:not(.rotok) #rotate{display:grid}}
+/* HUD compact sur petit écran */
+body.touch #top{padding:calc(6px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right)) 0 calc(8px + env(safe-area-inset-left));top:0}
+body.touch #phase{font-size:11px;padding:4px 10px;top:calc(8px + env(safe-area-inset-top))}
+body.touch #roomtag{font-size:12px}
+body.touch #timer{margin-left:auto;margin-right:6px;font-size:13px}
+body.touch #scores{top:58px;right:calc(8px + env(safe-area-inset-right));min-width:0;gap:2px;max-width:150px}
+body.touch #scores .s{font-size:11px;padding:2px 7px}
+body.touch #scores .s em{font-size:9px}
+body.touch #feed{top:58px;left:calc(8px + env(safe-area-inset-left));max-width:45vw}
+body.touch #feed div{font-size:11px}
+body.touch #banner{top:18%}
+body.touch #labels div{font-size:10px;padding:0 5px}
+body.touch #chat{display:none;left:50%;transform:translateX(-50%);bottom:auto;top:56px;width:min(420px,80vw);z-index:6;pointer-events:auto}
+body.touch.chaton #chat{display:block}
+body.touch #say{opacity:1;font-size:16px}
+body.touch #hostbox{display:none;left:50%;top:50%;transform:translate(-50%,-50%);bottom:auto;right:auto;width:min(340px,86vw);max-height:84vh;z-index:7}
+body.touch.hoston #hostbox:not(.hide){display:block}
+body.touch #hostbox .stepper .btn{width:38px;height:34px;font-size:18px}
+body.touch #hostbox .btn.primary{padding:14px;font-size:16px}
+body.touch #lobbyfab{display:block}
+#lobbyfab{display:none;position:absolute;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom));pointer-events:auto;z-index:6;padding:12px 18px;font-size:14px}
+body.touch .panel{width:min(560px,96vw);max-height:calc(100dvh - 16px);padding:16px 16px calc(16px + env(safe-area-inset-bottom));border-radius:18px}
+body.touch .btn{min-height:44px}
+body.touch input,body.touch select{font-size:16px;min-height:42px}
+body.touch #swatches button{width:32px;height:32px}
+@media (max-height:500px){
+  body.touch .panel h1{font-size:28px}
+  body.touch .me{padding:8px;margin:6px 0 8px}
+  body.touch .me canvas{width:86px;height:110px}
+  body.touch #menu>.sub{display:none}
+  body.touch .btn.big{padding:11px;font-size:16px}
+  #tbtns{transform:scale(.86);transform-origin:right bottom}
+  #stickhint{width:110px;height:110px}
+}
+@media (max-width:520px){
+  body.touch .row2{flex-direction:column}
+  body.touch .me canvas{width:96px;height:122px}
+  body.touch .panel h1{font-size:32px}
+}
+/* menu en paysage sur téléphone : deux colonnes, tout visible sans défiler */
+@media (pointer:coarse) and (orientation:landscape) and (max-height:540px){
+  body.touch #menu{width:min(880px,96vw);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:16px;align-content:start}
+  body.touch #menu>*{grid-column:2}
+  body.touch #menu>.back{grid-column:1;grid-row:1;align-self:start}
+  body.touch #menu>h1{grid-column:1;grid-row:2;margin-bottom:6px}
+  body.touch #menu>.me{grid-column:1;grid-row:3 / span 5;align-self:start;margin:0}
+  body.touch #menu>#invite{grid-row:1;margin:0 0 8px}
+  body.touch #menu>#quick{grid-row:2}
+  body.touch #menu>.row2{grid-row:3}
+  body.touch #menu>h3{grid-row:4}
+  body.touch #menu>#rooms{grid-row:5}
+  body.touch #menu>#err{grid-row:6;min-height:0;margin:4px 0}
+  body.touch #menu>.small{grid-row:7}
+  body.touch #menu>#invite:not(.hide)~#quick{grid-row:2}
+  body.touch #menu>h3{margin:10px 0 4px}
+  body.touch #menu .row2{flex-direction:row}
+  body.touch #menu .me{flex-direction:column;align-items:stretch}
+  body.touch #menu .me canvas{display:none}
+  body.touch #swatches button{width:28px;height:28px}
+  body.touch #menu label{margin:4px 0}
+}
+body.touch #hostbox>.sub{display:none}
+body.touch #hostbox h3{margin-bottom:10px}
+body.touch #hostbox .btn.primary{position:sticky;bottom:0;box-shadow:0 -10px 20px #1c1638}
+@media (max-height:540px){body.touch #hostbox label{margin:5px 0}body.touch #hostbox label select{min-height:36px;padding:4px 8px}}

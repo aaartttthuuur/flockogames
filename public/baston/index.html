@@ -2,11 +2,15 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#120d26">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Flocko Baston — bagarre physique en ligne</title>
 <meta name="description" content="Flocko Baston : bagarre de ragdolls en ligne jusqu'à 10 joueurs. Agrippe, cogne, soulève et jette tes amis hors de l'arène.">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=1">
+<link rel="stylesheet" href="style.css?v=2">
 <script type="importmap">{ "imports": { "three": "/infection/vendor/three.module.js" } }</script>
 </head>
 <body>
@@ -19,11 +23,17 @@
     <div id="roomtag">Salon <b id="code"></b> <button id="copy" class="btn small ghost">Copier le lien</button></div>
     <div id="phase"></div>
     <div id="timer"></div>
+    <div id="mbar">
+      <button class="mbtn" id="mhost" aria-label="Réglages du salon">⚙</button>
+      <button class="mbtn" id="mchat" aria-label="Discuter">💬</button>
+      <button class="mbtn" id="mmenu" aria-label="Menu">☰</button>
+    </div>
   </div>
   <div id="banner" class="hide"></div>
   <div id="scores"></div>
   <div id="feed"></div>
   <div id="hostbox" class="hide">
+    <button class="mbtn touchonly" id="hostclose" aria-label="Fermer" style="float:right;width:34px;height:34px">✕</button>
     <h3>Salon d'attente</h3>
     <p class="sub">Défoulez-vous en attendant. L'hôte lance la partie.</p>
     <div class="hostonly">
@@ -40,6 +50,20 @@
     </div>
   </div>
   <div id="chat"><div id="log"></div><input id="say" maxlength="120" placeholder="Entrée pour discuter…" autocomplete="off"></div>
+  <button class="btn primary hide" id="lobbyfab">⚙ Salon · lancer la baston</button>
+  <!-- commandes tactiles -->
+  <div id="touch">
+    <div id="stickzone"><div id="stickhint">Glisse pour bouger<br><small>à fond = courir</small></div></div>
+    <div id="stick"><div id="knob"></div></div>
+    <div id="tbtns">
+      <button class="tb cam" data-cam="-1" aria-label="Tourner la caméra">⟲</button>
+      <button class="tb cam" data-cam="1" aria-label="Tourner la caméra">⟳</button>
+      <button class="tb grab" id="tgrab"><b>✊</b><span>AGRIPPER</span></button>
+      <button class="tb kick" data-hold="kick"><b>🦶</b><span>PIED</span></button>
+      <button class="tb punch" data-hold="punch"><b>👊</b><span>POING</span></button>
+      <button class="tb jump" data-hold="jump"><b>⤒</b><span>SAUT</span></button>
+    </div>
+  </div>
   <div id="keys">
     <span><kbd data-k="KeyW">W</kbd><kbd data-k="KeyA">A</kbd><kbd data-k="KeyS">S</kbd><kbd data-k="KeyD">D</kbd> bouger</span>
     <span><kbd>⇧</kbd> courir</span><span><kbd>Espace</kbd> sauter · grimper · soulever</span>
@@ -66,6 +90,7 @@
       <li><b>Coup de pied sauté</b> : <b>R</b> juste après un saut.</li>
       <li><b>Assommé ?</b> Martèle les touches pour te réveiller plus vite.</li>
     </ul>
+    <p class="touchonly sub">Tactile : joystick à gauche (à fond = courir) · ✊ <b>AGRIPPER</b> lève les deux bras jusqu'au prochain appui · avec quelqu'un en main, maintiens <b>SAUT</b> pour le soulever puis <b>POING</b> pour le jeter · ⟲ ⟳ tournent la caméra.</p>
     <p class="sub">Manette : stick gauche bouger · A sauter · X poing · B pied · LT/RT bras · LB/Y courir · Select : retirer le joueur.</p>
   </div>
   <button class="btn ghost" id="leave">Quitter le salon</button>
@@ -75,7 +100,7 @@
 <div id="menu" class="panel">
   <a href="/" class="back">← FlockoGames</a>
   <h1>FLOCKO <span>BASTON</span></h1>
-  <p class="sub">Bagarre de bonshommes en gelée, en ligne, jusqu'à 10. Agrippe, cogne, soulève et balance tes amis hors de l'arène. Clavier + souris ou manettes (plusieurs joueurs possibles sur un même PC).</p>
+  <p class="sub">Bagarre de bonshommes en gelée, en ligne, jusqu'à 10. Agrippe, cogne, soulève et balance tes amis hors de l'arène. Sur PC (clavier, souris, manettes) ou sur mobile.</p>
   <div class="me">
     <canvas id="preview" width="150" height="190"></canvas>
     <div class="mecfg">
@@ -93,10 +118,11 @@
   <h3>Salons publics</h3>
   <div id="rooms"><p class="sub">Aucun salon ouvert pour l'instant.</p></div>
   <p id="err" class="err"></p>
-  <p class="sub small">Conseillé : PC avec clavier/souris ou manette. Le lien du salon suffit pour inviter.</p>
+  <p class="sub small">Le lien du salon suffit pour inviter. Sur mobile, joue en paysage.</p>
 </div>
 
 <div id="toast" class="hide"></div>
-<script type="module" src="game.js?v=1"></script>
+<div id="rotate"><div><b>⟳</b><p>Tourne ton téléphone<br>en mode paysage</p><button class="btn small ghost" id="rotok">Jouer quand même</button></div></div>
+<script type="module" src="game.js?v=2"></script>
 </body>
 </html>
