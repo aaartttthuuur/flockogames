@@ -72,7 +72,7 @@ export class Bot {
       let dx = goal[0] - p.x, dz = goal[1] - p.z; const dl = Math.hypot(dx, dz);
       if (dl > 0.25) {
         dx /= dl; dz /= dl;
-        if (G.phys.raycast([p.x, p.y + 0.6, p.z], [dx, 0, dz], Math.min(dl, 2.5)) < Math.min(dl, 2.5)) { const f = G.nav.dir(p.x, p.z, T && T.isPlayer && !this.wantItem); if (f) { dx = f[0]; dz = f[1]; } else { const a = Math.atan2(dz, dx) + this.side * 1.1; dx = Math.cos(a); dz = Math.sin(a); } }
+        if (G.phys.raycast([p.x, p.y + 0.6, p.z], [dx, 0, dz], Math.min(dl, 2.5)) < Math.min(dl, 2.5)) { const f = G.nav.dir(p.x, p.z, T === G.me && !this.wantItem); if (f) { dx = f[0]; dz = f[1]; } else { const a = Math.atan2(dz, dx) + this.side * 1.1; dx = Math.cos(a); dz = Math.sin(a); } }
         mx = dx; mz = dz;
       }
     }

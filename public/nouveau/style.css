@@ -16,7 +16,9 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0b0a1f;font-family:sy
 .mode-card.conquest.is-on{border-color:#7ea0bd;background:linear-gradient(145deg,#2e3a44,#1f262d)}
 .mode-card.brawl.is-on{border-color:#ffd93d;background:linear-gradient(145deg,#ff6b6b55,#6c5ce755)}
 .mode-card.melee.is-on{border-color:#ef4444;background:linear-gradient(145deg,#7f1d1d,#1f1315)}
-body.lobby-melee .c-field,body.lobby-melee #create,body.lobby-melee .join{display:none}
+body.lobby-melee .c-field{display:none}
+.mbots{display:flex;align-items:center;gap:8px;cursor:pointer}.mbots input{width:auto}
+.mhud .mcode{opacity:.8;font-size:.85em}.mwait{align-self:center;opacity:.8}
 body:not(.lobby-melee) .melee-only{display:none}
 .form{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;text-align:left}
 .form label,.panel>label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:#c8c7e6}

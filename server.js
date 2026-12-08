@@ -12,6 +12,7 @@ const { PokerRoom } = require('./lib/poker-room');
 const { PresidentRoom } = require('./lib/president-room');
 const { attachInfection } = require('./public/infection/infection-integration');
 const { attachOps } = require('./lib/ops-server');
+const { attachMelee } = require('./lib/melee-relay');
 
 const MAX_ROOMS = 200;
 const ROOM_IDLE_MS = 30 * 60 * 1000;
@@ -24,10 +25,11 @@ const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
 const server = http.createServer(app);
-const io = new Server(server, { maxHttpBufferSize: 10_000, serveClient: true });
+const io = new Server(server, { maxHttpBufferSize: 64_000, serveClient: true });
 const rooms = new Map();
 const presidentRooms = new Map();
 const ops = attachOps(io);
+const melee = attachMelee(io);
 
 // ---------- Sécurité et HTTP ----------
 app.use((req, res, next) => {
@@ -345,6 +347,7 @@ async function shutdown() {
   io.emit('errorMsg', 'Le serveur redémarre, reconnexion automatique…');
   clearInterval(sweeper);
   ops.close();
+  melee.close();
   for (const room of rooms.values()) room.destroy();
   for (const room of presidentRooms.values()) room.destroy();
   try { const runtime = await infectionReady; runtime.close(); }

@@ -49,9 +49,10 @@ export function resolveHit(game, item, body, bone, h, G, T, dt) {
   if (bone.cuttable && cutE >= need && (zone !== 'neck' || cutE >= need * 1.1)) {
     // COUPE au point de contact : le plan contient la lame et son mouvement
     let N = cross(axis, dir); if (Math.hypot(...N) < 0.2) N = cross(axis, [0, 1, 0]); N = norm(N);
+    const F0 = body.frame(bone), Xr = sub(h.b, F0.o), Xl = [dot(Xr, F0.x), dot(Xr, F0.y), dot(Xr, F0.z)], Nl = [dot(N, F0.x), dot(N, F0.y), dot(N, F0.z)];
     const piece = body.cut(bone, h.b, N, dir.map((v) => v * Math.min(6, J * 0.8)), dt);
     if (piece) {
-      res.cut = true; res.piece = piece; item.slow(0.72);
+      res.cut = true; res.piece = piece; res.Xl = Xl; res.Nl = Nl; item.slow(0.72);
       if (fighter) { fighter.lost.add(zone); res.dmg = zone === 'neck' ? 999 : 18 + E * 0.15; fighter.bleed += TUNE.bleedCut[zone] || 2; }
       return res;
     }

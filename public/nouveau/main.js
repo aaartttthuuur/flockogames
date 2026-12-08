@@ -134,7 +134,7 @@ async function enter(kind) {
   $('lobbyMsg').hidden = true;
   localStorage.setItem('ops-name', nameInput.value.trim());
   setLobbyBusy(true);
-  if (lobbyMode === 'melee') { if (TOUCH) return lobbyError('Le mode Mêlée se joue à la souris : lance-le sur un ordinateur.'); return startMelee(); }
+  if (lobbyMode === 'melee') { if (TOUCH) return lobbyError('Le mode Mêlée se joue à la souris : lance-le sur un ordinateur.'); return kind === 'quick' ? startMelee({ bots: true }) : meleeOnline(kind); }
   if (lobbyMode === 'conquest') {
     try { await loadAssets(); } catch (e) { return lobbyError('Les modèles 3D n\'ont pas pu se charger. Recharge la page.'); }
   }
@@ -152,13 +152,25 @@ $('join').addEventListener('click', () => enter('join'));
 $('code').addEventListener('keydown', (e) => { if (e.key === 'Enter') enter('join'); });
 
 // ---------- Mêlée : mode solo à la première personne (modules dans ./melee/) ----------
-async function startMelee() {
+// en ligne entre potes : l'hôte crée un salon (code à 5 caractères), les autres le rejoignent ; bots en option
+function meleeOnline(kind) {
+  const code = $('code').value.trim().toUpperCase();
+  if (kind === 'join' && !/^[A-Z0-9]{5}$/.test(code)) return lobbyError('Le code fait 5 caractères.');
+  const s = io('/melee', { transports: ['websocket', 'polling'] });
+  let started = false;
+  const fail = (m) => { if (started) return; started = true; s.close(); lobbyError(m); };
+  s.on('connect_error', () => fail('Connexion au serveur impossible. Réessaie dans un instant.'));
+  s.on('merr', (m) => fail(m));
+  s.on('mroom', (d) => { if (started) return; started = true; startMelee({ bots: d.bots, net: { sock: s, ...d } }); });
+  if (kind === 'join') s.emit('mjoin', { code, name: myName() }); else s.emit('mcreate', { name: myName(), bots: $('mbots').checked });
+}
+async function startMelee(opts = {}) {
   try {
     const { MeleeGame } = await import('./melee/game.js');
-    M = new MeleeGame({ renderer, camera, canvas, touch: TOUCH, name: myName(), onQuit: () => { M = null; document.body.classList.add('in-lobby'); $('lobby').hidden = false; setLobbyBusy(false); camera.near = 0.08; camera.updateProjectionMatrix(); } });
+    M = new MeleeGame({ renderer, camera, canvas, touch: TOUCH, name: myName(), net: opts.net, bots: opts.bots !== false && (opts.net || $('mbots').checked), onQuit: () => { M = null; document.body.classList.add('in-lobby'); $('lobby').hidden = false; setLobbyBusy(false); camera.near = 0.08; camera.updateProjectionMatrix(); } });
     document.body.classList.remove('in-lobby'); $('lobby').hidden = true; setLobbyBusy(false);
     window.__melee = M;
-  } catch (e) { console.error(e); lobbyError('Le mode Mêlée n\'a pas pu démarrer : ' + (e && e.message ? e.message : e)); }
+  } catch (e) { console.error(e); if (opts.net) opts.net.sock.close(); lobbyError('Le mode Mêlée n\'a pas pu démarrer : ' + (e && e.message ? e.message : e)); }
 }
 
 // ---------- Démarrage d'une partie ----------

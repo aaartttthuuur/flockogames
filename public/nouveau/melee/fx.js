@@ -21,7 +21,7 @@ export class Fx {
     this.decalMesh = new THREE.InstancedMesh(new THREE.CircleGeometry(0.5, 10).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x5c0708, transparent: true, opacity: 0.85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 }), Q.decals);
     this.sparkMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0xffd27a }), 60);
     for (const m of [this.dropMesh, this.decalMesh, this.sparkMesh]) { m.count = 0; m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(m); }
-    this.drops = []; this.decals = []; this.sparks = []; this.di = 0;
+    this.drops = []; this.decals = []; this.spk = []; this.di = 0;
   }
   // jet de sang : n gouttes depuis p, direction d, vitesse v
   blood(p, d, v, n) {
@@ -32,7 +32,7 @@ export class Fx {
       this.drops.push({ p: new Float32Array(p), o: new Float32Array([p[0] - (d[0] * s + (Math.random() - 0.5) * v * 0.6) / 60, p[1] - (d[1] * s + Math.random() * v * 0.4) / 60, p[2] - (d[2] * s + (Math.random() - 0.5) * v * 0.6) / 60]), r: 0.012 + Math.random() * 0.02, t: 0 });
     }
   }
-  sparks(p, n = 8) { for (let i = 0; i < n; i++) { if (this.sparks.length >= 60) this.sparks.shift(); this.sparks.push({ p: [...p], v: [(Math.random() - 0.5) * 6, Math.random() * 4, (Math.random() - 0.5) * 6], t: 0.25 + Math.random() * 0.2 }); } }
+  sparks(p, n = 8) { for (let i = 0; i < n; i++) { if (this.spk.length >= 60) this.spk.shift(); this.spk.push({ p: [...p], v: [(Math.random() - 0.5) * 6, Math.random() * 4, (Math.random() - 0.5) * 6], t: 0.25 + Math.random() * 0.2 }); } }
   // tache au sol (ou sur une surface horizontale) : taille selon la quantité de sang
   decal(x, y, z, s) {
     if (!this.q.decals) return;
@@ -52,9 +52,9 @@ export class Fx {
     for (const d of this.drops) { m.makeScale(d.r, d.r * 1.6, d.r).setPosition(d.p[0], d.p[1], d.p[2]); this.dropMesh.setMatrixAt(n++, m); }
     this.dropMesh.count = n; this.dropMesh.instanceMatrix.needsUpdate = true;
     n = 0;
-    for (let i = this.sparks.length - 1; i >= 0; i--) { const s = this.sparks[i]; s.t -= dt; if (s.t <= 0) { this.sparks.splice(i, 1); continue; } s.v[1] -= 12 * dt; for (let k = 0; k < 3; k++) s.p[k] += s.v[k] * dt; }
-    for (const s of this.sparks) { m.makeScale(0.015, 0.015, 0.05).setPosition(...s.p); this.sparkMesh.setMatrixAt(n++, m); }
+    for (let i = this.spk.length - 1; i >= 0; i--) { const s = this.spk[i]; s.t -= dt; if (s.t <= 0) { this.spk.splice(i, 1); continue; } s.v[1] -= 12 * dt; for (let k = 0; k < 3; k++) s.p[k] += s.v[k] * dt; }
+    for (const s of this.spk) { m.makeScale(0.015, 0.015, 0.05).setPosition(...s.p); this.sparkMesh.setMatrixAt(n++, m); }
     this.sparkMesh.count = n; this.sparkMesh.instanceMatrix.needsUpdate = true;
   }
-  clear() { this.drops.length = 0; this.sparks.length = 0; this.decalMesh.count = 0; this.di = 0; }
+  clear() { this.drops.length = 0; this.spk.length = 0; this.decalMesh.count = 0; this.di = 0; }
 }
