@@ -16,8 +16,31 @@
   </script>
 </head>
 <body>
-  <canvas id="scene" aria-label="Scène 3D"></canvas>
-  <a class="back" href="/">← Accueil</a>
+  <canvas id="scene" aria-label="Carte 3D"></canvas>
+  <div class="crosshair" aria-hidden="true"></div>
+  <div id="mode" class="mode" hidden></div>
+  <div id="info" class="info"></div>
+
+  <div id="overlay" class="overlay">
+    <div class="panel">
+      <p class="kicker">Exploration de la carte</p>
+      <h1 id="mapName">Carte</h1>
+      <button type="button" class="play">Cliquer pour explorer</button>
+      <ul class="keys">
+        <li><kbd>Z Q S D</kbd> se déplacer</li>
+        <li><kbd>Souris</kbd> viser</li>
+        <li><kbd>Maj</kbd> sprinter</li>
+        <li><kbd>Espace</kbd> sauter</li>
+        <li><kbd>C</kbd> s'accroupir</li>
+        <li><kbd>N</kbd> vol libre</li>
+        <li><kbd>M</kbd> vue du dessus</li>
+        <li><kbd>R</kbd> point d'apparition suivant</li>
+        <li><kbd>Échap</kbd> pause</li>
+      </ul>
+      <a class="back" href="/">← Accueil</a>
+    </div>
+  </div>
+
   <script type="module" src="/nouveau/main.js"></script>
   <script src="/ads.js?v=1" defer></script>
 </body>
