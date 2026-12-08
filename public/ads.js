@@ -92,8 +92,11 @@
     addScript('https://bauval.org/14/3fa388b0b922c710e6ff946c2832feae', document.body, true);
 
     document.querySelectorAll('[data-flocko-ad="native"]').forEach(activateNativeBanner);
+    const isMobile = window.matchMedia('(max-width:700px)').matches;
     document.querySelectorAll('[data-flocko-banner]').forEach((slot) => {
-      if (getComputedStyle(slot).display !== 'none') activateBanner(slot);
+      if (slot.classList.contains('flocko-ad-desktop') && isMobile) return;
+      if (slot.classList.contains('flocko-ad-mobile') && !isMobile) return;
+      activateBanner(slot);
     });
   }
 
@@ -104,14 +107,13 @@
       '.flocko-ad-slot.is-active{display:flex}' +
       '.flocko-ad-label{display:block;color:#9da3c4;font:600 10px/1.3 system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase}' +
       '.flocko-ad-frame{display:flex;align-items:center;justify-content:center;overflow:hidden}' +
-      '.flocko-ad-desktop{display:flex}.flocko-ad-mobile{display:none}' +
       '.flocko-sponsored{margin:20px auto;padding:14px 18px;max-width:720px;border:1px solid #ffffff24;border-radius:14px;background:#ffffff0b;display:flex;align-items:center;justify-content:space-between;gap:14px;color:#c6c8df;font:500 13px/1.4 system-ui,sans-serif}' +
       '.flocko-sponsored strong{display:block;color:#fff;font-size:12px}.flocko-sponsored a{color:#c4b5fd;font-weight:700;text-decoration:underline;text-underline-offset:3px}' +
       '#flocko-ad-consent{position:fixed;z-index:2147483000;left:16px;right:16px;bottom:16px;max-width:760px;margin:0 auto;padding:16px;border:1px solid #ffffff30;border-radius:16px;background:#111426;color:#f5f5ff;box-shadow:0 12px 50px #0009;font:14px/1.45 system-ui,sans-serif}' +
       '#flocko-ad-consent p{margin:0 0 12px;color:#d4d5e6}#flocko-ad-consent .flocko-consent-actions{display:flex;flex-wrap:wrap;gap:8px}' +
       '#flocko-ad-consent button,#flocko-ad-settings{border:1px solid #ffffff35;border-radius:9px;padding:9px 13px;background:#252943;color:#fff;font:700 12px system-ui,sans-serif;cursor:pointer}' +
       '#flocko-ad-consent button.primary{background:#7563d7;border-color:#9384f0}#flocko-ad-settings{position:fixed;z-index:2147482999;right:12px;bottom:12px;padding:7px 10px;opacity:.88}' +
-      '@media(max-width:700px){.flocko-ad-desktop{display:none}.flocko-ad-mobile{display:flex}.flocko-sponsored{align-items:flex-start;flex-direction:column}#flocko-ad-consent{left:8px;right:8px;bottom:8px;padding:13px}#flocko-ad-settings{right:8px;bottom:8px}}';
+      '@media(max-width:700px){.flocko-sponsored{align-items:flex-start;flex-direction:column}#flocko-ad-consent{left:8px;right:8px;bottom:8px;padding:13px}#flocko-ad-settings{right:8px;bottom:8px}}';
     document.head.appendChild(style);
   }
 
