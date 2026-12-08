@@ -35,6 +35,7 @@ async function attachInfection({ app, server }) {
         // il adapte l'écran initial qui attend normalement Pointer Lock (souris).
         const pointerLock = '<script src="/mobile-pointerlock.js?v=1"></script>';
         const script = '<script src="/mobile-ux.js?v=1" defer></script>';
+        const adsScript = '<script src="/ads.js?v=1" defer></script>';
         if (!html.includes('/mobile.css?v=1')) {
           html = html.includes('</head>') ? html.replace('</head>', head + '</head>') : html;
         }
@@ -43,6 +44,14 @@ async function attachInfection({ app, server }) {
         }
         if (!html.includes('/mobile-ux.js?v=1')) {
           html = html.includes('</body>') ? html.replace('</body>', script + '</body>') : html + script;
+        }
+        if (!html.includes('/ads.js?v=1')) {
+          const banner = requestPath === '/' || requestPath === '/index.html'
+            ? '<aside class="flocko-ad-slot" data-flocko-banner="160x300" aria-label="Publicité"></aside>'
+            : '';
+          html = html.includes('</body>')
+            ? html.replace('</body>', banner + adsScript + '</body>')
+            : html + banner + adsScript;
         }
         res.set('Cache-Control', 'no-store, max-age=0');
         res.type('html').send(html);
