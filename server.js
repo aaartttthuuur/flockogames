@@ -35,7 +35,8 @@ app.use((req, res, next) => {
     'X-Frame-Options': 'DENY',
     'Content-Security-Policy': [
       "default-src 'self'",
-      "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://unpkg.com",   // WebAssembly : décompression des modèles 3D (meshopt)
+      "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://unpkg.com https://bauval.org https://abscloud.org https://araplhn.org",   // Scripts Adsterra + WebAssembly (meshopt)
+      "frame-src 'self' https://bauval.org https://abscloud.org https://araplhn.org",
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
       "font-src 'self' https://fonts.gstatic.com data:",
       "img-src 'self' data: blob: https:",
