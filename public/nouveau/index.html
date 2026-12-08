@@ -77,6 +77,11 @@
           <span>Bagarre à mains nues · île flottante</span>
           <small>KO = 1 point, éjecter de l'île = 2 points. Plus tu en pousses, plus tes gants sont rares.</small>
         </button>
+        <button type="button" class="mode-card melee" data-mode="melee" role="radio" aria-checked="false">
+          <strong>Mêlée</strong>
+          <span>Solo · 1re personne · armes blanches</span>
+          <small>Tes mains suivent la souris : épées, haches, couteaux, chaises… Membres tranchés là où la lame frappe. 3 min pour un max d'éliminations.</small>
+        </button>
       </div>
       <div class="form">
         <label>Pseudo <input id="name" maxlength="16" autocomplete="nickname" placeholder="Ton pseudo"></label>
@@ -106,6 +111,10 @@
           <li><kbd>Espace</kbd> sauter</li>
           <li><kbd>C</kbd> s'accroupir</li>
           <li><kbd>Tab</kbd> scores</li>
+        </ul>
+        <ul class="keys desktop-only melee-only">
+          <li><b>Mêlée</b> : <kbd>Clic gauche</kbd> maintenu = bouger la main droite à la souris, <kbd>Clic droit</kbd> = la main gauche, <kbd>molette</kbd> = plus près / plus loin</li>
+          <li><kbd>E</kbd> ramasser une arme / un objet ou attraper un adversaire · <kbd>R</kbd> lâcher (ou lancer en plein geste) · <kbd>F</kbd> prise à deux mains</li>
         </ul>
         <ul class="keys touch-only">
           <li>Pouce gauche : se déplacer (à fond = sprint)</li>

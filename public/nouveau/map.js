@@ -22,7 +22,7 @@ export const MAP_NAME = 'Vieille Ville';
 export const BOUNDS = { x: 60, z: 44 };
 
 function collector() {
-  return { boxes: [], cyls: [], cones: [], decals: [], spawns: [] };
+  return { boxes: [], cyls: [], cones: [], decals: [], spawns: [], rooms: [] };
 }
 
 function api(t) {
@@ -41,6 +41,7 @@ function api(t) {
       t.decals.push({ x0: Math.min(x0, x1), z0: Math.min(z0, z1), x1: Math.max(x0, x1), z1: Math.max(z0, z1), color, layer });
     },
     spawn(x, z, yaw, team) { t.spawns.push({ x, z, yaw, team }); },
+    room(r) { t.rooms.push(r); },
   };
 }
 
@@ -109,6 +110,12 @@ function building(A, o) {
   }
   // Sol intérieur
   A.box(x0 + t, 0, z0 + t, x1 - t, 0.05, z1 - t, o.floorCol ?? C.floorTile);
+  // pièce et portes du rez-de-chaussée (utilisées par le mode Mêlée pour meubler et poser des portes ; aucun effet sur la géométrie)
+  const doors = (o.openings || []).filter((op) => op.kind === 'door' && !(op.floor > 0)).map((op) => {
+    const sd = sides[op.side], a0 = sd.s + op.at, a1 = a0 + op.w;
+    return sd.ax === 'x' ? { side: op.side, x0: a0, z0: sd.f0, x1: a1, z1: sd.f1 } : { side: op.side, x0: sd.f0, z0: a0, x1: sd.f1, z1: a1 };
+  });
+  A.room({ name: o.name, x0, z0, x1, z1, t, floors: F, fh, doors, stairs: (o.stairs || []).map((st) => ({ ...st })) });
   // Escaliers (marches pleines jusqu'au sol, donc rien à traverser par-dessous)
   const holes = {};
   for (const s of o.stairs || []) {
@@ -526,6 +533,8 @@ function mirrorInto(src, out) {
     out.decals.push({ ...d, color, x0: -d.x1, x1: -d.x0, z0: -d.z1, z1: -d.z0 });
   }
   for (const s of src.spawns) out.spawns.push({ x: -s.x, z: -s.z, yaw: s.yaw + Math.PI, team: s.team === 'A' ? 'B' : 'A' });
+  const flip = { N: 'S', S: 'N', W: 'E', E: 'W' };
+  for (const r of src.rooms) out.rooms.push({ ...r, name: r.name + ' (est)', x0: -r.x1, x1: -r.x0, z0: -r.z1, z1: -r.z0, doors: r.doors.map((d) => ({ side: flip[d.side], x0: -d.x1, x1: -d.x0, z0: -d.z1, z1: -d.z0 })), mirrored: true });
 }
 
 // mode : 'conquest' (murs, couverts en plus), 'brawl' (île flottante sans murs) ou 'explore'

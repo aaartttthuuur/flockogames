@@ -56,7 +56,8 @@ function getWorld(mode) {
 }
 
 // ---------- État ----------
-let lobbyMode = localStorage.getItem('ops-mode') === 'brawl' ? 'brawl' : 'conquest';
+let lobbyMode = ['brawl', 'melee'].includes(localStorage.getItem('ops-mode')) ? localStorage.getItem('ops-mode') : 'conquest';
+let M = null; // partie de Mêlée (solo, tout se passe dans le navigateur)
 let socket = null;
 let G = null; // partie en cours
 let playing = false;
@@ -110,6 +111,8 @@ function setLobbyMode(m) {
     b.setAttribute('aria-checked', String(on));
   }
   document.body.classList.toggle('lobby-brawl', m === 'brawl');
+  document.body.classList.toggle('lobby-melee', m === 'melee');
+  if (!$('quick').disabled) $('quick').textContent = m === 'melee' ? 'Jouer (solo)' : 'Partie rapide';
   backdrop = getWorld(m);
 }
 for (const b of document.querySelectorAll('.mode-card')) b.addEventListener('click', () => setLobbyMode(b.dataset.mode));
@@ -123,7 +126,7 @@ function lobbyError(m) {
 }
 function setLobbyBusy(busy) {
   for (const id of ['quick', 'create', 'join']) $(id).disabled = busy;
-  $('quick').textContent = busy ? 'Connexion…' : 'Partie rapide';
+  $('quick').textContent = busy ? (lobbyMode === 'melee' ? 'Chargement…' : 'Connexion…') : lobbyMode === 'melee' ? 'Jouer (solo)' : 'Partie rapide';
 }
 
 async function enter(kind) {
@@ -131,6 +134,7 @@ async function enter(kind) {
   $('lobbyMsg').hidden = true;
   localStorage.setItem('ops-name', nameInput.value.trim());
   setLobbyBusy(true);
+  if (lobbyMode === 'melee') { if (TOUCH) return lobbyError('Le mode Mêlée se joue à la souris : lance-le sur un ordinateur.'); return startMelee(); }
   if (lobbyMode === 'conquest') {
     try { await loadAssets(); } catch (e) { return lobbyError('Les modèles 3D n\'ont pas pu se charger. Recharge la page.'); }
   }
@@ -146,6 +150,16 @@ $('quick').addEventListener('click', () => enter('quick'));
 $('create').addEventListener('click', () => enter('create'));
 $('join').addEventListener('click', () => enter('join'));
 $('code').addEventListener('keydown', (e) => { if (e.key === 'Enter') enter('join'); });
+
+// ---------- Mêlée : mode solo à la première personne (modules dans ./melee/) ----------
+async function startMelee() {
+  try {
+    const { MeleeGame } = await import('./melee/game.js');
+    M = new MeleeGame({ renderer, camera, canvas, touch: TOUCH, name: myName(), onQuit: () => { M = null; document.body.classList.add('in-lobby'); $('lobby').hidden = false; setLobbyBusy(false); camera.near = 0.08; camera.updateProjectionMatrix(); } });
+    document.body.classList.remove('in-lobby'); $('lobby').hidden = true; setLobbyBusy(false);
+    window.__melee = M;
+  } catch (e) { console.error(e); lobbyError('Le mode Mêlée n\'a pas pu démarrer : ' + (e && e.message ? e.message : e)); }
+}
 
 // ---------- Démarrage d'une partie ----------
 function onWelcome(w) {
@@ -748,6 +762,7 @@ const clock = new THREE.Clock();
 let lobbyAngle = 0;
 renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 0.05);
+  if (M) { M.frame(dt); return; }
   renderer.clear();
   if (!G) {
     // écran d'accueil : la carte du mode choisi, vue du ciel
