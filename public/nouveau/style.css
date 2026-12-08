@@ -1,0 +1,4 @@
+html,body{margin:0;height:100%;overflow:hidden;background:#0b0a1f;font-family:system-ui,sans-serif}
+#scene{display:block;width:100vw;height:100vh;touch-action:none}
+.back{position:fixed;top:16px;left:16px;padding:8px 14px;border-radius:12px;color:#fff;text-decoration:none;font-size:14px;background:#ffffff1a;border:1px solid #ffffff33;backdrop-filter:blur(6px)}
+.back:hover{background:#ffffff2e}
