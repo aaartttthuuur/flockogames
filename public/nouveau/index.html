@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <title>Nouveau jeu · FlockoGames</title>
+  <title>Flocko Ops · FlockoGames</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/nouveau/style.css">
   <script type="importmap">
@@ -17,57 +17,128 @@
     }
   </script>
   <script>
-    // Si le jeu ne se charge pas, on le dit au lieu de laisser un bouton inerte.
+    // Si le jeu ne se charge pas, on le dit au lieu de laisser des boutons inertes.
     window.addEventListener('error', function (e) {
-      var b = document.getElementById('play'), m = document.getElementById('msg');
-      if (!b || b.dataset.ready) return;
-      b.textContent = 'Erreur de chargement';
-      if (m) { m.hidden = false; m.textContent = 'Le jeu n’a pas pu se charger. Recharge la page.' + (e && e.message ? ' (' + e.message + ')' : ''); }
+      var m = document.getElementById('lobbyMsg');
+      if (!m || document.body.dataset.ready) return;
+      m.hidden = false;
+      m.textContent = 'Le jeu n’a pas pu se charger. Recharge la page.' + (e && e.message ? ' (' + e.message + ')' : '');
     }, true);
   </script>
 </head>
-<body>
-  <canvas id="scene" aria-label="Carte 3D"></canvas>
-  <div class="crosshair" aria-hidden="true"></div>
-  <div id="mode" class="mode" hidden></div>
-  <div id="info" class="info"></div>
+<body class="in-lobby">
+  <canvas id="scene" aria-label="Jeu 3D"></canvas>
 
+  <!-- Interface en jeu -->
+  <div id="hud" class="hud" hidden>
+    <div class="crosshair" id="crosshair" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <div class="hitmark" id="hitmark" aria-hidden="true"></div>
+    <div class="scope" id="scope" hidden></div>
+    <div class="vignette" id="vignette"></div>
+    <div class="dmgdir" id="dmgdir"></div>
+    <div class="top" id="top"></div>
+    <div class="zonemark" id="zonemark" hidden></div>
+    <div class="feed" id="feed"></div>
+    <div class="center" id="center"></div>
+    <div class="bl" id="bl"></div>
+    <div class="br" id="br"></div>
+    <div class="board" id="board" hidden></div>
+  </div>
+
+  <!-- Commandes tactiles -->
   <div id="touch" class="touch" hidden>
     <div id="stick" class="stick" hidden><div id="knob" class="knob"></div></div>
     <div class="tbar">
       <button type="button" class="tbtn small" data-act="pause" aria-label="Pause">II</button>
-      <button type="button" class="tbtn small" data-act="map" aria-label="Vue du dessus">Carte</button>
-      <button type="button" class="tbtn small" data-act="fly" aria-label="Vol libre">Vol</button>
-      <button type="button" class="tbtn small" data-act="spawn" aria-label="Point d'apparition suivant">Spawn</button>
+      <button type="button" class="tbtn small" data-act="board" aria-label="Scores">Scores</button>
     </div>
-    <button type="button" class="tbtn big jump" data-act="jump" aria-label="Sauter">Saut</button>
-    <button type="button" class="tbtn big crouch" data-act="crouch" aria-label="S'accroupir">Accr.</button>
+    <button type="button" class="tbtn big fire c-only" data-act="fire" aria-label="Tirer">Tir</button>
+    <button type="button" class="tbtn mid ads c-only" data-act="ads" aria-label="Viser">Viser</button>
+    <button type="button" class="tbtn mid reload c-only" data-act="reload" aria-label="Recharger">Rech.</button>
+    <button type="button" class="tbtn mid swap c-only" data-act="swap" aria-label="Changer d'arme">Arme</button>
+    <button type="button" class="tbtn big punch b-only" data-act="punch" aria-label="Frapper">Frapper</button>
+    <button type="button" class="tbtn mid jump" data-act="jump" aria-label="Sauter">Saut</button>
+    <button type="button" class="tbtn mid crouch c-only" data-act="crouch" aria-label="S'accroupir">Accr.</button>
   </div>
 
-  <div id="overlay" class="overlay">
-    <div class="panel">
-      <p class="kicker">Exploration de la carte</p>
-      <h1 id="mapName">Vieille Ville</h1>
-      <button type="button" id="play" class="play" disabled>Chargement…</button>
-      <p id="msg" class="msg" hidden></p>
-      <ul class="keys desktop-only">
-        <li><kbd>Z Q S D</kbd> se déplacer</li>
-        <li><kbd>Souris</kbd> viser</li>
-        <li><kbd>Maj</kbd> sprinter</li>
-        <li><kbd>Espace</kbd> sauter</li>
-        <li><kbd>C</kbd> s'accroupir</li>
-        <li><kbd>N</kbd> vol libre</li>
-        <li><kbd>M</kbd> vue du dessus</li>
-        <li><kbd>R</kbd> point d'apparition suivant</li>
-        <li><kbd>Échap</kbd> pause</li>
-      </ul>
-      <ul class="keys touch-only">
-        <li>Pouce gauche : se déplacer (à fond = sprint)</li>
-        <li>Glisser à droite : viser</li>
-        <li><b>Saut</b> / <b>Accr.</b> : sauter, s'accroupir</li>
-        <li>En vol : Saut monte, Accr. descend</li>
-      </ul>
+  <!-- Écran d'accueil -->
+  <div id="lobby" class="overlay lobby">
+    <div class="panel wide">
+      <p class="kicker">FlockoGames</p>
+      <h1>Flocko Ops</h1>
+      <div class="modes" role="radiogroup" aria-label="Mode de jeu">
+        <button type="button" class="mode-card conquest is-on" data-mode="conquest" role="radio" aria-checked="true">
+          <strong>Conquête</strong>
+          <span>2 équipes · zone qui se déplace · vraies armes</span>
+          <small>Tenir la zone rapporte des points, chaque élimination aussi.</small>
+        </button>
+        <button type="button" class="mode-card brawl" data-mode="brawl" role="radio" aria-checked="false">
+          <strong>Baston</strong>
+          <span>Bagarre à mains nues · île flottante</span>
+          <small>KO = 1 point, éjecter de l'île = 2 points. Plus tu en pousses, plus tes gants sont rares.</small>
+        </button>
+      </div>
+      <div class="form">
+        <label>Pseudo <input id="name" maxlength="16" autocomplete="nickname" placeholder="Ton pseudo"></label>
+        <label class="c-field">Arme principale
+          <select id="weapon"></select>
+        </label>
+      </div>
+      <div class="actions">
+        <button type="button" id="quick" class="play" disabled>Chargement…</button>
+        <button type="button" id="create" class="ghost" disabled>Créer un salon privé</button>
+        <div class="join">
+          <input id="code" maxlength="5" placeholder="CODE" autocomplete="off" aria-label="Code du salon">
+          <button type="button" id="join" class="ghost" disabled>Rejoindre</button>
+        </div>
+      </div>
+      <p id="lobbyMsg" class="msg" hidden></p>
+      <details class="help">
+        <summary>Commandes</summary>
+        <ul class="keys desktop-only">
+          <li><kbd>Z Q S D</kbd> se déplacer</li>
+          <li><kbd>Souris</kbd> viser</li>
+          <li><kbd>Clic</kbd> tirer / frapper</li>
+          <li><kbd>Clic droit</kbd> viser (Conquête)</li>
+          <li><kbd>R</kbd> recharger</li>
+          <li><kbd>1</kbd> <kbd>2</kbd> changer d'arme</li>
+          <li><kbd>Maj</kbd> sprinter</li>
+          <li><kbd>Espace</kbd> sauter</li>
+          <li><kbd>C</kbd> s'accroupir</li>
+          <li><kbd>Tab</kbd> scores</li>
+        </ul>
+        <ul class="keys touch-only">
+          <li>Pouce gauche : se déplacer (à fond = sprint)</li>
+          <li>Glisser à droite (ou sur Tir) : viser</li>
+          <li>Boutons à droite : tirer, viser, recharger, frapper, sauter</li>
+        </ul>
+      </details>
       <a class="back" href="/">← Accueil</a>
+    </div>
+  </div>
+
+  <!-- Pause -->
+  <div id="pause" class="overlay" hidden>
+    <div class="panel">
+      <p class="kicker" id="pauseMode">Partie</p>
+      <h1 id="pauseTitle">Pause</h1>
+      <p class="code-line">Salon <b id="roomCode">-----</b> <span id="roomKind"></span></p>
+      <button type="button" id="resume" class="play">Cliquer pour jouer</button>
+      <label class="c-field">Arme principale (à la prochaine apparition)
+        <select id="weapon2"></select>
+      </label>
+      <p id="pauseMsg" class="msg" hidden></p>
+      <button type="button" id="quit" class="ghost">Quitter la partie</button>
+    </div>
+  </div>
+
+  <!-- Fin de partie -->
+  <div id="results" class="overlay results" hidden>
+    <div class="panel wide">
+      <p class="kicker">Fin de la partie</p>
+      <h1 id="resTitle">Victoire</h1>
+      <div id="resBody"></div>
+      <p class="msg-info" id="resNext"></p>
     </div>
   </div>
 

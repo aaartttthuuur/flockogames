@@ -1,40 +1,121 @@
-html,body{margin:0;height:100%;overflow:hidden;background:#0b0a1f;font-family:system-ui,sans-serif;color:#fff}
+html,body{margin:0;height:100%;overflow:hidden;background:#0b0a1f;font-family:system-ui,sans-serif;color:#fff;touch-action:none;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 #scene{display:block;width:100vw;height:100vh}
-.crosshair{position:fixed;left:50%;top:50%;width:18px;height:18px;transform:translate(-50%,-50%);pointer-events:none}
-.crosshair::before,.crosshair::after{content:"";position:absolute;background:#fff;box-shadow:0 0 2px #000}
-.crosshair::before{left:8px;top:0;width:2px;height:18px}
-.crosshair::after{top:8px;left:0;width:18px;height:2px}
-.info{position:fixed;left:12px;bottom:10px;font:12px/1.4 ui-monospace,monospace;color:#fff;text-shadow:0 1px 2px #000;pointer-events:none}
-.mode{position:fixed;top:12px;left:50%;transform:translateX(-50%);padding:6px 12px;border-radius:10px;background:#000a;font-size:13px;pointer-events:none}
-.overlay{position:fixed;inset:0;display:grid;place-items:center;background:#0b0a1fb3;backdrop-filter:blur(4px);cursor:pointer}
-.overlay[hidden]{display:none}
-.panel{width:min(420px,90vw);padding:28px;border-radius:24px;background:#1b1838;border:1px solid #ffffff26;text-align:center}
-.kicker{margin:0;color:#a5b4fc;font-size:13px;text-transform:uppercase;letter-spacing:.08em}
-.panel h1{margin:6px 0 18px;font-size:32px}
+[hidden]{display:none!important}
+
+/* ---------- Panneaux ---------- */
+.overlay{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:#0b0a1fb8;backdrop-filter:blur(5px);overflow:auto;padding:12px;box-sizing:border-box}
+.panel{width:min(440px,94vw);padding:24px;border-radius:22px;background:#1b1838;border:1px solid #ffffff26;text-align:center;box-sizing:border-box}
+.panel.wide{width:min(620px,96vw)}
+.kicker{margin:0;color:#a5b4fc;font-size:12px;text-transform:uppercase;letter-spacing:.1em}
+.panel h1{margin:4px 0 16px;font-size:30px}
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.mode-card{display:flex;flex-direction:column;gap:4px;padding:14px;border-radius:16px;border:2px solid #ffffff22;background:#ffffff0a;color:#fff;text-align:left;cursor:pointer;font:inherit}
+.mode-card strong{font-size:19px}
+.mode-card span{font-size:13px;color:#d4d4f0}
+.mode-card small{font-size:12px;color:#a9a8c9;line-height:1.35}
+.mode-card.conquest.is-on{border-color:#7ea0bd;background:linear-gradient(145deg,#2e3a44,#1f262d)}
+.mode-card.brawl.is-on{border-color:#ffd93d;background:linear-gradient(145deg,#ff6b6b55,#6c5ce755)}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;text-align:left}
+.form label,.panel>label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:#c8c7e6}
+input,select{padding:10px 12px;border-radius:10px;border:1px solid #ffffff33;background:#0f0d24;color:#fff;font:15px system-ui;-webkit-user-select:text;user-select:text}
+.actions{display:grid;gap:8px}
 .play{width:100%;padding:14px;border:0;border-radius:14px;background:linear-gradient(135deg,#0ea5e9,#8b5cf6);color:#fff;font-size:16px;font-weight:700;cursor:pointer}
-.keys{list-style:none;margin:18px 0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;text-align:left;font-size:13px;color:#d4d4f0}
-kbd{display:inline-block;min-width:16px;padding:1px 6px;margin-right:4px;border-radius:6px;background:#ffffff1f;border:1px solid #ffffff33;font:12px system-ui;color:#fff}
-.back{color:#a5b4fc;font-size:14px;text-decoration:none}
-.back:hover{text-decoration:underline}
-html,body{touch-action:none;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
-.play:disabled{opacity:.6;cursor:wait}
+.play:disabled,.ghost:disabled{opacity:.55;cursor:wait}
+.ghost{padding:11px;border-radius:12px;border:1px solid #ffffff38;background:#ffffff0d;color:#fff;font:600 14px system-ui;cursor:pointer}
+.join{display:grid;grid-template-columns:1fr auto;gap:8px}
+.join input{text-transform:uppercase;letter-spacing:.2em;text-align:center}
 .msg{margin:12px 0 0;color:#fca5a5;font-size:13px}
+.msg-info{margin:12px 0 0;color:#c8c7e6;font-size:13px}
+.help{margin-top:14px;text-align:left;font-size:13px;color:#c8c7e6}
+.help summary{cursor:pointer}
+.keys{list-style:none;margin:10px 0 0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:6px 12px}
+kbd{display:inline-block;min-width:14px;padding:1px 6px;margin-right:3px;border-radius:6px;background:#ffffff1f;border:1px solid #ffffff33;font:12px system-ui;color:#fff}
+.back{display:inline-block;margin-top:14px;color:#a5b4fc;font-size:14px;text-decoration:none}
+.code-line{margin:0 0 14px;color:#c8c7e6}
+.code-line b{letter-spacing:.2em;color:#fff}
+#pause .ghost{width:100%;margin-top:10px}
+#pause label{margin-top:12px;text-align:left}
 .touch-only{display:none}
 .is-touch .touch-only{display:grid;grid-template-columns:1fr}
 .is-touch .desktop-only{display:none}
-/* Commandes tactiles */
+.mode-brawl .c-field,.mode-brawl .c-only{display:none!important}
+.mode-conquest .b-only{display:none!important}
+body.lobby-brawl .c-field{display:none}
+
+/* ---------- Interface en jeu ---------- */
+.hud{position:fixed;inset:0;z-index:4;pointer-events:none;font-size:14px;text-shadow:0 1px 2px #000c}
+.crosshair{position:absolute;left:50%;top:50%;width:0;height:0}
+.crosshair i{position:absolute;background:#fff;box-shadow:0 0 2px #000}
+.crosshair i:nth-child(1){left:-1px;top:-14px;width:2px;height:8px}
+.crosshair i:nth-child(2){left:-1px;top:6px;width:2px;height:8px}
+.crosshair i:nth-child(3){top:-1px;left:-14px;width:8px;height:2px}
+.crosshair i:nth-child(4){top:-1px;left:6px;width:8px;height:2px}
+.mode-brawl .crosshair{opacity:.5}
+.hitmark{position:absolute;left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;opacity:0;transition:opacity .15s}
+.hitmark::before,.hitmark::after{content:"";position:absolute;left:10px;top:-2px;width:2px;height:26px;background:#fff;transform:rotate(45deg)}
+.hitmark::after{transform:rotate(-45deg)}
+.hitmark.on{opacity:1;transition:none}
+.hitmark.head::before,.hitmark.head::after{background:#ffd54a}
+.hitmark.kill::before,.hitmark.kill::after{background:#ff4d4d;height:30px;top:-4px}
+.scope{position:absolute;inset:0;background:radial-gradient(circle at center,transparent 0,transparent min(34vh,34vw),#000 min(34.4vh,34.4vw))}
+.scope::before,.scope::after{content:"";position:absolute;background:#000}
+.scope::before{left:50%;top:0;bottom:0;width:1px}
+.scope::after{top:50%;left:0;right:0;height:1px}
+.vignette{position:absolute;inset:0;box-shadow:inset 0 0 120px 40px #c0000000;transition:box-shadow .4s}
+.vignette.low{box-shadow:inset 0 0 140px 60px #c00000aa}
+.dmgdir{position:absolute;left:50%;top:50%;width:0;height:0}
+.dmgdir i{position:absolute;left:-40px;top:-150px;width:80px;height:24px;border-radius:50%;background:radial-gradient(#ff3030cc,transparent 70%);transform-origin:40px 150px;animation:fade 1.2s forwards}
+@keyframes fade{to{opacity:0}}
+.top{position:absolute;top:10px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;font-weight:700}
+.tscore{min-width:46px;padding:5px 10px;border-radius:8px;text-align:center;font-size:20px}
+.tscore.a{background:#2f6fd1cc}
+.tscore.b{background:#d9682bcc}
+.timer{padding:4px 10px;border-radius:8px;background:#000a;font-variant-numeric:tabular-nums}
+.zoneinfo{position:absolute;top:44px;left:50%;transform:translateX(-50%);white-space:nowrap;padding:3px 10px;border-radius:8px;background:#000a;font-size:13px;font-weight:600}
+.zonemark{position:absolute;transform:translate(-50%,-100%);padding:2px 8px;border-radius:8px;background:#000b;font-size:12px;font-weight:700;white-space:nowrap}
+.feed{position:absolute;top:10px;right:12px;display:flex;flex-direction:column;align-items:flex-end;gap:4px;font-size:13px}
+.feed div{padding:3px 8px;border-radius:6px;background:#0009;animation:fade 1s 5s forwards}
+.feed .ta{color:#8fbfff}.feed .tb{color:#ffb07a}
+.center{position:absolute;top:28%;left:50%;transform:translateX(-50%);text-align:center;font-size:26px;font-weight:800;white-space:nowrap}
+.center small{display:block;font-size:15px;font-weight:600;opacity:.9}
+.bl{position:absolute;left:14px;bottom:14px}
+.br{position:absolute;right:14px;bottom:14px;text-align:right}
+.hp{width:220px;height:14px;border-radius:7px;background:#0008;overflow:hidden;border:1px solid #fff5}
+.hp i{display:block;height:100%;background:linear-gradient(90deg,#4ade80,#a3e635);transition:width .15s}
+.hp.low i{background:#ef4444}
+.ammo{font-size:30px;font-weight:800;font-variant-numeric:tabular-nums}
+.ammo small{font-size:16px;opacity:.75}
+.wname{font-size:13px;opacity:.85}
+.glove{padding:6px 12px;border-radius:10px;background:#0009;font-weight:700}
+.board{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);min-width:min(520px,92vw);padding:14px;border-radius:14px;background:#0b0a1fe6;pointer-events:auto}
+.board table,.results table{width:100%;border-collapse:collapse;font-size:13px}
+.board th,.board td,.results th,.results td{padding:5px 6px;text-align:right}
+.board th:first-child,.board td:first-child,.results th:first-child,.results td:first-child{text-align:left}
+.board tr.me,.results tr.me{background:#ffffff1a}
+.board .ta,.results .ta{color:#8fbfff}.board .tb,.results .tb{color:#ffb07a}
+.results h1.win-a{color:#8fbfff}.results h1.win-b{color:#ffb07a}
+
+/* ---------- Commandes tactiles ---------- */
 .touch{position:fixed;inset:0;z-index:5;touch-action:none}
-.touch[hidden]{display:none}
 .stick{position:fixed;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;background:#ffffff1f;border:2px solid #ffffff59;pointer-events:none}
-.stick[hidden]{display:none}
 .knob{position:absolute;left:50%;top:50%;width:52px;height:52px;border-radius:50%;background:#ffffffb3;transform:translate(-50%,-50%)}
-.tbtn{position:fixed;border:2px solid #ffffff66;background:#0000004d;color:#fff;font:700 14px system-ui,sans-serif;border-radius:50%;touch-action:none;-webkit-user-select:none;user-select:none}
+.tbtn{position:fixed;border:2px solid #ffffff66;background:#0000004d;color:#fff;font:700 13px system-ui,sans-serif;border-radius:50%;touch-action:none;-webkit-user-select:none;user-select:none}
 .tbtn.on{background:#8b5cf6cc;border-color:#c4b5fd}
-.tbtn.big{width:76px;height:76px}
-.jump{right:calc(24px + env(safe-area-inset-right));bottom:calc(36px + env(safe-area-inset-bottom))}
-.crouch{right:calc(112px + env(safe-area-inset-right));bottom:calc(20px + env(safe-area-inset-bottom));width:62px!important;height:62px!important;font-size:12px}
-.tbar{position:fixed;top:calc(10px + env(safe-area-inset-top));right:calc(10px + env(safe-area-inset-right));display:flex;gap:8px}
+.tbtn.big{width:84px;height:84px;font-size:15px}
+.tbtn.mid{width:58px;height:58px}
+.fire,.punch{right:calc(26px + env(safe-area-inset-right));bottom:calc(70px + env(safe-area-inset-bottom))}
+.ads{right:calc(124px + env(safe-area-inset-right));bottom:calc(110px + env(safe-area-inset-bottom))}
+.reload{right:calc(30px + env(safe-area-inset-right));bottom:calc(166px + env(safe-area-inset-bottom))}
+.swap{right:calc(100px + env(safe-area-inset-right));bottom:calc(186px + env(safe-area-inset-bottom))}
+.jump{right:calc(124px + env(safe-area-inset-right));bottom:calc(30px + env(safe-area-inset-bottom))}
+.crouch{right:calc(194px + env(safe-area-inset-right));bottom:calc(24px + env(safe-area-inset-bottom))}
+.mode-brawl .jump{right:calc(130px + env(safe-area-inset-right));bottom:calc(50px + env(safe-area-inset-bottom))}
+.tbar{position:fixed;top:calc(10px + env(safe-area-inset-top));left:calc(10px + env(safe-area-inset-left));display:flex;gap:8px}
 .tbar .tbtn{position:static;border-radius:12px;padding:8px 10px;font-size:12px}
-.is-touch .info{font-size:10px;left:calc(10px + env(safe-area-inset-left))}
-.is-touch .mode{top:auto;bottom:10px}
-@media (max-height:420px){.panel{padding:16px;max-height:92vh;overflow:auto}.panel h1{font-size:22px;margin-bottom:10px}.keys{margin:10px 0;font-size:12px}}
+.is-touch .feed{top:104px;left:12px;right:auto;text-align:left;align-items:flex-start}
+.is-touch .br{bottom:auto;top:52px}
+.is-touch .bl{bottom:auto;top:56px;left:12px}
+.is-touch .hp{width:150px}
+.is-touch .ammo{font-size:22px}
+@media (max-width:560px){.modes,.form{grid-template-columns:1fr}}
+@media (max-height:440px){.panel{padding:14px}.panel h1{font-size:22px;margin-bottom:10px}.mode-card small{display:none}}

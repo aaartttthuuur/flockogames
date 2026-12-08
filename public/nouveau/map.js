@@ -36,7 +36,7 @@ function api(t) {
       });
     },
     cyl(x, y, z, r, len, axis, color, seg = 10) { t.cyls.push({ x, y, z, r, len, axis, color, seg }); },
-    cone(x, y, z, r, h, color, seg = 7) { t.cones.push({ x, y, z, r, h, color, seg }); },
+    cone(x, y, z, r, h, color, seg = 7, down = false) { t.cones.push({ x, y, z, r, h, color, seg, down }); },
     decal(x0, z0, x1, z1, color, layer = 0) {
       t.decals.push({ x0: Math.min(x0, x1), z0: Math.min(z0, z1), x1: Math.max(x0, x1), z1: Math.max(z0, z1), color, layer });
     },
@@ -236,11 +236,13 @@ function jersey(A, cx, cz, alongX, len = 3.4) {
 }
 
 // ---------- Moitié ouest (dupliquée par symétrie centrale pour l'est) ----------
-function buildHalf(A) {
-  // Mur d'enceinte
-  A.box(-61, 0, -45, -60, 5, 45, C.stone);
-  A.box(-60, 0, -45, 0, 5, -44, C.stone);
-  A.box(-60, 0, 44, 0, 5, 45, C.stone);
+function buildHalf(A, mode) {
+  // Mur d'enceinte (Conquête). En Baston, la ville flotte : les bords sont ouverts et on peut y être éjecté.
+  if (mode !== 'brawl') {
+    A.box(-61, 0, -45, -60, 5, 45, C.stone);
+    A.box(-60, 0, -45, 0, 5, -44, C.stone);
+    A.box(-60, 0, 44, 0, 5, 45, C.stone);
+  }
 
   // Sols
   A.decal(-60, -12, -46, 12, C.spawnYard);
@@ -445,16 +447,65 @@ function buildHalf(A) {
   barrel(A, -22, 37.5, C.kOrange);
   barrel(A, -21.3, 38.3, C.kOrange);
 
+  if (mode === 'brawl') return;
   // Collines hors carte (horizon)
   A.cone(-115, 0, -30, 40, 22, C.hill1, 9);
   A.cone(-105, 0, 48, 35, 18, C.hill2, 9);
   A.cone(-40, 0, -112, 45, 25, C.hill3, 9);
   A.cone(-135, 0, 90, 50, 30, C.hill1, 9);
+  if (mode === 'conquest') conquestCover(A);
 }
 
+// Conquête : couverts en plus pour casser les longues lignes de tir vers les zones.
+function tWall(A, x0, z0, x1, z1, h = 3) { A.box(x0, 0, z0, x1, h, z1, C.jersey); }
+function conquestCover(A) {
+  // Place : murs en T autour de la fontaine
+  tWall(A, -13, -5.5, -12.4, -2);
+  tWall(A, -13, 2, -12.4, 5.5);
+  tWall(A, -6, -13, -2, -12.4);
+  tWall(A, 2, -13, 6, -12.4);
+  // Marché : écran face à la base et face à la place
+  tWall(A, -45.5, -3, -44.9, 3, 2.8);
+  tWall(A, -20.5, -2, -19.9, 2);
+  A.box(-36, 0, 1.2, -33.4, 1.1, 2.0, C.sand);
+  // Carrefour : barricade au bout de la rue, bus en travers, sacs de sable
+  tWall(A, -13, -28.5, -12.4, -24.5);
+  A.box(3.5, 0.45, -20.4, 11.5, 3.0, -18, C.awning3, { support: true });
+  A.box(3.9, 1.6, -20.45, 11.1, 2.6, -20.4, C.glass, { solid: false });
+  for (const x of [5, 10]) A.cyl(x, 0.45, -20.6, 0.45, 0.3, 'z', C.dark, 12);
+  A.box(-3, 0, -18.5, 1, 1.1, -17.7, C.sand);
+  // Cour de la mairie : sacs de sable à l'entrée
+  A.box(-24, 0, -32.6, -20, 1.1, -31.8, C.sand);
+  A.box(-14, 0, -32.6, -11, 1.1, -31.8, C.sand);
+}
+
+// Zones de Conquête (la zone active change toutes les minutes)
+export const ZONES = [
+  { name: 'Fontaine', x: 0, z: 0 },
+  { name: 'Marché ouest', x: -31, z: 0 },
+  { name: 'Marché est', x: 31, z: 0 },
+  { name: 'Carrefour nord', x: 0, z: -22 },
+  { name: 'Carrefour sud', x: 0, z: 22 },
+  { name: 'Cour nord-ouest', x: -17, z: -38 },
+  { name: 'Cour sud-est', x: 17, z: 38 },
+];
+
 // ---------- Centre (déjà symétrique) ----------
-function buildCenter(A) {
-  A.box(-150, -1, -150, 150, 0, 150, C.ground);
+function buildCenter(A, mode) {
+  if (mode === 'brawl') {
+    // Île flottante : dalle épaisse et roche en dessous
+    A.box(-61, -3, -45, 61, 0, 45, C.ground);
+    A.cone(0, -3, 0, 44, 34, C.trunk, 10, true);
+    A.cone(-32, -3, 0, 26, 22, C.woodDark, 8, true);
+    A.cone(32, -3, 0, 26, 22, C.woodDark, 8, true);
+  } else {
+    A.box(-150, -1, -150, 150, 0, 150, C.ground);
+  }
+  if (mode === 'conquest') {
+    // Bâche au-dessus de la fontaine : on ne tire plus dans la zone depuis le toit de la mairie
+    for (const [x, z] of [[-4.9, -4.9], [4.7, -4.9], [-4.9, 4.7], [4.7, 4.7]]) A.box(x, 0, z, x + 0.2, 3.4, z + 0.2, C.woodDark);
+    A.box(-5.2, 3.4, -5.2, 5.2, 3.55, 5.2, C.canvas);
+  }
   A.decal(-14, -14, 14, 14, C.plaza);
   // Fontaine carrée
   A.box(-3.2, 0, -3.2, 3.2, 0.7, -2.8, C.stone);
@@ -477,11 +528,13 @@ function mirrorInto(src, out) {
   for (const s of src.spawns) out.spawns.push({ x: -s.x, z: -s.z, yaw: s.yaw + Math.PI, team: s.team === 'A' ? 'B' : 'A' });
 }
 
-export function buildMap() {
+// mode : 'conquest' (murs, couverts en plus), 'brawl' (île flottante sans murs) ou 'explore'
+export function buildMap(mode = 'explore') {
   const out = collector(), half = collector();
-  buildCenter(api(out));
-  buildHalf(api(half));
-  for (const k of Object.keys(out)) out[k].push(...half[k]);
+  out.mode = mode;
+  buildCenter(api(out), mode);
+  buildHalf(api(half), mode);
+  for (const k of Object.keys(half)) out[k].push(...half[k]);
   mirrorInto(half, out);
   // Le drapeau du camp B prend sa couleur
   for (const b of out.boxes) if (b.color === C.teamA && b.x0 > 0) b.color = C.teamB;

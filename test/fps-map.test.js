@@ -2,10 +2,11 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
+let MODE = 'explore';
 const load = async () => {
   const { buildMap, BOUNDS } = await import('../public/nouveau/map.js');
   const { World, Player, PLAYER } = await import('../public/nouveau/physics.js');
-  return { map: buildMap(), BOUNDS, World, Player, PLAYER };
+  return { map: buildMap(MODE), BOUNDS, World, Player, PLAYER };
 };
 
 const E = 1e-6;
@@ -13,7 +14,15 @@ const overlap3 = (a, b) => a.x0 < b.x1 - E && b.x0 < a.x1 - E && a.y0 < b.y1 - E
 const touch3 = (a, b) => a.x0 <= b.x1 + E && b.x0 <= a.x1 + E && a.y0 <= b.y1 + E && b.y0 <= a.y1 + E && a.z0 <= b.z1 + E && b.z0 <= a.z1 + E;
 const fmt = (b) => `[${b.x0},${b.y0},${b.z0} → ${b.x1},${b.y1},${b.z1}]`;
 
-test('carte FPS : aucune boîte ne traverse une autre (pas de z-fighting ni de clipping)', async () => {
+function walk(world, Player, from, yaw, seconds) {
+  const p = new Player(world, ...from);
+  for (let t = 0; t < seconds; t += 1 / 60) p.update(1 / 60, { fwd: 1, right: 0, yaw, jump: false, sprint: false, crouch: false });
+  return p.p;
+}
+
+for (const mode of ['explore', 'conquest', 'brawl']) {
+test(`carte FPS [${mode}] : aucune boîte ne traverse une autre (pas de z-fighting ni de clipping)`, async () => {
+  MODE = mode;
   const { map } = await load();
   const boxes = map.boxes.filter((b) => b.x1 - b.x0 < 100);
   const bad = [];
@@ -28,7 +37,8 @@ test('carte FPS : aucune boîte ne traverse une autre (pas de z-fighting ni de c
   assert.deepEqual(bad.slice(0, 10), []);
 });
 
-test('carte FPS : rien ne flotte (chaque boîte est reliée au sol)', async () => {
+test(`carte FPS [${mode}] : rien ne flotte (chaque boîte est reliée au sol)`, async () => {
+  MODE = mode;
   const { map } = await load();
   const boxes = map.boxes;
   const seen = new Uint8Array(boxes.length);
@@ -44,7 +54,8 @@ test('carte FPS : rien ne flotte (chaque boîte est reliée au sol)', async () =
   assert.deepEqual(floating, []);
 });
 
-test('carte FPS : marquages au sol sans chevauchement sur une même couche', async () => {
+test(`carte FPS [${mode}] : marquages au sol sans chevauchement sur une même couche`, async () => {
+  MODE = mode;
   const { map } = await load();
   const bad = [];
   const d = map.decals;
@@ -55,7 +66,8 @@ test('carte FPS : marquages au sol sans chevauchement sur une même couche', asy
   assert.deepEqual(bad, []);
 });
 
-test('carte FPS : 8 apparitions par camp, libres et dans la carte', async () => {
+test(`carte FPS [${mode}] : 8 apparitions par camp, libres et dans la carte`, async () => {
+  MODE = mode;
   const { map, BOUNDS, World, PLAYER } = await load();
   const world = new World(map.boxes);
   for (const team of ['A', 'B']) assert.equal(map.spawns.filter((s) => s.team === team).length, 8);
@@ -65,7 +77,8 @@ test('carte FPS : 8 apparitions par camp, libres et dans la carte', async () => 
   }
 });
 
-test('carte FPS : on peut aller d\'une base à l\'autre à pied', async () => {
+test(`carte FPS [${mode}] : on peut aller d'une base à l'autre à pied`, async () => {
+  MODE = mode;
   const { map, World, PLAYER } = await load();
   const world = new World(map.boxes);
   const S = 0.5, X0 = -60, Z0 = -44, NX = 240, NZ = 176;
@@ -96,13 +109,8 @@ test('carte FPS : on peut aller d\'une base à l\'autre à pied', async () => {
   assert.ok(seen[goal], 'la base B est inaccessible depuis la base A');
 });
 
-function walk(world, Player, from, yaw, seconds) {
-  const p = new Player(world, ...from);
-  for (let t = 0; t < seconds; t += 1 / 60) p.update(1 / 60, { fwd: 1, right: 0, yaw, jump: false, sprint: false, crouch: false });
-  return p.p;
-}
-
-test('carte FPS : les escaliers mènent bien à l\'étage et au toit', async () => {
+test(`carte FPS [${mode}] : les escaliers mènent bien à l'étage et au toit`, async () => {
+  MODE = mode;
   const { map, World, Player } = await load();
   const world = new World(map.boxes);
   // B1 : rez-de-chaussée → étage (vers +x : yaw = -PI/2)
@@ -115,3 +123,4 @@ test('carte FPS : les escaliers mènent bien à l\'étage et au toit', async () 
   p = walk(world, Player, [-1.5, 7.6, -43.05], -Math.PI / 2, 3.5);
   assert.ok(Math.abs(p.y - 3.6) < 0.01 && p.x > 5, `descente : ${JSON.stringify(p)}`);
 });
+}
