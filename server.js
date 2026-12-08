@@ -85,7 +85,11 @@ app.use('/bourse-api', (req, res) => {
 // Les routes Infection doivent être enregistrées avant le serveur statique global :
 // /infection/ doit passer par l'injection du HUD couteau.
 const infectionReady = attachInfection({ app, server }).then((runtime) => {
-  app.use(express.static(path.join(__dirname, 'public'), { maxAge: '1h', etag: true }));
+  // pages HTML, scripts et styles toujours revalidés (ETag) : une nouvelle version du site s'affiche sans attendre l'expiration du cache
+  app.use(express.static(path.join(__dirname, 'public'), {
+    maxAge: '1h', etag: true,
+    setHeaders: (res, file) => { if (/\.(html|js|css)$/.test(file)) res.setHeader('Cache-Control', 'no-cache'); },
+  }));
   app.use((_req, res) => res.status(404).type('text').send('Introuvable'));
   return runtime;
 });
