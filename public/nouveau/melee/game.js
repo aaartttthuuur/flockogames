@@ -9,6 +9,7 @@ import { J, vec, segSeg, Fighter } from './body.js';
 import { packSnap, unpackSnap, setTarget, interp, Puppet, nid, r3 } from './net.js';
 import { Item, ITEMS, WEAPON_IDS } from './items.js';
 import { PlayerHands, HAND } from './hands.js';
+import { ViewRig } from './rig.js';
 import { sweepHits, resolveHit, hitPlayerCapsule } from './combat.js';
 import { Bot } from './bots.js';
 import { Nav } from './nav.js';
@@ -34,6 +35,7 @@ export class MeleeGame {
     this.nav = new Nav(this.phys);
     this.fx = new Fx(this.scene, this.phys, this.q);
     this.arms = new FirstPersonArms(this.scene);
+    this.rig = new ViewRig();   // caméra / tête / torse (les bras sont dans hands.js)
     this.doors = new Doors(this.scene, W.map.rooms);
     this.items = []; this.bots = []; this.debris = []; this.feedEl = null; this.time = 0; this.acc = 0; this.keys = new Set(); this.btn = [false, false];
     this.net = net || null; this.host = !net || !!net.host; this.botsOn = net ? net.bots !== false : bots !== false;
@@ -99,7 +101,7 @@ export class MeleeGame {
   }
   spawnPlayer() {
     const zones = [[-31, 0], [31, 0], [0, -22], [0, 22], [-17, -26], [17, 26]], z = pick(zones), k = this.nav.near(z[0], z[1], 8), c = k >= 0 ? this.nav.center(k) : z;
-    this.player.teleport(c[0], 0.1, c[1]); this.yaw = Math.random() * 6.28; this.pitch = -0.1; this.me.alive = true; this.me.hp = 100; this.me.bleed = 0; this.deadT = 0;
+    this.player.teleport(c[0], 0.1, c[1]); this.rig.reset(Math.random() * 6.28, -0.1, this.player.h); this.me.alive = true; this.me.hp = 100; this.me.bleed = 0; this.deadT = 0;
     for (const h of this.hands.h) { if (h.item) this.release(h); h.grab = null; }
     this.hands.place(this.camBasis()); this.lastBody = null;
   }
@@ -115,11 +117,11 @@ export class MeleeGame {
     this.bots.push(b); this.board.set(b, { name: b.name, kills: 0, deaths: 0 });
   }
   // ---------- caméra ----------
-  camBasis() {
-    const P = this.player.p, cy = Math.cos(this.yaw), sy = Math.sin(this.yaw), cp = Math.cos(this.pitch), sp = Math.sin(this.pitch);
-    const fwd = [-sy * cp, sp, -cy * cp], right = [cy, 0, -sy], up = [sy * sp, cp, cy * sp];
-    return { eye: [P.x, P.y + (this.player.h - 0.13), P.z], fwd, right, up, bfwd: [-sy, 0, -cy], bright: [cy, 0, -sy] };
-  }
+  // visée, torse, tête et bras sont séparés dans le rig (rig.js) : la visée ne dépend que de la souris
+  get yaw() { return this.rig.yaw; }
+  get pitch() { return this.rig.pitch; }
+  // repère des bras (visée stable, épaules portées par le torse) — sert aux mains, aux tirs de rayon, aux effets
+  camBasis() { return this.rig.arms(this.player.p); }
   // ---------- boucle ----------
   frame(dt) {
     if ((!this.paused || this.net) && !this.over) {
@@ -206,7 +208,9 @@ export class MeleeGame {
     this.fx.update(dt);
   }
   stepMyHands(dt) {
-    const me = this.me;
+    const me = this.me, P = this.player;
+    // torse et tête d'abord (l'élan des mains du pas précédent penche un peu le torse), puis les mains dans ce repère
+    this.rig.step(dt, { y: P.p.y, height: P.h, grounded: P.grounded, hands: me.alive ? this.hands.h.map((h) => ({ v: h.v, side: h.side, m: 0.4 + (h.item ? (h.item.def.mT + h.item.def.mG) * (h.item.hand2 ? 0.5 : 1) : 0) + (h.grab ? 1 : 0) })) : [] });
     const c = this.camBasis(), pp = this.player.p, last = this.lastBody || { x: pp.x, y: pp.y, z: pp.z, yaw: this.yaw };
     const move = { d: [pp.x - last.x, pp.y - last.y, pp.z - last.z], yaw: this.yaw - last.yaw, pivot: [pp.x, 0, pp.z] }; this.lastBody = { x: pp.x, y: pp.y, z: pp.z, yaw: this.yaw };
     if (Math.hypot(...move.d) > 1.5) move.d = [0, 0, 0];   // téléportation : les mains sont replacées à part
@@ -455,7 +459,7 @@ export class MeleeGame {
   playerHurt(r, b) {
     const me = this.me; me.hp -= r.dmg; me.hurtT = this.time; me.lastHit = b; if (r.dmg > 12) me.bleed += r.dmg * 0.02;
     this.player.v.x += r.dir[0] * Math.min(5, r.dmg * 0.25); this.player.v.z += r.dir[2] * Math.min(5, r.dmg * 0.25);
-    this.shake = Math.min(0.5, 0.12 + r.dmg * 0.012); this.flash = Math.min(1, 0.3 + r.dmg / 40); this.pitch += (Math.random() - 0.5) * r.dmg * 0.006; this.yaw += (Math.random() - 0.5) * r.dmg * 0.008;
+    this.flash = Math.min(1, 0.3 + r.dmg / 40); this.rig.hurt(r.dir || [0, 0, 0], r.dmg);   // la tête encaisse, la visée reste
     const c = this.camBasis(); this.fx.blood([c.eye[0] + c.fwd[0] * 0.4, c.eye[1] - 0.3, c.eye[2] + c.fwd[2] * 0.4], r.dir, 2, Math.min(10, r.dmg * 0.4));
     this.sound(r.part === 'head' ? 'thud' : 'slash', 0.6);
     if (me.hp <= 0) this.playerDie(b);
@@ -580,8 +584,11 @@ export class MeleeGame {
         if (!this.locked() || this.paused) return;
         const dx = e.movementX, dy = e.movementY, s = this.sens;
         if (this.btn[0] || this.btn[1]) {
-          for (const side of [0, 1]) if (this.btn[side === 1 ? 0 : 1]) { const [ox, oy] = this.hands.move(side, dx * s, dy * s); this.yaw -= ox * 1.4; this.pitch = Math.max(-1.45, Math.min(1.45, this.pitch + oy * 1.2)); }
-        } else { this.yaw -= dx * 0.0022; this.pitch = Math.max(-1.45, Math.min(1.45, this.pitch - dy * 0.0022)); }
+          // les mains bougent dans le repère de la vue ; la vue ne tourne que si une main est maintenue contre le bord
+          let ox = 0, oy = 0; const mx = Math.max(-240, Math.min(240, dx)) * s, my = Math.max(-240, Math.min(240, dy)) * s;
+          for (const side of [0, 1]) if (this.btn[side === 1 ? 0 : 1]) { const o = this.hands.move(side, mx, my); if (Math.abs(o[0]) > Math.abs(ox)) ox = o[0]; if (Math.abs(o[1]) > Math.abs(oy)) oy = o[1]; }
+          this.rig.edgePush(ox, oy);
+        } else this.rig.look(dx, dy);
       },
       mousedown: (e) => { if (!this.locked()) return; if (e.button === 0) { this.btn[0] = true; this.hands.h[1].ctrl = true; } if (e.button === 2) { this.btn[1] = true; this.hands.h[0].ctrl = true; } },
       mouseup: (e) => { if (e.button === 0) { this.btn[0] = false; this.hands.h[1].ctrl = false; } if (e.button === 2) { this.btn[1] = false; this.hands.h[0].ctrl = false; } },
@@ -626,11 +633,9 @@ export class MeleeGame {
   // ---------- dessin ----------
   draw(dt) {
     const c = this.camBasis(), cam = this.cam, P = this.player;
-    this.shake = Math.max(0, (this.shake || 0) - dt); this.flash = Math.max(0, (this.flash || 0) - dt * 1.5);
-    // le haut du corps suit les bras : un geste rapide (surtout avec une arme lourde) entraîne un peu la vue
-    let sw = 0, sp = 0; for (const h of this.hands.h) { const m = 0.4 + (h.item ? h.item.def.mT + h.item.def.mG : 0); sw += vec.dot(h.v, c.right) * m; sp += h.v[1] * m; }
-    this.sway = (this.sway || 0) + (Math.max(-1, Math.min(1, sw * 0.012)) - (this.sway || 0)) * Math.min(1, dt * 6); this.swayP = (this.swayP || 0) + (Math.max(-1, Math.min(1, sp * 0.008)) - (this.swayP || 0)) * Math.min(1, dt * 6);
-    if (this.me.alive) { cam.position.set(c.eye[0] + (Math.random() - 0.5) * this.shake * 0.08 + c.right[0] * this.sway * 0.04, c.eye[1] + (Math.random() - 0.5) * this.shake * 0.08, c.eye[2] + c.right[2] * this.sway * 0.04); cam.rotation.set(this.pitch + this.swayP * 0.05, this.yaw - this.sway * 0.06, -this.sway * 0.05); }
+    this.flash = Math.max(0, (this.flash || 0) - dt * 1.5);
+    // caméra = visée (souris) + réaction amortie de la tête ; les bras n'y entrent pas
+    if (this.me.alive) { const V = this.rig.view(P.p); cam.position.set(...V.pos); cam.rotation.set(V.rot[0], V.rot[1], V.rot[2], 'YXZ'); }
     else { cam.position.y += (P.p.y + 0.35 - cam.position.y) * Math.min(1, dt * 3); cam.rotation.z += (0.6 - cam.rotation.z) * Math.min(1, dt * 3); }
     cam.fov = 78; cam.near = 0.03; cam.updateProjectionMatrix();
     const shadows = this.q > 0;

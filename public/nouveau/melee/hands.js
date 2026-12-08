@@ -5,7 +5,8 @@
 import { collide, ik2 } from './body.js';
 import { Item } from './items.js';
 
-const REST = { 0: [-0.2, -0.21, 0.42], 1: [0.2, -0.21, 0.42] }, GUARD = { 0: [-0.19, -0.13, 0.46], 1: [0.19, -0.13, 0.46] };
+// positions de repos et de garde (repère de la vue : droite, haut, avant) — basses et écartées pour dégager le centre de l'écran
+const REST = { 0: [-0.21, -0.22, 0.42], 1: [0.21, -0.22, 0.42] }, GUARD = { 0: [-0.23, -0.17, 0.46], 1: [0.23, -0.17, 0.46] };
 export const HAND = { sens: 0.0016, reach: 0.63, minReach: 0.16, k: 760, acc: 300, vmax: 15 };
 
 export class PlayerHands {
@@ -22,8 +23,9 @@ export class PlayerHands {
     const d = [t[0] - S[0], t[1] - S[1], t[2] - S[2]], L = Math.hypot(...d), r = Math.max(HAND.minReach, Math.min(HAND.reach, L));
     return L > 1e-4 ? [S[0] + d[0] / L * r, S[1] + d[1] / L * r, S[2] + d[2] / L * r] : t;
   }
-  shoulder(side, c) { const s = side ? 1 : -1; return [c.eye[0] + c.bright[0] * 0.18 * s - c.bfwd[0] * 0.04, c.eye[1] - 0.21, c.eye[2] + c.bright[2] * 0.18 * s - c.bfwd[2] * 0.04]; }
-  // souris : déplace la cible de la main tenue (renvoie le débordement pour tourner un peu la vue)
+  // épaule : portée par le torse du rig (rig.js) ; repli sur le repère de la vue si absent
+  shoulder(side, c) { if (c.shoulders) return c.shoulders[side]; const s = side ? 1 : -1; return [c.eye[0] + c.bright[0] * 0.18 * s - c.bfwd[0] * 0.04, c.eye[1] - 0.21, c.eye[2] + c.bright[2] * 0.18 * s - c.bfwd[2] * 0.04]; }
+  // souris : déplace la cible de la main tenue ; renvoie le débordement au bord du champ (le rig ne tourne la vue que s'il dure)
   move(side, dx, dy, dz = 0) {
     const h = this.h[side], V = h.view; V[0] += dx * HAND.sens; V[1] -= dy * HAND.sens; V[2] = Math.max(0.18, Math.min(0.72, V[2] + dz));
     let ox = 0, oy = 0; const lim = 0.62;
@@ -64,7 +66,9 @@ export class PlayerHands {
   // direction voulue de l'arme tenue par la main h (le poignet oriente la lame : vers le haut et l'avant, le long du bras)
   prefDir(h, c) {
     const S = h.S, a = [h.p[0] - S[0], h.p[1] - S[1], h.p[2] - S[2]], L = Math.hypot(...a) || 1, hi = Math.max(0, Math.min(1, (h.p[1] - S[1]) / 0.35)), u = 0.3 + 0.7 * hi, f = 0.75 - 0.45 * hi;
-    const d = [a[0] / L * 0.7 + c.up[0] * u + c.bfwd[0] * f, a[1] / L * 0.7 + u, a[2] / L * 0.7 + c.up[2] * u + c.bfwd[2] * f], l = Math.hypot(...d) || 1;
+    // main basse (garde) : la lame s'incline vers l'extérieur pour ne pas barrer le centre de la vue ; levée, elle se redresse
+    const o = (h.side ? 1 : -1) * 0.32 * (1 - hi) * (h.item && h.item.hand2 ? 0.5 : 1);
+    const d = [a[0] / L * 0.7 + c.up[0] * u + c.bfwd[0] * f + c.bright[0] * o, a[1] / L * 0.7 + u, a[2] / L * 0.7 + c.up[2] * u + c.bfwd[2] * f + c.bright[2] * o], l = Math.hypot(...d) || 1;
     return [d[0] / l, d[1] / l, d[2] / l];
   }
   // le tranchant se présente dans le sens du mouvement de la main

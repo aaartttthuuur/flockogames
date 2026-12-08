@@ -67,3 +67,36 @@ test('coups : la hache tranche une cuisse, le couteau ne peut pas', async () => 
   const knife = swing(M, fighter(M, 10), 'knife', 0.75, 9, -0.2, 0.3);   // le couteau touche bien la cuisse…
   assert.ok(knife && !knife.cut && knife.zone === 'legR');                   // … mais ne la tranche pas
 });
+
+test('rig de la vue : les bras ne pilotent jamais la caméra, la tête encaisse sans changer la visée', async () => {
+  const { ViewRig } = await load('melee/rig.js');
+  const r = new ViewRig(); r.reset(0.7, -0.1, 1.75);
+  const P = { x: 2, y: 0, z: -3 }, dt = 1 / 60;
+  // gestes violents (hache lourde, sens alterné) : visée et rotation caméra inchangées, torse borné
+  for (let i = 0; i < 240; i++) {
+    const s = i % 10 < 5 ? 1 : -1;
+    r.step(dt, { y: 0, height: 1.75, grounded: true, hands: [{ v: [15 * s, 8 * s, -15 * s], m: 3, side: 1 }, { v: [-15 * s, 0, 15 * s], m: 3, side: 0 }] });
+    const V = r.view(P);
+    assert.strictEqual(r.yaw, 0.7); assert.strictEqual(r.pitch, -0.1);
+    assert.deepStrictEqual([V.rot[0], V.rot[1], V.rot[2]], [-0.1, 0.7, 0]);
+    assert.ok(Math.abs(r.torso.lean[0]) <= 0.05 && Math.abs(r.torso.twist) <= 0.12);
+    assert.ok(Math.hypot(V.pos[0] - P.x, V.pos[2] - P.z) < 0.011, 'la caméra ne suit qu\'une infime part du torse');
+  }
+  // débordement bref d'une main contre le bord : absorbé ; poussée maintenue : rotation lente et bornée
+  for (let i = 0; i < 6; i++) { r.edgePush(0.2, 0); r.step(dt, { y: 0, height: 1.75, grounded: true }); }
+  assert.strictEqual(r.yaw, 0.7);
+  for (let i = 0; i < 12; i++) r.step(dt, { y: 0, height: 1.75, grounded: true });
+  for (let i = 0; i < 60; i++) { r.edgePush(0.2, 0); r.step(dt, { y: 0, height: 1.75, grounded: true }); }
+  assert.ok(r.yaw < 0.7 && 0.7 - r.yaw <= 2.4 * 1.0 + 1e-9);
+  // coup reçu : la visée reste, la tête bouge puis revient au neutre
+  const y = r.yaw; r.hurt([1, 0, 0], 40); let peak = 0;
+  for (let i = 0; i < 90; i++) { r.step(dt, { y: 0, height: 1.75, grounded: true }); const V = r.view(P); peak = Math.max(peak, Math.abs(V.rot[2])); }
+  assert.strictEqual(r.yaw, y); assert.ok(peak > 0.005 && peak < 0.13);
+  assert.ok(Math.abs(r.view(P).rot[2]) < 0.002);
+  // accroupi : hauteur des yeux lissée, sans saut
+  let prev = r.view(P).pos[1];
+  for (let i = 0; i < 40; i++) { r.step(dt, { y: 0, height: 1.15, grounded: true }); const h = r.view(P).pos[1]; assert.ok(Math.abs(h - prev) < 0.06); prev = h; }
+  assert.ok(Math.abs(prev - (1.15 - 0.13)) < 0.01);
+  // repère des bras : épaules de part et d'autre, sous les yeux
+  const A = r.arms(P); assert.ok(A.shoulders[0][1] < A.eye[1] && Math.hypot(A.shoulders[0][0] - A.shoulders[1][0], A.shoulders[0][2] - A.shoulders[1][2]) > 0.3);
+});
