@@ -5,6 +5,10 @@ ENV PORT=3000
 
 WORKDIR /app
 
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends xz-utils \
+    && rm -rf /var/lib/apt/lists/*
+
 COPY package*.json ./
 RUN npm install --omit=dev
 
