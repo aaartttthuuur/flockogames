@@ -1,4 +1,18 @@
-html,body{margin:0;height:100%;overflow:hidden;background:#0b0a1f;font-family:system-ui,sans-serif}
-#scene{display:block;width:100vw;height:100vh;touch-action:none}
-.back{position:fixed;top:16px;left:16px;padding:8px 14px;border-radius:12px;color:#fff;text-decoration:none;font-size:14px;background:#ffffff1a;border:1px solid #ffffff33;backdrop-filter:blur(6px)}
-.back:hover{background:#ffffff2e}
+html,body{margin:0;height:100%;overflow:hidden;background:#0b0a1f;font-family:system-ui,sans-serif;color:#fff}
+#scene{display:block;width:100vw;height:100vh}
+.crosshair{position:fixed;left:50%;top:50%;width:18px;height:18px;transform:translate(-50%,-50%);pointer-events:none}
+.crosshair::before,.crosshair::after{content:"";position:absolute;background:#fff;box-shadow:0 0 2px #000}
+.crosshair::before{left:8px;top:0;width:2px;height:18px}
+.crosshair::after{top:8px;left:0;width:18px;height:2px}
+.info{position:fixed;left:12px;bottom:10px;font:12px/1.4 ui-monospace,monospace;color:#fff;text-shadow:0 1px 2px #000;pointer-events:none}
+.mode{position:fixed;top:12px;left:50%;transform:translateX(-50%);padding:6px 12px;border-radius:10px;background:#000a;font-size:13px;pointer-events:none}
+.overlay{position:fixed;inset:0;display:grid;place-items:center;background:#0b0a1fb3;backdrop-filter:blur(4px);cursor:pointer}
+.overlay[hidden]{display:none}
+.panel{width:min(420px,90vw);padding:28px;border-radius:24px;background:#1b1838;border:1px solid #ffffff26;text-align:center}
+.kicker{margin:0;color:#a5b4fc;font-size:13px;text-transform:uppercase;letter-spacing:.08em}
+.panel h1{margin:6px 0 18px;font-size:32px}
+.play{width:100%;padding:14px;border:0;border-radius:14px;background:linear-gradient(135deg,#0ea5e9,#8b5cf6);color:#fff;font-size:16px;font-weight:700;cursor:pointer}
+.keys{list-style:none;margin:18px 0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;text-align:left;font-size:13px;color:#d4d4f0}
+kbd{display:inline-block;min-width:16px;padding:1px 6px;margin-right:4px;border-radius:6px;background:#ffffff1f;border:1px solid #ffffff33;font:12px system-ui;color:#fff}
+.back{color:#a5b4fc;font-size:14px;text-decoration:none}
+.back:hover{text-decoration:underline}
