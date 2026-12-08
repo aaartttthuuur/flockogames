@@ -49,11 +49,13 @@ async function attachInfection({ app, server }) {
       });
     });
   });
-  app.use('/infection/shared', express.static(path.join(root, 'shared'), { maxAge: '1h', etag: true }));
+  // pages et scripts du jeu : toujours revalidés (ETag), pour que tout le monde ait la même version (sinon les amis jouent avec un vieux fichier en cache et ne se voient pas)
+  const fresh = { etag: true, setHeaders: (res, f) => { if (/\.(html|js|css)$/.test(f)) res.setHeader('Cache-Control', 'no-cache'); } };
+  app.use('/infection/shared', express.static(path.join(root, 'shared'), fresh));
   const appRoot = path.resolve(__dirname, '../..');
   app.use('/infection/vendor', express.static(path.join(appRoot, 'node_modules', 'three', 'build'), { maxAge: '1d', etag: true }));
   app.use('/infection/jsm', express.static(path.join(appRoot, 'node_modules', 'three', 'examples', 'jsm'), { maxAge: '1d', etag: true }));
-  app.use('/infection', express.static(publicDir, { maxAge: '1h', etag: true, fallthrough: true }));
+  app.use('/infection', express.static(publicDir, { ...fresh, maxAge: '1h', fallthrough: true }));
 
   const lobby = new Lobby();
   const foot = new RagHub();   // Ragdoll Foot (foot 3D)
