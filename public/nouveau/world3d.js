@@ -1,13 +1,11 @@
 // Construction de la scène 3D pour un mode : même carte, deux univers.
 // Conquête : ville grise sous un ciel couvert, couleurs ternes, lumière froide.
-// Baston : île flottante dans un ciel bleu, couleurs vives, nuages.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildMap } from './map.js';
 
 const LOOK = {
   conquest: { sky: 0x96a1aa, fog: [55, 190], hemi: [0xc5ced6, 0x5a554b, 1.25], sun: [0xffeedd, 1.5, [-35, 45, 30]], sat: 0.5, light: 0.86 },
-  brawl: { sky: 0x86ccff, fog: [140, 420], hemi: [0xffffff, 0xb9d79a, 1.7], sun: [0xfff6e0, 2.4, [40, 70, 25]], sat: 1.45, light: 1.06 },
   explore: { sky: 0xaecbe6, fog: [90, 260], hemi: [0xe3eefa, 0x8c7b5e, 1.5], sun: [0xfff1dc, 2.2, [40, 70, 25]], sat: 1, light: 1 },
 };
 
@@ -83,28 +81,7 @@ export function buildWorld(mode, { touch = false } = {}) {
   decals.receiveShadow = true;
   scene.add(decals);
 
-  if (mode === 'brawl') scene.add(clouds());
   return { scene, map, sun };
-}
-
-// Nuages en boules sous et autour de l'île
-function clouds() {
-  const geos = [];
-  let seed = 7;
-  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-  for (let i = 0; i < 46; i++) {
-    const a = rnd() * Math.PI * 2, r = 80 + rnd() * 150, y = -40 + rnd() * 50;
-    const cx = Math.cos(a) * r, cz = Math.sin(a) * r;
-    for (let k = 0; k < 4; k++) {
-      const s = 6 + rnd() * 9;
-      const g = new THREE.IcosahedronGeometry(s, 1);
-      g.scale(1, 0.6, 1);
-      g.translate(cx + (rnd() - 0.5) * 22, y + rnd() * 4, cz + (rnd() - 0.5) * 14);
-      geos.push(paint(g, new THREE.Color(0xffffff)));
-    }
-  }
-  const m = new THREE.Mesh(mergeGeometries(geos), new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x9ab4c8, emissiveIntensity: 0.35 }));
-  return m;
 }
 
 // Zone de Conquête : anneau au sol et colonne translucide, couleur selon qui la tient

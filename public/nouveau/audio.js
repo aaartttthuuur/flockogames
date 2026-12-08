@@ -1,4 +1,4 @@
-// Sons synthétisés (aucun fichier) : tirs, impacts, coups de poing, KO, alertes de zone.
+// Sons synthétisés (aucun fichier) : tirs, impacts, alertes de zone.
 let ctx = null, master = null, noiseBuf = null;
 
 export function unlockAudio() {
@@ -73,12 +73,8 @@ export function sfx(name, { dist = 0, pan = 0, pitch = 1 } = {}) {
     case 'head': tone(2600, 2400, 0.09, 0.3, 'square'); break;
     case 'kill': tone(880, 880, 0.12, 0.3, 'sine'); setTimeout(() => ctx && tone(1320, 1320, 0.18, 0.3), 90); break;
     case 'hurt': noise(0.15, 500, 1, 0.5, pan); break;
-    case 'swing': noise(0.14, 1800 * pitch, 1.5, 0.25 * v, pan, 'bandpass'); break;
-    case 'punch': tone(220 * pitch, 60, 0.18, 0.9 * v, 'sine', pan); noise(0.08, 900, 1, 0.6 * v, pan); break;
-    case 'ko': tone(500, 1400, 0.25, 0.5 * v, 'triangle', pan); setTimeout(() => ctx && tone(1400, 300, 0.4, 0.4 * v, 'triangle', pan), 200); break;
     case 'fall': tone(900, 120, 1.2, 0.35, 'sine'); break;
     case 'zone': tone(660, 660, 0.12, 0.25); setTimeout(() => ctx && tone(990, 990, 0.16, 0.25), 140); break;
-    case 'glove': tone(523, 523, 0.12, 0.3); setTimeout(() => ctx && tone(659, 659, 0.12, 0.3), 110); setTimeout(() => ctx && tone(784, 784, 0.25, 0.3), 220); break;
     case 'step': noise(0.05, 400, 1, 0.08 * v, pan); break;
   }
 }

@@ -3,16 +3,39 @@
 export const MODES = {
   conquest: {
     id: 'conquest', name: 'Conquête', maxPlayers: 12, teams: true,
-    duration: 8 * 60, scoreToWin: 250, zonePoints: 1, killPoints: 4,
+    duration: 5 * 60, scoreRate: 0.52, zonePoints: 1, killPoints: 4,
     zoneRadius: 5.5, zoneMove: 60, zoneWarn: 10, respawn: 4, hp: 100, regenDelay: 5, regenRate: 20,
   },
-  brawl: {
-    id: 'brawl', name: 'Baston', maxPlayers: 12, teams: false,
-    duration: 5 * 60, koPoints: 1, ejectPoints: 2, respawn: 2, koTime: 3, ejectCredit: 8,
-  },
+  // Mêlée : combat physique à la première personne (simulation côté navigateur de l'hôte, voir public/nouveau/melee/)
+  melee: { id: 'melee', name: 'Mêlée', maxPlayers: 8, teams: false, duration: 5 * 60 },
 };
 
-export const END_PAUSE = 10; // secondes d'écran de fin avant la partie suivante
+// Écran de fin de manche avant la manche suivante (secondes) : même valeur pour tous les modes
+export const END_PAUSE = 15;
+
+// ---------- Paramètres d'une partie (communs à Conquête et Mêlée, solo comme multijoueur) ----------
+// duration : durée de la manche en secondes · maxPlayers : joueurs humains max · bots / botCount : adversaires de l'ordinateur
+// (Mêlée seulement ; désactivés par défaut : on peut jouer uniquement contre de vrais joueurs).
+export const DURATIONS = [180, 300, 600, 900];
+export const BOT_LIMITS = { min: 1, max: 8, def: 3 };
+export const PLAYER_LIMITS = { conquest: { min: 2, max: 12 }, melee: { min: 2, max: 8 } };
+export const MODE_BOTS = { conquest: false, melee: true }; // le mode accepte-t-il des bots ?
+
+const clampInt = (v, lo, hi, def) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : def; };
+
+// Valide des paramètres venus du menu ou du réseau : valeurs inconnues → valeurs par défaut.
+export function normalizeSettings(mode, raw) {
+  const cfg = MODES[mode] || MODES.conquest, lim = PLAYER_LIMITS[cfg.id], r = raw && typeof raw === 'object' ? raw : {};
+  const d = Number(r.duration);
+  return {
+    duration: DURATIONS.includes(d) ? d : DURATIONS.includes(cfg.duration) ? cfg.duration : 300,
+    maxPlayers: clampInt(r.maxPlayers, lim.min, lim.max, cfg.maxPlayers),
+    bots: MODE_BOTS[cfg.id] && r.bots === true,
+    botCount: clampInt(r.botCount, BOT_LIMITS.min, BOT_LIMITS.max, BOT_LIMITS.def),
+  };
+}
+// Score d'équipe à atteindre en Conquête : proportionnel à la durée choisie (250 points pour 8 minutes)
+export const scoreToWin = (duration) => Math.max(5, Math.round((duration * MODES.conquest.scoreRate) / 5) * 5);
 
 // Armes de Conquête. Les modèles 3D viennent d'Infection (/infection/models/weapons/w_*.glb).
 // dmg : dégâts par balle · head : multiplicateur tête · rpm : cadence · range : portée max
@@ -33,21 +56,5 @@ export function damageAt(w, dist, part) {
   return Math.round(w.dmg * k * (part === 'head' ? w.head : 1));
 }
 
-// Gants de Baston : on monte de rareté selon le score (KO = 1, éjection = 2).
-export const GLOVES = [
-  { name: 'Gants de base', rarity: 'Commun', min: 0, power: 1, color: 0xe8e8e8 },
-  { name: 'Gants en cuir', rarity: 'Rare', min: 3, power: 1.25, color: 0x3b82f6 },
-  { name: 'Gants de boxe', rarity: 'Épique', min: 6, power: 1.5, color: 0xa855f7 },
-  { name: 'Gants dorés', rarity: 'Légendaire', min: 10, power: 1.8, color: 0xfbbf24 },
-  { name: 'Gants cosmiques', rarity: 'Mythique', min: 15, power: 2.2, color: 0xff3d8b },
-];
-export function gloveFor(score) {
-  let g = GLOVES[0];
-  for (const x of GLOVES) if (score >= x.min) g = x;
-  return g;
-}
-
-export const PUNCH = { range: 2.4, cooldown: 0.42, knock: 9, lift: 4.5, dizzy: 24, dizzyDecay: 10, stun: 0.45 };
-
 // Indicateurs d'état envoyés à 20 Hz (bits)
-export const F = { CROUCH: 1, ADS: 2, DEAD: 4, KO: 8, PUNCH: 16, RELOAD: 32, FLY: 64, AIR: 128 };
+export const F = { CROUCH: 1, ADS: 2, DEAD: 4, RELOAD: 32, AIR: 128 };

@@ -87,18 +87,8 @@ export class Player {
     this.grounded = false;
     this.crouching = false;
     this.fly = false;
-    this.stun = 0;      // secondes pendant lesquelles on contrôle mal (coup reçu)
-    this.ko = 0;        // secondes de KO (aucun contrôle)
     this.onFall = null; // appelé quand on tombe dans le vide
     this.fallY = -20;
-  }
-
-  // Coup reçu : vitesse imposée, contrôle réduit pendant `stun` secondes
-  impulse(vx, vy, vz, stun = 0.4, ko = 0) {
-    this.v.x = vx; this.v.y = vy; this.v.z = vz;
-    this.grounded = false;
-    this.stun = Math.max(this.stun, stun);
-    this.ko = Math.max(this.ko, ko);
   }
 
   teleport(x, y, z) {
@@ -129,16 +119,13 @@ export class Player {
       this.crouching = false; this.h = PLAYER.height;
     }
 
-    this.stun = Math.max(0, this.stun - dt);
-    this.ko = Math.max(0, this.ko - dt);
-    if (this.ko > 0) { wx = 0; wz = 0; }
     const speed = this.crouching ? PLAYER.crouch : input.sprint && input.fwd > 0 ? PLAYER.sprint : PLAYER.walk;
-    const k = 1 - Math.exp(-(this.stun > 0 || this.ko > 0 ? (this.grounded ? 3 : 0.3) : this.grounded ? 14 : 2.5) * dt);
+    const k = 1 - Math.exp(-(this.grounded ? 14 : 2.5) * dt);
     this.v.x += (wx * speed - this.v.x) * k;
     this.v.z += (wz * speed - this.v.z) * k;
 
     let jumped = false;
-    if (input.jump && this.grounded && this.ko <= 0) { this.v.y = PLAYER.jump; this.grounded = false; jumped = true; }
+    if (input.jump && this.grounded) { this.v.y = PLAYER.jump; this.grounded = false; jumped = true; }
     this.v.y -= PLAYER.gravity * dt;
 
     const dx = this.v.x * dt, dy = this.v.y * dt, dz = this.v.z * dt;
@@ -148,7 +135,7 @@ export class Player {
       this.moveY(dy / n);
       this.moveH('x', dx / n);
       this.moveH('z', dz / n);
-      if (wasGrounded && !jumped && this.v.y <= 0 && !this.grounded && this.stun <= 0) {
+      if (wasGrounded && !jumped && this.v.y <= 0 && !this.grounded) {
         const top = this.w.support(this.p.x, this.p.y, this.p.z, PLAYER.radius, PLAYER.step + 0.05);
         if (top !== null) { this.p.y = top; this.v.y = 0; this.grounded = true; }
       }

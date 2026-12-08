@@ -3,9 +3,9 @@ import { io } from '/socket.io/socket.io.esm.min.js';
 import { buildWorld, makeZone } from './world3d.js';
 import { ZONES } from './map.js';
 import { World, Player, PLAYER } from './physics.js';
-import { MODES, WEAPONS, PRIMARIES, GLOVES, PUNCH, F } from './rules.js';
+import { MODES, WEAPONS, PRIMARIES, DURATIONS, PLAYER_LIMITS, BOT_LIMITS, normalizeSettings, F } from './rules.js';
 import { loadAssets } from './assets.js';
-import { Soldier, Bean, TEAM_COLORS } from './avatars.js';
+import { Soldier, TEAM_COLORS } from './avatars.js';
 import { ViewModel } from './viewmodel.js';
 import { unlockAudio, sfx } from './audio.js';
 
@@ -56,7 +56,7 @@ function getWorld(mode) {
 }
 
 // ---------- État ----------
-let lobbyMode = ['brawl', 'melee'].includes(localStorage.getItem('ops-mode')) ? localStorage.getItem('ops-mode') : 'conquest';
+let lobbyMode = localStorage.getItem('ops-mode') === 'melee' ? 'melee' : 'conquest';
 let M = null; // partie de Mêlée (solo, tout se passe dans le navigateur)
 let socket = null;
 let G = null; // partie en cours
@@ -82,10 +82,6 @@ function connect() {
   socket.on('zone', (d) => G && onZone(d));
   socket.on('end', (d) => G && onEnd(d));
   socket.on('start', (h) => G && onStart(h));
-  socket.on('knock', (d) => G && onKnock(d));
-  socket.on('bonk', (d) => G && onBonk(d));
-  socket.on('swing', (d) => G && onSwing(d));
-  socket.on('glove', (d) => G && onGlove(d));
   return socket;
 }
 
@@ -110,13 +106,51 @@ function setLobbyMode(m) {
     b.classList.toggle('is-on', on);
     b.setAttribute('aria-checked', String(on));
   }
-  document.body.classList.toggle('lobby-brawl', m === 'brawl');
   document.body.classList.toggle('lobby-melee', m === 'melee');
   if (!$('quick').disabled) $('quick').textContent = m === 'melee' ? 'Jouer (solo)' : 'Partie rapide';
+  fillSettings();
   backdrop = getWorld(m);
 }
 for (const b of document.querySelectorAll('.mode-card')) b.addEventListener('click', () => setLobbyMode(b.dataset.mode));
 let backdrop = null;
+
+// ---------- Paramètres de partie (avant le lancement ; mêmes valeurs pour le solo et pour un salon) ----------
+// Les valeurs sont validées par rules.normalizeSettings, comme côté serveur. Bots désactivés par défaut.
+const SETTINGS_KEY = 'ops-settings';
+function readStored() { try { return JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}; } catch { return {}; } }
+function currentSettings(mode = lobbyMode) {
+  return normalizeSettings(mode, {
+    duration: Number($('duration').value), maxPlayers: Number($('maxPlayers').value),
+    bots: $('mbots').checked, botCount: Number($('botCount').value),
+  });
+}
+function fillSettings() {
+  const st = readStored(), mode = lobbyMode, lim = PLAYER_LIMITS[mode];
+  $('duration').innerHTML = DURATIONS.map((d) => `<option value="${d}">${d / 60} minutes</option>`).join('');
+  let opts = '';
+  for (let n = lim.min; n <= lim.max; n++) opts += `<option value="${n}">${n} joueurs</option>`;
+  $('maxPlayers').innerHTML = opts;
+  let bo = '';
+  for (let n = BOT_LIMITS.min; n <= BOT_LIMITS.max; n++) bo += `<option value="${n}">${n} bot${n > 1 ? 's' : ''}</option>`;
+  $('botCount').innerHTML = bo;
+  const v = normalizeSettings(mode, { ...st, bots: false, ...(st[mode] || {}) });
+  $('duration').value = String(v.duration);
+  $('maxPlayers').value = String(v.maxPlayers);
+  $('botCount').value = String(v.botCount);
+  $('mbots').checked = mode === 'melee' && !!(st.melee && st.melee.bots);
+  syncBotsUi();
+}
+function syncBotsUi() {
+  const on = $('mbots').checked;
+  $('botCount').disabled = !on;
+  $('botsHint').textContent = on ? 'Les bots apparaissent en continu jusqu\'au nombre choisi.' : 'Sans bots : en solo tu es seul sur la carte (entraînement). Crée un salon pour jouer contre de vrais joueurs.';
+}
+function saveSettings() {
+  const st = readStored();
+  st[lobbyMode] = currentSettings();
+  try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(st)); } catch { /* stockage indisponible */ }
+}
+for (const id of ['duration', 'maxPlayers', 'botCount', 'mbots']) $(id).addEventListener('change', () => { syncBotsUi(); saveSettings(); });
 
 function lobbyError(m) {
   const el = $('lobbyMsg');
@@ -134,12 +168,14 @@ async function enter(kind) {
   $('lobbyMsg').hidden = true;
   localStorage.setItem('ops-name', nameInput.value.trim());
   setLobbyBusy(true);
-  if (lobbyMode === 'melee') { if (TOUCH) return lobbyError('Le mode Mêlée se joue à la souris : lance-le sur un ordinateur.'); return kind === 'quick' ? startMelee({ bots: true }) : meleeOnline(kind); }
+  saveSettings();
+  const settings = currentSettings();
+  if (lobbyMode === 'melee') { if (TOUCH) return lobbyError('Le mode Mêlée se joue à la souris : lance-le sur un ordinateur.'); return kind === 'quick' ? startMelee({ settings }) : meleeOnline(kind, settings); }
   if (lobbyMode === 'conquest') {
     try { await loadAssets(); } catch (e) { return lobbyError('Les modèles 3D n\'ont pas pu se charger. Recharge la page.'); }
   }
   const s = connect();
-  const payload = { mode: lobbyMode, name: myName(), weapon: $('weapon').value };
+  const payload = { mode: lobbyMode, name: myName(), weapon: $('weapon').value, settings };
   if (kind === 'join') {
     const code = $('code').value.trim().toUpperCase();
     if (!/^[A-Z0-9]{5}$/.test(code)) return lobbyError('Le code fait 5 caractères.');
@@ -151,9 +187,10 @@ $('create').addEventListener('click', () => enter('create'));
 $('join').addEventListener('click', () => enter('join'));
 $('code').addEventListener('keydown', (e) => { if (e.key === 'Enter') enter('join'); });
 
-// ---------- Mêlée : mode solo à la première personne (modules dans ./melee/) ----------
-// en ligne entre potes : l'hôte crée un salon (code à 5 caractères), les autres le rejoignent ; bots en option
-function meleeOnline(kind) {
+// ---------- Mêlée : combat à la première personne (modules dans ./melee/) ----------
+// solo ou en ligne entre potes : l'hôte crée un salon (code à 5 caractères) avec les paramètres choisis, les autres le rejoignent.
+// Les bots sont une option de l'hôte ; sans cette option, un salon n'accueille que de vrais joueurs.
+function meleeOnline(kind, settings) {
   const code = $('code').value.trim().toUpperCase();
   if (kind === 'join' && !/^[A-Z0-9]{5}$/.test(code)) return lobbyError('Le code fait 5 caractères.');
   const s = io('/melee', { transports: ['websocket', 'polling'] });
@@ -161,13 +198,13 @@ function meleeOnline(kind) {
   const fail = (m) => { if (started) return; started = true; s.close(); lobbyError(m); };
   s.on('connect_error', () => fail('Connexion au serveur impossible. Réessaie dans un instant.'));
   s.on('merr', (m) => fail(m));
-  s.on('mroom', (d) => { if (started) return; started = true; startMelee({ bots: d.bots, net: { sock: s, ...d } }); });
-  if (kind === 'join') s.emit('mjoin', { code, name: myName() }); else s.emit('mcreate', { name: myName(), bots: $('mbots').checked });
+  s.on('mroom', (d) => { if (started) return; started = true; startMelee({ settings: d.settings, net: { sock: s, ...d } }); });
+  if (kind === 'join') s.emit('mjoin', { code, name: myName() }); else s.emit('mcreate', { name: myName(), settings });
 }
 async function startMelee(opts = {}) {
   try {
     const { MeleeGame } = await import('./melee/game.js');
-    M = new MeleeGame({ renderer, camera, canvas, touch: TOUCH, name: myName(), net: opts.net, bots: opts.bots !== false && (opts.net || $('mbots').checked), onQuit: () => { M = null; document.body.classList.add('in-lobby'); $('lobby').hidden = false; setLobbyBusy(false); camera.near = 0.08; camera.updateProjectionMatrix(); } });
+    M = new MeleeGame({ renderer, camera, canvas, touch: TOUCH, name: myName(), net: opts.net, settings: opts.settings, onQuit: () => { M = null; document.body.classList.add('in-lobby'); $('lobby').hidden = false; setLobbyBusy(false); camera.near = 0.08; camera.updateProjectionMatrix(); } });
     document.body.classList.remove('in-lobby'); $('lobby').hidden = true; setLobbyBusy(false);
     window.__melee = M;
   } catch (e) { console.error(e); if (opts.net) opts.net.sock.close(); lobbyError('Le mode Mêlée n\'a pas pu démarrer : ' + (e && e.message ? e.message : e)); }
@@ -181,14 +218,14 @@ function onWelcome(w) {
   const W = getWorld(mode);
   const cfg = MODES[mode];
   const player = new Player(W.physics, 0, -100, 0);
-  player.fallY = mode === 'brawl' ? -25 : -20;
+  player.fallY = -20;
   G = {
-    mode, cfg, code: w.code, isPublic: w.isPublic, me: w.you, team: w.team, primary: w.primary,
+    mode, cfg, settings: w.settings, code: w.code, isPublic: w.isPublic, me: w.you, team: w.team, primary: w.primary,
     W, scene: W.scene, player, alive: false, hp: 100, yaw: 0, pitch: 0, eye: PLAYER.height - 0.12,
     remotes: new Map(), roster: new Map(), hud: w.hud, zi: w.hud.zone ? w.hud.zone.i : 0,
     weapon: w.primary, ammo: {}, reloading: -1, reloadFor: null, lastShot: 0, ads: false, fireHeld: false, semiReady: true,
-    lastPunch: 0, sendT: 0, board: [], score: 0, tier: 0, shake: 0, lookDelta: { x: 0, y: 0 },
-    tracers: [], camDist: 4.2,
+    sendT: 0, board: [], score: 0, shake: 0, lookDelta: { x: 0, y: 0 },
+    tracers: [],
   };
   player.onFall = () => {
     if (!G.alive) return;
@@ -197,23 +234,18 @@ function onWelcome(w) {
     sfx('fall');
   };
   document.body.classList.remove('in-lobby');
-  document.body.classList.toggle('mode-brawl', mode === 'brawl');
-  document.body.classList.toggle('mode-conquest', mode === 'conquest');
+  document.body.classList.add('mode-conquest');
   $('lobby').hidden = true;
   $('hud').hidden = false;
   $('roomCode').textContent = w.code;
   $('roomKind').textContent = w.isPublic ? '(public)' : '(privé, partage le code)';
   $('pauseMode').textContent = cfg.name;
+  $('pauseSettings').textContent = `${w.settings.duration / 60} min · ${w.settings.maxPlayers} joueurs max · objectif ${w.settings.scoreToWin} points`;
   setLobbyBusy(false);
-  if (mode === 'conquest') {
-    G.zone = makeZone(cfg.zoneRadius);
-    G.scene.add(G.zone);
-    placeZone();
-    viewModel.root.visible = true;
-  } else {
-    viewModel.root.visible = false;
-    G.myBean = new Bean(G.scene, { id: w.you, name: myName(), tier: 0 }, true);
-  }
+  G.zone = makeZone(cfg.zoneRadius);
+  G.scene.add(G.zone);
+  placeZone();
+  viewModel.root.visible = true;
   syncRoster(w.roster);
   onHud(w.hud);
   renderBl();
@@ -226,7 +258,7 @@ function leaveGame(toLobby = true) {
   if (socket) socket.emit('leave');
   for (const r of G.remotes.values()) r.avatar.dispose();
   if (G.zone) G.scene.remove(G.zone);
-  if (G.myBean) G.myBean.dispose();
+  clearInterval(G.endTimer);
   for (const t of G.tracers) G.scene.remove(t.mesh);
   G = null;
   setPlaying(false);
@@ -236,7 +268,7 @@ function leaveGame(toLobby = true) {
   $('results').hidden = true;
   if (toLobby) {
     document.body.classList.add('in-lobby');
-    document.body.classList.remove('mode-brawl', 'mode-conquest');
+    document.body.classList.remove('mode-conquest');
     $('lobby').hidden = false;
   }
 }
@@ -248,12 +280,10 @@ function onSpawn(d) {
   G.alive = true;
   G.hp = d.hp;
   G.primary = d.primary || G.primary;
-  if (G.mode === 'conquest') {
-    G.ammo = { [G.primary]: WEAPONS[G.primary].mag, pistol: WEAPONS.pistol.mag };
-    G.weapon = G.primary;
-    G.reloading = -1;
-    viewModel.set(G.weapon);
-  }
+  G.ammo = { [G.primary]: WEAPONS[G.primary].mag, pistol: WEAPONS.pistol.mag };
+  G.weapon = G.primary;
+  G.reloading = -1;
+  viewModel.set(G.weapon);
   toCenter('');
   renderBl(); renderBr();
 }
@@ -266,15 +296,13 @@ function syncRoster(list) {
     G.roster.set(info.id, info);
     if (info.id === G.me) {
       if (info.team !== undefined) G.team = info.team;
-      if (G.myBean && info.tier !== G.tier) { G.tier = info.tier; G.myBean.setTier(info.tier); renderBr(); }
       continue;
     }
     let r = G.remotes.get(info.id);
     if (!r) {
-      const avatar = G.mode === 'conquest' ? new Soldier(G.scene, info, info.team === G.team) : new Bean(G.scene, info);
-      r = { info, avatar, buf: [], s: null, speed: 0 };
+      r = { info, avatar: new Soldier(G.scene, info, info.team === G.team), buf: [], s: null, speed: 0 };
       G.remotes.set(info.id, r);
-    } else if (r.avatar.setTier && r.info.tier !== info.tier) r.avatar.setTier(info.tier);
+    }
     r.info = info;
   }
   for (const [id, r] of G.remotes) if (!ids.has(id)) { r.avatar.dispose(); G.remotes.delete(id); }
@@ -335,6 +363,9 @@ function resume() {
 }
 $('resume').addEventListener('click', resume);
 $('quit').addEventListener('click', () => leaveGame(true));
+$('resQuit').addEventListener('click', () => leaveGame(true));
+$('restart').addEventListener('click', () => { if (socket) socket.emit('restart'); });
+$('rematch').addEventListener('click', () => { if (socket) socket.emit('restart'); });
 document.addEventListener('pointerlockchange', () => {
   if (TOUCH || !G) return;
   if (locked()) setPlaying(true);
@@ -344,7 +375,7 @@ document.addEventListener('pointerlockerror', () => { if (!TOUCH && G) { $('paus
 
 function look(dx, dy, sens) {
   if (!G) return;
-  const z = G.mode === 'conquest' ? 1 + (WEAPONS[G.weapon].zoom - 1) * viewModel.adsAmount : 1;
+  const z = 1 + (WEAPONS[G.weapon].zoom - 1) * viewModel.adsAmount;
   G.yaw -= (dx * sens) / z;
   G.pitch = Math.max(-1.5, Math.min(1.5, G.pitch - (dy * sens) / z));
   G.lookDelta.x += dx; G.lookDelta.y += dy;
@@ -352,7 +383,7 @@ function look(dx, dy, sens) {
 document.addEventListener('mousemove', (e) => { if (locked() && playing) look(e.movementX, e.movementY, 0.0022); });
 canvas.addEventListener('mousedown', (e) => {
   if (!G || !playing) return;
-  if (e.button === 0) { G.fireHeld = true; if (G.mode === 'brawl') punch(); }
+  if (e.button === 0) G.fireHeld = true;
   if (e.button === 2) G.ads = true;
 });
 window.addEventListener('mouseup', (e) => {
@@ -361,7 +392,7 @@ window.addEventListener('mouseup', (e) => {
   if (e.button === 2) G.ads = false;
 });
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
-window.addEventListener('wheel', () => { if (G && playing && G.mode === 'conquest') swapWeapon(); });
+window.addEventListener('wheel', () => { if (G && playing) swapWeapon(); });
 
 window.addEventListener('keydown', (e) => {
   if (e.code === 'Tab' && G) { e.preventDefault(); $('board').hidden = false; renderBoard(); }
@@ -369,11 +400,9 @@ window.addEventListener('keydown', (e) => {
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
   if (e.repeat) return;
   keys.add(e.code);
-  if (G.mode === 'conquest') {
-    if (e.code === 'KeyR') startReload();
-    if (e.code === 'Digit1') setWeapon(G.primary);
-    if (e.code === 'Digit2') setWeapon('pistol');
-  } else if (e.code === 'KeyF' || e.code === 'KeyE') punch();
+  if (e.code === 'KeyR') startReload();
+  if (e.code === 'Digit1') setWeapon(G.primary);
+  if (e.code === 'Digit2') setWeapon('pistol');
 });
 window.addEventListener('keyup', (e) => {
   keys.delete(e.code);
@@ -389,7 +418,7 @@ function resetTouch() {
   moveId = lookId = null;
   Object.assign(touch, { fwd: 0, right: 0, sprint: false, jump: false, fire: false });
   stick.hidden = true;
-  for (const b of touchLayer.querySelectorAll('.tbtn[data-act="fire"],.tbtn[data-act="jump"],.tbtn[data-act="punch"]')) b.classList.remove('on');
+  for (const b of touchLayer.querySelectorAll('.tbtn[data-act="fire"],.tbtn[data-act="jump"]')) b.classList.remove('on');
 }
 touchLayer.addEventListener('touchstart', (e) => {
   for (const t of e.changedTouches) {
@@ -440,7 +469,6 @@ for (const btn of touchLayer.querySelectorAll('.tbtn')) {
     if (act === 'ads') { G.ads = !G.ads; btn.classList.toggle('on', G.ads); }
     if (act === 'reload') startReload();
     if (act === 'swap') swapWeapon();
-    if (act === 'punch') { punch(); btn.classList.add('on'); }
     if (act === 'pause') showPause('Reprendre');
     if (act === 'board') { const b = $('board'); b.hidden = !b.hidden; renderBoard(); }
   }, { passive: false });
@@ -448,7 +476,7 @@ for (const btn of touchLayer.querySelectorAll('.tbtn')) {
     e.preventDefault();
     if (act === 'fire') { touch.fire = false; if (G) { G.fireHeld = false; G.semiReady = true; } }
     if (act === 'jump') touch.jump = false;
-    if (act === 'fire' || act === 'jump' || act === 'punch') btn.classList.remove('on');
+    if (act === 'fire' || act === 'jump') btn.classList.remove('on');
   };
   btn.addEventListener('touchend', up);
   btn.addEventListener('touchcancel', up);
@@ -561,28 +589,6 @@ function impact(p) {
   G.tracers.push({ mesh: m, t: 0.35, grow: true });
 }
 
-// ---------- Coups (Baston) ----------
-function punch() {
-  if (!G || !G.alive || G.mode !== 'brawl') return;
-  const now = performance.now();
-  if (now - G.lastPunch < PUNCH.cooldown * 1000 || G.player.ko > 0) return;
-  G.lastPunch = now;
-  G.myBean.swing();
-  sfx('swing', { pitch: 0.9 + Math.random() * 0.3 });
-  const p = G.player.p;
-  const fx = -Math.sin(G.yaw), fz = -Math.cos(G.yaw);
-  let best = null, bestD = Infinity;
-  for (const [id, r] of G.remotes) {
-    if (!r.s || r.s.f & F.DEAD) continue;
-    const dx = r.s.x - p.x, dz = r.s.z - p.z, d = Math.hypot(dx, dz);
-    if (d > PUNCH.range + 0.3 || Math.abs(r.s.y - p.y) > 1.6) continue;
-    const cos = d > 0.01 ? (dx * fx + dz * fz) / d : 1;
-    if (cos < 0.45) continue;
-    if (d < bestD) { bestD = d; best = id; }
-  }
-  socket.emit('punch', { id: best || 0 });
-}
-
 // ---------- Événements serveur ----------
 function onHud(h) {
   G.hud = h;
@@ -592,7 +598,14 @@ function onHud(h) {
   if (mine) G.score = mine[1];
   renderTop();
   if (!$('board').hidden) renderBoard();
-  if (G.mode === 'brawl') renderBr();
+  renderBl();
+  syncHostUi();
+}
+// Seul l'hôte du salon (le créateur, puis le plus ancien joueur présent) peut relancer la partie
+function syncHostUi() {
+  const host = G.hud.host === G.me;
+  $('restart').hidden = !host;
+  $('rematch').hidden = !host;
 }
 function onFx(d) {
   if (d.id === G.me) return;
@@ -626,18 +639,14 @@ function onHitmark(d) {
 }
 function onDead(d) {
   G.alive = false;
-  if (d.fell) toCenter('Éjecté !', `Retour dans ${d.respawn} s`);
+  if (d.fell) toCenter('Tombé hors de la carte', `Retour dans ${d.respawn} s`);
   else toCenter(`Tué par ${d.by}`, `Retour dans ${d.respawn} s`);
 }
 function onFeed(d) {
   const el = document.createElement('div');
   const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
-  if (G.mode === 'conquest') {
-    const w = WEAPONS[d.w];
-    el.innerHTML = `<span class="${d.kt ? 'tb' : 'ta'}">${esc(d.k)}</span> [${w ? w.name : ''}${d.head ? ' · tête' : ''}] <span class="${d.vt ? 'tb' : 'ta'}">${esc(d.v)}</span>`;
-  } else {
-    el.innerHTML = `${esc(d.k)} ${d.eject ? 'a éjecté' : 'a mis KO'} ${esc(d.v)} <b>+${d.eject ? 2 : 1}</b>`;
-  }
+  const w = WEAPONS[d.w];
+  el.innerHTML = `<span class="${d.kt ? 'tb' : 'ta'}">${esc(d.k)}</span> [${w ? w.name : ''}${d.head ? ' · tête' : ''}] <span class="${d.vt ? 'tb' : 'ta'}">${esc(d.v)}</span>`;
   $('feed').prepend(el);
   while ($('feed').children.length > 6) $('feed').lastChild.remove();
   setTimeout(() => el.remove(), 6500);
@@ -656,23 +665,19 @@ function onEnd(r) {
   setPlaying(false);
   if (document.pointerLockElement) document.exitPointerLock();
   $('pause').hidden = true;
-  const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
   const title = $('resTitle');
   title.className = '';
-  if (G.mode === 'conquest') {
-    title.textContent = r.winner === -1 ? 'Égalité' : r.winner === G.team ? 'Victoire !' : 'Défaite';
-    if (r.winner >= 0) title.classList.add(r.winner === 0 ? 'win-a' : 'win-b');
-    $('resBody').innerHTML = `<p class="code-line">${TEAM_NAME[0]} <b>${r.teamScore[0]}</b> — <b>${r.teamScore[1]}</b> ${TEAM_NAME[1]}</p>
-      <table><tr><th>Joueur</th><th>Points</th><th>Élim.</th><th>Morts</th></tr>${r.players.map((p) => `<tr class="${p.team ? 'tb' : 'ta'}${p.id === G.me ? ' me' : ''}"><td>${esc(p.name)}</td><td>${p.score}</td><td>${p.kills}</td><td>${p.deaths}</td></tr>`).join('')}</table>`;
-  } else {
-    const top = r.players[0];
-    title.textContent = top && top.id === G.me ? 'Tu as gagné !' : top ? `${top.name} gagne !` : 'Fin';
-    $('resBody').innerHTML = `<table><tr><th>Joueur</th><th>Poussés</th><th>KO</th><th>Éjections</th></tr>${r.players.map((p) => `<tr class="${p.id === G.me ? 'me' : ''}"><td>${esc(p.name)}</td><td>${p.score}</td><td>${p.kos}</td><td>${p.ejections}</td></tr>`).join('')}</table>`;
-  }
+  title.textContent = r.winner === -1 ? 'Égalité' : r.winner === G.team ? 'Victoire !' : 'Défaite';
+  if (r.winner >= 0) title.classList.add(r.winner === 0 ? 'win-a' : 'win-b');
+  const me = r.players.findIndex((p) => p.id === G.me);
+  $('resBody').innerHTML = `<p class="code-line">${TEAM_NAME[0]} <b>${r.teamScore[0]}</b> — <b>${r.teamScore[1]}</b> ${TEAM_NAME[1]}${me >= 0 ? ` · tu finis ${me + 1}ᵉ sur ${r.players.length}` : ''}</p>
+    <table><tr><th>#</th><th>Joueur</th><th>Points</th><th>Élim.</th><th>Morts</th></tr>${r.players.map((p, i) => `<tr class="${p.team ? 'tb' : 'ta'}${p.id === G.me ? ' me' : ''}"><td>${i + 1}</td><td>${escapeHtml(p.name)}</td><td>${p.score}</td><td>${p.kills}</td><td>${p.deaths}</td></tr>`).join('')}</table>`;
   let n = r.next;
-  $('resNext').textContent = `Nouvelle partie dans ${n} s`;
+  const label = () => { $('resNext').textContent = `Nouvelle manche dans ${n} s (scores remis à zéro)`; };
+  label();
   clearInterval(G.endTimer);
-  G.endTimer = setInterval(() => { n = Math.max(0, n - 1); $('resNext').textContent = `Nouvelle partie dans ${n} s`; }, 1000);
+  G.endTimer = setInterval(() => { n = Math.max(0, n - 1); label(); }, 1000);
+  syncHostUi();
   $('results').hidden = false;
 }
 function onStart(h) {
@@ -680,39 +685,11 @@ function onStart(h) {
   $('results').hidden = true;
   G.zi = h.zone ? h.zone.i : 0;
   placeZone();
+  G.score = 0;
   onHud(h);
-  if (G.myBean) { G.tier = 0; G.myBean.setTier(0); }
   if (TOUCH) setPlaying(true);
   else showPause('Cliquer pour jouer');
 }
-function onKnock(d) {
-  G.player.impulse(d.v[0], d.v[1], d.v[2], d.stun, d.ko);
-  G.shake = d.ko ? 0.6 : 0.25;
-  sfx(d.ko ? 'ko' : 'punch');
-  if (d.ko) toCenter('KO !', 'Tu te relèves…'), setTimeout(() => G && G.alive && toCenter(''), d.ko * 1000);
-}
-function onBonk(d) {
-  const r = G.remotes.get(d.a);
-  if (r && r.avatar.swing) r.avatar.swing();
-  if (d.t === G.me) return;
-  const t = G.remotes.get(d.t);
-  if (t && t.s) sfx(d.ko ? 'ko' : 'punch', { dist: Math.hypot(t.s.x - camera.position.x, t.s.z - camera.position.z), pan: panOf(t.s.x, t.s.z) });
-  if (d.a === G.me) { G.shake = Math.max(G.shake, 0.12); if (d.ko) flash('KO ! +1'); }
-}
-function onSwing(d) {
-  if (d.id === G.me) return;
-  const r = G.remotes.get(d.id);
-  if (r && r.avatar.swing) r.avatar.swing();
-}
-function onGlove(d) {
-  G.tier = d.tier;
-  G.myBean.setTier(d.tier);
-  const g = GLOVES[d.tier];
-  sfx('glove');
-  flash(`${g.name} débloqués !`, g.rarity);
-  renderBr();
-}
-
 // ---------- Interface ----------
 let centerT = null;
 function toCenter(text, small) {
@@ -725,48 +702,33 @@ function flash(text, small) {
 }
 const fmt = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 function renderTop() {
-  const h = G.hud;
-  if (G.mode === 'conquest') {
-    const z = h.zone, zone = ZONES[G.zi];
-    const st = !z ? '' : z.state === 'contested' ? 'disputée' : z.state === 'A' ? `tenue par les ${TEAM_NAME[0]}` : z.state === 'B' ? `tenue par les ${TEAM_NAME[1]}` : 'libre';
-    $('top').innerHTML = `<span class="tscore a">${h.teamScore[0]}</span><span class="timer">${fmt(h.left)}</span><span class="tscore b">${h.teamScore[1]}</span>
-      <span class="zoneinfo">Zone ${zone ? zone.name : ''} · ${st}${z ? ` · bouge dans ${z.left} s` : ''} · objectif ${G.cfg.scoreToWin}</span>`;
-  } else {
-    const sorted = [...h.board].sort((a, b) => b[1] - a[1]);
-    const lead = sorted[0] && G.roster.get(sorted[0][0]);
-    $('top').innerHTML = `<span class="timer">${fmt(h.left)}</span><span class="timer">En tête : ${lead ? escapeHtml(lead.name) : '-'} (${sorted[0] ? sorted[0][1] : 0})</span>`;
-  }
+  const h = G.hud, z = h.zone, zone = ZONES[G.zi];
+  const st = !z ? '' : z.state === 'contested' ? 'disputée' : z.state === 'A' ? `tenue par les ${TEAM_NAME[0]}` : z.state === 'B' ? `tenue par les ${TEAM_NAME[1]}` : 'libre';
+  $('top').innerHTML = `<span class="tscore a">${h.teamScore[0]}</span><span class="timer${h.left <= 20 ? ' low' : ''}" id="clock">${fmt(h.left)}</span><span class="tscore b">${h.teamScore[1]}</span>
+    <span class="zoneinfo">Zone ${zone ? zone.name : ''} · ${st}${z ? ` · bouge dans ${z.left} s` : ''} · objectif ${G.settings.scoreToWin}</span>`;
 }
 const escapeHtml = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 function renderBl() {
   if (!G) return;
-  if (G.mode === 'conquest') {
-    const hp = Math.max(0, Math.round(G.hp));
-    $('bl').innerHTML = `<div class="hp${hp < 35 ? ' low' : ''}"><i style="width:${hp}%"></i></div><div class="wname">${hp} PV · ${TEAM_NAME[G.team]}</div>`;
-    $('vignette').classList.toggle('low', hp < 35 && G.alive);
-  } else $('bl').innerHTML = '';
+  const hp = Math.max(0, Math.round(G.hp)), mine = G.board.find((b) => b[0] === G.me) || [G.me, 0, 0, 0];
+  $('bl').innerHTML = `<div class="hp${hp < 35 ? ' low' : ''}"><i style="width:${hp}%"></i></div><div class="wname">${hp} PV · ${TEAM_NAME[G.team]}</div>
+    <div class="me-stats">${mine[1]} pts · ${mine[2]} élim. · ${mine[3]} mort${mine[3] > 1 ? 's' : ''}</div>`;
+  $('vignette').classList.toggle('low', hp < 35 && G.alive);
 }
 function renderBr() {
   if (!G) return;
-  if (G.mode === 'conquest') {
-    const w = WEAPONS[G.weapon];
-    $('br').innerHTML = `<div class="ammo">${G.ammo[G.weapon] ?? 0}<small> / ${w.mag}</small></div><div class="wname">${w.name}${G.reloading >= 0 ? ' · rechargement…' : ''}</div>`;
-  } else {
-    const g = GLOVES[G.tier] || GLOVES[0], next = GLOVES[G.tier + 1];
-    $('br').innerHTML = `<div class="glove" style="color:#${g.color.toString(16).padStart(6, '0')}">${g.name} · ${g.rarity}</div><div class="wname">${G.score} poussé${G.score > 1 ? 's' : ''}${next ? ` · prochains gants à ${next.min}` : ''}</div>`;
-  }
+  const w = WEAPONS[G.weapon];
+  $('br').innerHTML = `<div class="ammo">${G.ammo[G.weapon] ?? 0}<small> / ${w.mag}</small></div><div class="wname">${w.name}${G.reloading >= 0 ? ' · rechargement…' : ''}</div>`;
 }
 function renderBoard() {
   if (!G) return;
-  const rows = [...G.board].sort((a, b) => b[1] - a[1]).map((b) => {
+  const rows = [...G.board].sort((a, b) => b[1] - a[1] || b[2] - a[2] || a[3] - b[3]).map((b) => {
     const info = b[0] === G.me ? { name: myName(), team: G.team } : G.roster.get(b[0]);
     if (!info) return '';
-    const cls = (G.mode === 'conquest' ? (info.team ? 'tb' : 'ta') : '') + (b[0] === G.me ? ' me' : '');
-    return G.mode === 'conquest'
-      ? `<tr class="${cls}"><td>${escapeHtml(info.name)}</td><td>${b[1]}</td><td>${b[2]}</td><td>${b[3]}</td></tr>`
-      : `<tr class="${cls}"><td>${escapeHtml(info.name)}</td><td>${b[1]}</td><td>${b[4]}</td><td>${b[5]}</td></tr>`;
+    const cls = (info.team ? 'tb' : 'ta') + (b[0] === G.me ? ' me' : '');
+    return `<tr class="${cls}"><td>${escapeHtml(info.name)}</td><td>${b[1]}</td><td>${b[2]}</td><td>${b[3]}</td></tr>`;
   }).join('');
-  $('board').innerHTML = `<p class="kicker">Salon ${G.code}</p><table>${G.mode === 'conquest' ? '<tr><th>Joueur</th><th>Points</th><th>Élim.</th><th>Morts</th></tr>' : '<tr><th>Joueur</th><th>Poussés</th><th>KO</th><th>Éjections</th></tr>'}${rows}</table>`;
+  $('board').innerHTML = `<p class="kicker">Salon ${G.code} · ${G.roster.size}/${G.settings.maxPlayers} joueurs</p><table><tr><th>Joueur</th><th>Points</th><th>Élim.</th><th>Morts</th></tr>${rows}</table>`;
 }
 
 // ---------- Boucle ----------
@@ -794,7 +756,7 @@ function step(dt) {
   const k = (c) => keys.has(c);
   const kfwd = (k('KeyW') || k('ArrowUp') ? 1 : 0) - (k('KeyS') || k('ArrowDown') ? 1 : 0);
   const kright = (k('KeyD') || k('ArrowRight') ? 1 : 0) - (k('KeyA') || k('ArrowLeft') ? 1 : 0);
-  const crouch = G.mode === 'conquest' && (k('KeyC') || k('ControlLeft') || touch.crouch);
+  const crouch = k('KeyC') || k('ControlLeft') || touch.crouch;
   const active = playing && G.alive;
   if (G.alive) {
     P.update(dt, {
@@ -812,13 +774,11 @@ function step(dt) {
     if (P.crouching) f |= F.CROUCH;
     if (G.ads) f |= F.ADS;
     if (G.reloading >= 0) f |= F.RELOAD;
-    if (P.stun > 0 && !P.grounded) f |= F.FLY;
     if (!P.grounded) f |= F.AIR;
-    socket.emit('st', { x: P.p.x, y: P.p.y, z: P.p.z, yaw: G.yaw, pitch: G.pitch, f, w: G.mode === 'conquest' ? G.weapon : 'fists' });
+    socket.emit('st', { x: P.p.x, y: P.p.y, z: P.p.z, yaw: G.yaw, pitch: G.pitch, f, w: G.weapon });
   }
 
-  if (G.mode === 'conquest') stepConquest(dt, now, active);
-  else stepBrawl(dt, now, active);
+  stepConquest(dt, now, active);
 
   // joueurs distants
   for (const r of G.remotes.values()) {
@@ -847,7 +807,7 @@ function step(dt) {
   G.lookDelta.x = G.lookDelta.y = 0;
 
   renderer.render(G.scene, camera);
-  if (G.mode === 'conquest' && G.alive) {
+  if (G.alive) {
     renderer.clearDepth();
     renderer.render(vmScene, vmCam);
   }
@@ -881,31 +841,6 @@ function stepConquest(dt, now, active) {
   const scoped = w.scope && viewModel.adsAmount > 0.85 && G.alive;
   $('scope').hidden = !scoped;
   $('crosshair').style.opacity = scoped ? 0 : 1 - viewModel.adsAmount * 0.85;
-}
-
-function stepBrawl(dt, now, active) {
-  const P = G.player;
-  // vue à la 3e personne, au-dessus de l'épaule, sans traverser les murs
-  const pivot = new THREE.Vector3(P.p.x, P.p.y + 1.6, P.p.z);
-  const back = new THREE.Vector3(0, 0.35, 1).applyEuler(new THREE.Euler(G.pitch * 0.9, G.yaw, 0, 'YXZ'));
-  const want = 4.2;
-  const hit = G.W.physics.raycast([pivot.x, pivot.y, pivot.z], [back.x, back.y, back.z].map((v) => v / back.length()), want + 0.3);
-  const dist = Math.min(want, hit - 0.3);
-  G.camDist += (dist - G.camDist) * Math.min(1, dt * (dist < G.camDist ? 20 : 4));
-  camera.position.copy(pivot).addScaledVector(back.normalize(), Math.max(0.6, G.camDist));
-  G.shake = Math.max(0, G.shake - dt);
-  camera.position.x += (Math.random() - 0.5) * G.shake * 0.4;
-  camera.position.y += (Math.random() - 0.5) * G.shake * 0.4;
-  camera.rotation.set(G.pitch * 0.9 - 0.12, G.yaw, 0);
-  camera.fov = BASE_FOV;
-  camera.updateProjectionMatrix();
-  // mon bonhomme
-  let f = 0;
-  if (P.ko > 0) f |= F.KO;
-  if (P.stun > 0 && !P.grounded) f |= F.FLY;
-  if (!G.alive) f |= F.DEAD;
-  G.myBean.update(dt, { x: P.p.x, y: P.p.y, z: P.p.z, yaw: G.yaw, f }, Math.hypot(P.v.x, P.v.z));
-  if (active && G.fireHeld && TOUCH) punch();
 }
 
 // Repère de la zone à l'écran (flèche sur le bord quand elle est derrière)

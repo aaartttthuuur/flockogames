@@ -244,12 +244,10 @@ function jersey(A, cx, cz, alongX, len = 3.4) {
 
 // ---------- Moitié ouest (dupliquée par symétrie centrale pour l'est) ----------
 function buildHalf(A, mode) {
-  // Mur d'enceinte (Conquête). En Baston, la ville flotte : les bords sont ouverts et on peut y être éjecté.
-  if (mode !== 'brawl') {
-    A.box(-61, 0, -45, -60, 5, 45, C.stone);
-    A.box(-60, 0, -45, 0, 5, -44, C.stone);
-    A.box(-60, 0, 44, 0, 5, 45, C.stone);
-  }
+  // Mur d'enceinte
+  A.box(-61, 0, -45, -60, 5, 45, C.stone);
+  A.box(-60, 0, -45, 0, 5, -44, C.stone);
+  A.box(-60, 0, 44, 0, 5, 45, C.stone);
 
   // Sols
   A.decal(-60, -12, -46, 12, C.spawnYard);
@@ -454,7 +452,6 @@ function buildHalf(A, mode) {
   barrel(A, -22, 37.5, C.kOrange);
   barrel(A, -21.3, 38.3, C.kOrange);
 
-  if (mode === 'brawl') return;
   // Collines hors carte (horizon)
   A.cone(-115, 0, -30, 40, 22, C.hill1, 9);
   A.cone(-105, 0, 48, 35, 18, C.hill2, 9);
@@ -499,15 +496,7 @@ export const ZONES = [
 
 // ---------- Centre (déjà symétrique) ----------
 function buildCenter(A, mode) {
-  if (mode === 'brawl') {
-    // Île flottante : dalle épaisse et roche en dessous
-    A.box(-61, -3, -45, 61, 0, 45, C.ground);
-    A.cone(0, -3, 0, 44, 34, C.trunk, 10, true);
-    A.cone(-32, -3, 0, 26, 22, C.woodDark, 8, true);
-    A.cone(32, -3, 0, 26, 22, C.woodDark, 8, true);
-  } else {
-    A.box(-150, -1, -150, 150, 0, 150, C.ground);
-  }
+  A.box(-150, -1, -150, 150, 0, 150, C.ground);
   if (mode === 'conquest') {
     // Bâche au-dessus de la fontaine : on ne tire plus dans la zone depuis le toit de la mairie
     for (const [x, z] of [[-4.9, -4.9], [4.7, -4.9], [-4.9, 4.7], [4.7, 4.7]]) A.box(x, 0, z, x + 0.2, 3.4, z + 0.2, C.woodDark);
@@ -537,7 +526,7 @@ function mirrorInto(src, out) {
   for (const r of src.rooms) out.rooms.push({ ...r, name: r.name + ' (est)', x0: -r.x1, x1: -r.x0, z0: -r.z1, z1: -r.z0, doors: r.doors.map((d) => ({ side: flip[d.side], x0: -d.x1, x1: -d.x0, z0: -d.z1, z1: -d.z0 })), mirrored: true });
 }
 
-// mode : 'conquest' (murs, couverts en plus), 'brawl' (île flottante sans murs) ou 'explore'
+// mode : 'conquest' (couverts en plus), 'melee' ou 'explore'
 export function buildMap(mode = 'explore') {
   const out = collector(), half = collector();
   out.mode = mode;

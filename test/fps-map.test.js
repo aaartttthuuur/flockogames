@@ -20,7 +20,7 @@ function walk(world, Player, from, yaw, seconds) {
   return p.p;
 }
 
-for (const mode of ['explore', 'conquest', 'brawl']) {
+for (const mode of ['explore', 'conquest']) {
 test(`carte FPS [${mode}] : aucune boîte ne traverse une autre (pas de z-fighting ni de clipping)`, async () => {
   MODE = mode;
   const { map } = await load();
