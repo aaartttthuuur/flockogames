@@ -43,7 +43,6 @@ Le mode local sort les parties du serveur Render, force les snapshots à 60 Hz e
 ## Routes
 - `/infection/` : Infection Survival / Spike.
 - `/infection/foot/` : Ragdoll Foot, football 3D multijoueur avec ragdolls.
-- `/baston/` : Flocko Baston, bagarre de ragdolls en ligne (2 à 10 combattants, bots, manettes et plusieurs joueurs par PC). Serveur : `lib/brawl/`, WebSocket `/baston/ws`.
 
 ## Structure du dépôt
 - `public/index.html` et `public/home.css` : accueil et ses styles.

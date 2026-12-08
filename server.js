@@ -11,8 +11,6 @@ require('./lib/room-extension');
 const { PokerRoom } = require('./lib/poker-room');
 const { PresidentRoom } = require('./lib/president-room');
 const { attachInfection } = require('./public/infection/infection-integration');
-const { WebSocketServer } = require('ws');
-const { Hub: BrawlHub } = require('./lib/brawl/hub');
 
 const MAX_ROOMS = 200;
 const ROOM_IDLE_MS = 30 * 60 * 1000;
@@ -93,31 +91,6 @@ const infectionReady = attachInfection({ app, server }).then((runtime) => {
   app.use((_req, res) => res.status(404).type('text').send('Introuvable'));
   return runtime;
 });
-
-// ---------- Flocko Baston (bagarre physique en ligne) ----------
-const brawlHub = new BrawlHub();
-const brawlWss = new WebSocketServer({ noServer: true, maxPayload: 4 * 1024 });
-brawlWss.on('connection', (ws) => {
-  ws.alive = true;
-  ws.on('pong', () => { ws.alive = true; });
-  ws.on('error', () => {});
-  try { ws._socket?.setNoDelay(true); } catch {}
-  brawlHub.connect(ws);
-});
-server.on('upgrade', (req, socket, head) => {
-  let pathname;
-  try { pathname = new URL(req.url, 'http://localhost').pathname; } catch { return; }
-  if (pathname !== '/baston/ws') return;
-  brawlWss.handleUpgrade(req, socket, head, (ws) => brawlWss.emit('connection', ws, req));
-});
-const brawlHeartbeat = setInterval(() => {
-  for (const ws of brawlWss.clients) {
-    if (!ws.alive) { ws.terminate(); continue; }
-    ws.alive = false;
-    try { ws.ping(); } catch {}
-  }
-}, 10_000);
-brawlHeartbeat.unref();
 
 // ---------- Helpers ----------
 function cleanName(value) {
@@ -369,8 +342,6 @@ sweeper.unref();
 async function shutdown() {
   io.emit('errorMsg', 'Le serveur redémarre, reconnexion automatique…');
   clearInterval(sweeper);
-  brawlHub.close();
-  for (const ws of brawlWss.clients) ws.terminate();
   for (const room of rooms.values()) room.destroy();
   for (const room of presidentRooms.values()) room.destroy();
   try { const runtime = await infectionReady; runtime.close(); }
@@ -388,4 +359,4 @@ if (require.main === module) {
     .catch((error) => { console.error('FlockoGames startup failed:', error); process.exit(1); });
 }
 
-module.exports = { app, server, io, rooms, presidentRooms, infectionReady, brawlHub };
+module.exports = { app, server, io, rooms, presidentRooms, infectionReady };
