@@ -25,7 +25,6 @@ h1 em{font-style:normal;background:linear-gradient(90deg,#ff5fa2,#ffb84d);-webki
 .jack{--c1:#f43f5e;--c2:#fbbf24}
 .bourse{--c1:#3b82f6;--c2:#22d3ee}
 .infection{--c1:#8b5cf6;--c2:#e879f9}
-.chase{--c1:#ff3b5c;--c2:#ffd23f}
 .foot{--c1:#ec4899;--c2:#fb7185}
 .tile{width:96px;height:96px;padding:12px;border-radius:28px;background:linear-gradient(145deg,#ffffff2e,#ffffff0d);border:1px solid #ffffff33;box-shadow:0 14px 34px -10px var(--c1),inset 0 0 24px -8px var(--c2);transition:transform .3s}
 .card:hover .tile{width:96px;height:96px;padding:12px;border-radius:28px;background:linear-gradient(145deg,#ffffff2e,#ffffff0d);border:1px solid #ffffff33;box-shadow:0 14px 34px -10px var(--c1),inset 0 0 24px -8px var(--c2);transition:transform .3s}

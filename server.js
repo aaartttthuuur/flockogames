@@ -80,26 +80,6 @@ app.use('/bourse-api', (req, res) => {
   req.pipe(upstream);
 });
 
-// ---------- Flocko Chase : classement (top 15, gardé en mémoire et dans un fichier) ----------
-const CHASE_FILE = path.join(__dirname, '.chase-scores.json');
-let chaseTop = [];
-try { chaseTop = JSON.parse(require('fs').readFileSync(CHASE_FILE, 'utf8')).slice(0, 15); } catch { chaseTop = []; }
-const chaseHits = new Map();
-app.get('/chase-api/top', (_req, res) => res.json(chaseTop.map(({ id, name, score, time, stars }) => ({ id, name, score, time, stars }))));
-app.post('/chase-api/score', express.json({ limit: '2kb' }), (req, res) => {
-  const ip = req.ip || 'x', t = Date.now(), last = chaseHits.get(ip) || 0;
-  if (t - last < 4000) return res.status(429).json({ error: 'Trop rapide' });
-  chaseHits.set(ip, t); if (chaseHits.size > 5000) chaseHits.clear();
-  const b = req.body || {}, time = Math.floor(Number(b.time)), score = Math.floor(Number(b.score)), stars = Math.floor(Number(b.stars));
-  // garde-fous : score plausible pour la durée annoncée
-  if (!Number.isFinite(time) || !Number.isFinite(score) || time < 1 || time > 7200 || score < 0 || score > time * 400 + 20000 || !(stars >= 1 && stars <= 5)) return res.status(400).json({ error: 'Score invalide' });
-  const name = String(b.name || 'Anonyme').replace(/[^\p{L}\p{N} _.-]/gu, '').trim().slice(0, 16) || 'Anonyme';
-  const id = crypto.randomBytes(6).toString('hex');
-  chaseTop.push({ id, name, score, time, stars, at: t }); chaseTop.sort((a, b2) => b2.score - a.score); chaseTop = chaseTop.slice(0, 15);
-  require('fs').writeFile(CHASE_FILE, JSON.stringify(chaseTop), () => {});
-  res.json({ id, rank: chaseTop.findIndex(e => e.id === id) + 1 });
-});
-
 // Les routes Infection doivent être enregistrées avant le serveur statique global :
 // /infection/ doit passer par l'injection du HUD couteau.
 const infectionReady = attachInfection({ app, server }).then((runtime) => {
