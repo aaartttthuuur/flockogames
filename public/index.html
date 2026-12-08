@@ -12,12 +12,6 @@
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/home.css">
   <link rel="stylesheet" href="/mobile.css?v=1">
-  <style>
-    .ad-slot-home{display:flex;flex-direction:column;align-items:center;gap:6px;min-height:110px;margin:0 auto 22px;padding:8px;overflow:hidden}
-    .ad-label{font:600 10px/1.2 Outfit,system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#888fb0}
-    .ad-slot-home #container-770a8cb20598e0bcc6e155dda26e9b7f{max-width:100%;text-align:center}
-    @media(max-width:520px){.ad-slot-home{min-height:75px;margin-bottom:16px}}
-  </style>
 </head>
 <body>
   <div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
@@ -36,6 +30,8 @@
 
   <main>
     <h1>À toi de <em>jouer</em></h1>
+    <div class="flocko-ad-slot flocko-ad-desktop" data-flocko-banner="728x90"></div>
+    <div class="flocko-ad-slot flocko-ad-mobile" data-flocko-banner="320x50"></div>
     <section class="home-tools" aria-label="Rechercher un jeu">
       <label class="sr-only" for="gameSearch">Rechercher parmi les jeux</label>
       <input id="gameSearch" type="search" placeholder="Rechercher un jeu..." autocomplete="off">
@@ -47,11 +43,7 @@
       </div>
       <span class="home-results" id="homeResults" aria-live="polite">5 jeux disponibles</span>
     </section>
-    <aside class="ad-slot ad-slot-home" aria-label="Publicité">
-      <span class="ad-label">Publicité</span>
-      <div id="container-770a8cb20598e0bcc6e155dda26e9b7f"></div>
-      <script async fetchpriority="high" data-cfasync="false" src="https://bauval.org/21/770a8cb20598e0bcc6e155dda26e9b7f"></script>
-    </aside>
+    <aside class="flocko-ad-slot" data-flocko-ad="native" aria-label="Publicité"></aside>
     <section class="games" aria-label="Choisir un jeu">
 
       <a class="card jack" data-category="cards" href="/jack/" aria-label="FlockoJack : blackjack et poker">
@@ -111,9 +103,11 @@
       </a>
 
     </section>
+    <aside class="flocko-sponsored"><div><strong>Offre partenaire · Publicité</strong><span>Un lien sponsorisé proposé par notre partenaire publicitaire.</span></div><a href="https://araplhn.org/4/17e3698602b4dfabf53586226461237d" target="_blank" rel="sponsored noopener noreferrer">Découvrir l’offre</a></aside>
   </main>
   <footer>Jetons virtuels · Aucun argent réel</footer>
   <script src="/home-ux.js" defer></script>
   <script src="/mobile-ux.js?v=1" defer></script>
+  <script src="/ads.js?v=1" defer></script>
 </body>
 </html>
