@@ -677,7 +677,7 @@ $('menuBtn').addEventListener('click', () => setDrawer($('drawer').hidden));
 $('drawerClose').addEventListener('click', () => setDrawer(false));
 for (const b of document.querySelectorAll('.tabs [role=tab]')) b.addEventListener('click', () => openTab(b.dataset.tab));
 $('muteBtn').addEventListener('click', () => { S.mute = !S.mute; $('muteBtn').textContent = S.mute ? '🔇' : '🔊'; mark(); if (!S.mute) sfx.happy(); });
-$('resetBtn').addEventListener('click', () => { if (confirm('Tout effacer (y compris ta progression) et recommencer à zéro ?')) { const name = S.name; S = D.freshState(); S.name = name; ensureQuests(); save(); location.reload(); } });
+$('resetBtn').addEventListener('click', () => { if (activeTrade) { toast('Termine ou annule ton échange avant de recommencer.'); return; } if (confirm('Tout effacer (y compris ta progression) et recommencer à zéro ?')) { const name = S.name; S = D.freshState(); S.name = name; ensureQuests(); save(); location.reload(); } });
 $('lookBtn').addEventListener('click', () => { S.look = (S.look + 1) % TINTS.length; mark(); buildPlayer(); sendPlot(true); });
 $('qualBtn').addEventListener('click', () => { const order = ['auto', 'high', 'low']; Q.pref = order[(order.indexOf(Q.pref) + 1) % 3]; try { localStorage.setItem(Q_KEY, Q.pref); } catch { /* ignore */ } fpsLow = 0; applyQuality(Q.pref === 'low' ? 'low' : 'high'); });
 $('inviteBtn').addEventListener('click', async () => {
