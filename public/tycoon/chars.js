@@ -51,14 +51,49 @@ function injectDeform(material, U, withNormal) {
 
 /* ---------- chargement des ressources ---------- */
 export async function loadAssets() {
-  const gltf = await new GLTFLoader().loadAsync('/tycoon/models/perso.glb?v=1');
-  let mesh; gltf.scene.traverse((o) => { if (o.isMesh) mesh = o; });
-  const collage = await new THREE.TextureLoader().loadAsync('/tycoon/models/collage.jpg?v=1');
-  collage.colorSpace = THREE.SRGBColorSpace; collage.wrapS = collage.wrapT = THREE.RepeatWrapping; collage.anisotropy = 4;
+  // Les ressources distantes ne doivent jamais empêcher le jeu de démarrer.
+  const optionalLoad = (promise, ms) => new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(null), ms);
+    Promise.resolve(promise).then(
+      (value) => { clearTimeout(timer); resolve(value); },
+      () => { clearTimeout(timer); resolve(null); },
+    );
+  });
+
+  let mesh = null;
+  const gltf = await optionalLoad(new GLTFLoader().loadAsync('/tycoon/models/perso.glb?v=1'), 4500);
+  if (gltf?.scene) gltf.scene.traverse((o) => { if (o.isMesh && !mesh) mesh = o; });
+
+  let collage = await optionalLoad(new THREE.TextureLoader().loadAsync('/tycoon/models/collage.jpg?v=1'), 2500);
+  if (!collage) {
+    // Texture de remplacement locale : aucune requête réseau supplémentaire.
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 256;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#ffb8d7'; ctx.fillRect(0, 0, 256, 256);
+    ctx.fillStyle = '#fff0f7';
+    for (let y = 16; y < 256; y += 48) for (let x = 16; x < 256; x += 48) {
+      ctx.beginPath(); ctx.arc(x, y, 11, 0, Math.PI * 2); ctx.fill();
+    }
+    collage = new THREE.CanvasTexture(canvas);
+  }
+  collage.colorSpace = THREE.SRGBColorSpace;
+  collage.wrapS = collage.wrapT = THREE.RepeatWrapping;
+  collage.anisotropy = 4;
+
+  let persoGeo = mesh?.geometry;
+  let persoMat = Array.isArray(mesh?.material) ? mesh.material[0] : mesh?.material;
+  if (!persoGeo || !persoMat) {
+    // Avatar de secours 3D, à proportions Flocko, si le GLB est inaccessible.
+    persoGeo = new THREE.CapsuleGeometry(0.48, 0.82, 6, 16);
+    persoGeo.translate(0, 0.91, 0);
+    persoMat = new THREE.MeshStandardMaterial({ color: 0xffc7df, roughness: 0.78 });
+  }
+
   const tongueMat = new THREE.MeshStandardMaterial({ color: 0xff4f86, roughness: 0.3, emissive: 0x4a0a1c, side: THREE.DoubleSide });
   tongueMat.onBeforeCompile = (sh) => {
     sh.uniforms.uT = clock.t;
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uT;').replace('#include <begin_vertex>', `vec3 transformed = vec3(position);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\\nuniform float uT;').replace('#include <begin_vertex>', `vec3 transformed = vec3(position);
       float k = position.y*0.5; float ph = dot(modelMatrix[3].xyz, vec3(1.7,0.9,2.3));
       transformed.x += sin(uT*9.0 + position.y*4.0 + ph)*0.32*k*k;
       transformed.z += cos(uT*7.0 + position.y*3.0 + ph)*0.22*k*k;`);
@@ -66,7 +101,7 @@ export async function loadAssets() {
   tongueMat.customProgramCacheKey = () => 'tycoon-tongue';
   const dogMat = new THREE.MeshStandardMaterial({ map: collage, roughness: 0.65 });
   const carMat = new THREE.MeshStandardMaterial({ map: collage, roughness: 0.35, metalness: 0.25 });
-  return { persoGeo: mesh.geometry, persoMat: mesh.material, collage, tongueMat, dogMat, carMat, sph: new THREE.SphereGeometry(1, 14, 10), box: new THREE.BoxGeometry(1, 1, 1), cyl: new THREE.CylinderGeometry(1, 1, 1, 14), tongueGeo: new THREE.SphereGeometry(1, 8, 14).scale(0.07, 1, 0.032).translate(0, 1, 0) };
+  return { persoGeo, persoMat, collage, tongueMat, dogMat, carMat, sph: new THREE.SphereGeometry(1, 14, 10), box: new THREE.BoxGeometry(1, 1, 1), cyl: new THREE.CylinderGeometry(1, 1, 1, 14), tongueGeo: new THREE.SphereGeometry(1, 8, 14).scale(0.07, 1, 0.032).translate(0, 1, 0) };
 }
 
 
