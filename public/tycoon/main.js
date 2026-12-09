@@ -213,6 +213,15 @@ function questEvent(type, amount) {
 }
 
 /* ============ joueur, compagnon, caméra ============ */
+function makeAvatar(look = 0, shadow = Q.level !== 'low') {
+  if (SD) return new Soldier(SD, look, { shadow });
+  // Repli autonome : le jeu reste jouable si le modèle d'Infection ne répond pas.
+  const flocko = makeFlockoPet(A, Math.max(0, Math.min(D.NV - 1, look)), { scale: 0.9, shadow });
+  return {
+    group: flocko.group,
+    update(dt, speed) { flocko.update(dt, clock.t.value, { move: speed > 0 ? 1 : 0 }); },
+  };
+}
 const player = { x: 0, z: 0, heading: 0, mv: 0, soldier: null, g: null, tag: null, emo: null, emoT: 0 };
 const pet = { obj: null, x: 0, z: 0 };
 const cam = { yaw: 0, pitch: 0.5, dist: 8.5, tx: 0, tz: 0 };
@@ -223,7 +232,7 @@ function bestOwnedPet() {
 }
 function buildPlayer() {
   if (player.g) scene.remove(player.g);
-  player.soldier = new Soldier(SD, S.look, { shadow: true }); player.g = player.soldier.group; scene.add(player.g);
+  player.soldier = makeAvatar(S.look, Q.level !== 'low'); player.g = player.soldier.group; scene.add(player.g);
   player.tag = nameTag(S.name || 'Moi', '#ffe27a'); player.tag.position.y = 2.35; player.g.add(player.tag);
   if (pet.obj) { scene.remove(pet.obj.group); pet.obj = null; }
   const best = bestOwnedPet();
@@ -425,7 +434,7 @@ const remotes = new Map();                                     // id -> { id, na
 const room = { online: false, code: '', id: '', max: 12 };
 class RemoteAvatar {
   constructor(name, look, slot) {
-    this.s = new Soldier(SD, look, { shadow: Q.level !== 'low' }); this.g = this.s.group; scene.add(this.g);
+    this.s = makeAvatar(look, Q.level !== 'low'); this.g = this.s.group; scene.add(this.g);
     this.tag = nameTag(name); this.tag.position.y = 2.35; this.g.add(this.tag);
     [this.x, this.z] = toWorld(slotXf(slot), 0, 8.2); this.tx = this.x; this.tz = this.z; this.h = 0; this.th = 0; this.mv = 0; this.sp = 0; this.emo = null; this.emoT = 0;
   }
@@ -706,12 +715,20 @@ function setName(n) { n = cleanName(n); if (n.length < 2) { toast('Pseudo trop c
 $('nameSave').addEventListener('click', () => { if (setName($('nameInput').value)) { toast('Pseudo enregistré ✓'); sendPlot(true); } });
 let accessKey = ''; try { accessKey = localStorage.getItem(ACCESS_KEY) || ''; } catch { /* ignore */ }
 async function checkAccess(body) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 8000);
   try {
-    const r = await fetch('/api/tycoon/access', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    const r = await fetch('/api/tycoon/access', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    });
     const j = await r.json().catch(() => ({}));
     if (r.ok && j.ok) return { ok: true, key: j.key };
     return { ok: false, denied: r.status === 403 || r.status === 429, error: j.error || 'Code incorrect.' };
   } catch { return { ok: false, net: true, error: 'Serveur injoignable, réessaie.' }; }
+  finally { clearTimeout(timeout); }
 }
 function showGate(msg) { $('nameModal').hidden = true; $('gateModal').hidden = false; $('gateErr').textContent = msg || ''; setTimeout(() => $('gateCode').focus(), 50); }
 $('gateForm').addEventListener('submit', async (e) => {
@@ -899,7 +916,25 @@ addEventListener('resize', resize);
 
 /* ============ démarrage ============ */
 (async function init() {
-  try { [A, SD] = await Promise.all([loadAssets(), loadSoldier()]); } catch (e) { $('loading').querySelector('p').textContent = 'Impossible de charger les personnages. Recharge la page.'; console.error(e); return; }
+  const withTimeout = (promise, ms, label) => new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(label + ' : délai dépassé')), ms);
+    Promise.resolve(promise).then(
+      (value) => { clearTimeout(timer); resolve(value); },
+      (error) => { clearTimeout(timer); reject(error); },
+    );
+  });
+  try {
+    A = await withTimeout(loadAssets(), 15000, 'Chargement du modèle Flocko');
+  } catch (e) {
+    $('loading').querySelector('p').textContent = 'Chargement 3D impossible : ' + (e?.message || 'modèle Flocko indisponible') + '. Recharge la page.';
+    console.error(e); return;
+  }
+  try {
+    SD = await withTimeout(loadSoldier(), 8000, 'Chargement du personnage');
+  } catch (e) {
+    SD = null;
+    console.warn('Modèle du soldat indisponible : Flocko 3D sera utilisé pour les avatars.', e);
+  }
   applyQuality(Q.pref === 'low' ? 'low' : 'high'); resize();
   try { portrait = makePortrait(renderer, A); } catch (e) { console.warn('portrait', e); portrait = A.collage; }
   // Les effets de fabrication sont désormais portés par les lignes 3D et les caisses bonus.
@@ -916,7 +951,8 @@ addEventListener('resize', resize);
   const invited = (new URLSearchParams(location.search).get('salon') || '').toUpperCase();
   $('nameFirst').value = S.name || 'Joueur' + Math.floor(rnd(1000, 9999));
   if (/^[A-Z0-9]{4,6}$/.test(invited)) $('codeIn').value = invited;
-  if (accessKey) { const r = await checkAccess({ key: accessKey }); if (!r.ok && r.denied) { accessKey = ''; try { localStorage.removeItem(ACCESS_KEY); } catch { /* ignore */ } } }
+  // La clé enregistrée sera vérifiée par le serveur au moment du join.
+  // Une API lente ne doit pas retenir l'écran de chargement après la création du monde.
   if (!accessKey) showGate(); else { $('nameModal').hidden = false; if (S.name && /^[A-Z0-9]{4,6}$/.test(invited)) start('code', invited); else pushScore(true); }
   $('loading').classList.add('done'); setTimeout(() => $('loading').remove(), 600);
   last = performance.now(); requestAnimationFrame(frame);
