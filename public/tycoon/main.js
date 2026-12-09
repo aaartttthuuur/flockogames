@@ -899,7 +899,7 @@ function durationText(ms) {
 }
 function updateObbyStats() {
   const wins = S.parkourWins || 0, best = S.parkourBestMs || 0;
-  $('obbyStats').textContent = 'Victoires : ' + wins + ' · Record : ' + durationText(best) + ' · Points de saison : ' + (S.seasonPoints || 0) + (accountUser ? ' · Compte synchronisé' : ' · Connecte-toi pour apparaître dans le classement mondial');
+  $('obbyStats').textContent = 'Victoires : ' + wins + ' · Record : ' + durationText(best) + ' · Points de championnat : ' + (S.seasonPoints || 0) + (accountUser ? ' · Compte synchronisé' : ' · Connecte-toi pour apparaître dans le classement mondial');
 }
 let obbyBoardBusy = false;
 async function loadObbyBoard() {
@@ -912,10 +912,10 @@ async function loadObbyBoard() {
       const li = document.createElement('li'); if (p.me) li.className = 'me';
       const rank = document.createElement('span'); rank.className = 'rk'; rank.textContent = p.rank <= 3 ? ['🥇', '🥈', '🥉'][p.rank - 1] : '#' + p.rank;
       const name = document.createElement('span'); name.textContent = p.username;
-      const score = document.createElement('span'); score.textContent = p.wins + ' victoires · ' + durationText(p.bestMs);
+      const score = document.createElement('span'); score.textContent = (p.points || 0) + ' pts · ' + p.wins + ' victoires · ' + durationText(p.bestMs);
       li.append(rank, name, score); list.appendChild(li);
     }
-    $('obbyNote').textContent = result.total ? result.total + ' champion(s) classé(s) · Victoires puis meilleur temps.' : 'Le classement se remplira dès les premières victoires avec un compte.';
+    $('obbyNote').textContent = result.total ? result.total + ' champion(s) classé(s) · Victoires puis meilleur temps.' : 'Le championnat classe les joueurs par points, puis par record de temps.';
   } catch (error) {
     $('obbyNote').textContent = 'Classement indisponible : ' + (error.message || 'réessaie plus tard.');
   } finally { obbyBoardBusy = false; }
