@@ -36,6 +36,20 @@ test('cleanSave bounds player values and keeps a coherent collection', () => {
   assert.equal(clean.inv.length, 36);
 });
 
+test('legacy mini-game tax data is not reinterpreted as factory profit tax', () => {
+  const legacy = cleanSave({ ...fixtureSave(), taxRate: 28, taxGames: 2, taxPaid: 900 });
+  assert.equal(legacy.taxRate, 0);
+  assert.equal(legacy.taxGames, 0);
+  assert.equal(legacy.taxPaid, 0);
+  const current = cleanSave({ ...fixtureSave(), taxSystemVersion: 1, taxRate: 18, taxGames: 3, taxPaid: 1250, taxCarry: 0.75,
+    sideQuest: { id: 'm1', npcId: 'courier', npcName: 'Milo', title: 'Cadence', description: 'Fabrique des colis', type: 'produce', target: 30, p: 12, reward: 18000 } });
+  assert.equal(current.taxRate, 18);
+  assert.equal(current.taxGames, 0);
+  assert.equal(current.taxPaid, 1250);
+  assert.equal(current.taxCarry, 0.75);
+  assert.equal(current.sideQuest.p, 12);
+});
+
 test('season reset clears every cloud progression once but preserves accounts and sessions', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flocko-reset-'));
   const file = path.join(dir, 'accounts.json');
