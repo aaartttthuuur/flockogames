@@ -93,7 +93,7 @@ export async function loadAssets() {
   const tongueMat = new THREE.MeshStandardMaterial({ color: 0xff4f86, roughness: 0.3, emissive: 0x4a0a1c, side: THREE.DoubleSide });
   tongueMat.onBeforeCompile = (sh) => {
     sh.uniforms.uT = clock.t;
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\\nuniform float uT;').replace('#include <begin_vertex>', `vec3 transformed = vec3(position);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uT;').replace('#include <begin_vertex>', `vec3 transformed = vec3(position);
       float k = position.y*0.5; float ph = dot(modelMatrix[3].xyz, vec3(1.7,0.9,2.3));
       transformed.x += sin(uT*9.0 + position.y*4.0 + ph)*0.32*k*k;
       transformed.z += cos(uT*7.0 + position.y*3.0 + ph)*0.22*k*k;`);
