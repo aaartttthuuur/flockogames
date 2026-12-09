@@ -1,7 +1,7 @@
 /* Données et économie de Flocko Factory : des compagnons Flocko pilotent des chaînes de production. */
 
-export const NS = 8;                                   // nombre de lignes de production
-export const SLOT_COST = [0, 0, 250, 2500, 20000, 150000, 1000000, 6000000];   // coûts des lignes successives
+export const NS = 16;                                  // 8 lignes au rez-de-chaussée + 8 à l'étage
+export const SLOT_COST = [0, 0, 800, 9000, 80000, 700000, 6000000, 48000000, 120000000, 350000000, 1100000000, 3500000000, 12000000000, 40000000000, 150000000000, 500000000000];
 export const START_SLOTS = 2;
 export const FREE_EVERY = 4 * 60 * 1000;               // un pack Bois gratuit toutes les 4 minutes
 
@@ -49,34 +49,42 @@ export const VARIANTS = [
   { id: 'voiture-arc', name: 'Flocko Voiture Arc-en-ciel', icon: '🦄', rar: 5, mult: 60000, look: { car: true, rainbow: true, scale: 1.7 } },
   { id: 'celeste', name: 'Flocko Céleste', icon: '🌟', rar: 5, mult: 80000, look: { tint: 0xfff4bd, wings: 0xffffff, crown: 0xffdf70, halo: 0xffef9c, aura: 0xffe7a1, scale: 1.35 } },
   { id: 'void', name: 'Flocko du Néant', icon: '🪐', rar: 5, mult: 120000, look: { tint: 0x39305f, glow: 0x7c49ff, horns: 0xb18aff, halo: 0x9c6aff, aura: 0x7142e8, scale: 1.5 } },
+  { id: 'samourai', name: 'Flocko Samouraï', icon: '⚔️', rar: 3, mult: 950, look: { tint: 0x9f3148, scarf: 0xf2c66d, mask: 0x241d2a, horns: 0xd9a45b } },
+  { id: 'spectre', name: 'Flocko Spectre', icon: '👻', rar: 4, mult: 18000, look: { tint: 0xb8c9ff, glow: 0x7d8bff, aura: 0xa2b4ff, halo: 0xd7e2ff } },
+  { id: 'pirate', name: 'Flocko Pirate', icon: '🏴‍☠️', rar: 4, mult: 26000, look: { tint: 0x5c3c2b, scarf: 0xe7d2a1, crown: 0xc98b50, mask: 0x1e1b20 } },
+  { id: 'requin', name: 'Flocko Requin', icon: '🦈', rar: 4, mult: 35000, look: { tint: 0x6f9db5, glow: 0x2d678b, aura: 0x7bc7e8, scale: 1.35 } },
+  { id: 'phoenix', name: 'Flocko Phénix', icon: '🔥', rar: 5, mult: 180000, look: { tint: 0xff9b36, glow: 0xff3d16, wings: 0xffcf61, halo: 0xff8a36, aura: 0xff582f, scale: 1.5 } },
+  { id: 'titan', name: 'Flocko Titan', icon: '🗿', rar: 5, mult: 260000, look: { tint: 0x9ba7b6, glow: 0x52667c, scale: 2.2, aura: 0x9bc7df } },
+  { id: 'dragon-noir', name: 'Flocko Dragon Noir', icon: '🐲', rar: 5, mult: 420000, look: { tint: 0x22263b, glow: 0x6c2aff, horns: 0x9c71ff, wings: 0x34304f, aura: 0x8248ff, scale: 1.65 } },
+  { id: 'ultime', name: 'Flocko Ultime', icon: '💎', rar: 5, mult: 900000, look: { rainbow: true, gold: true, scale: 2.25, crown: 0xffffff, halo: 0x9affff, aura: 0x9affff } },
 ];
 export const NV = VARIANTS.length;
 /** Durée d'un cycle de fabrication : les compagnons rares optimisent légèrement les machines. */
-export const productionCycle = (S, v) => Math.max(1.7, (8 / (1 + 0.22 * S.up.toiletSpeed)) * (1 - 0.045 * VARIANTS[v].rar));
+export const productionCycle = (S, v) => Math.max(2.4, (10 / (1 + 0.16 * S.up.toiletSpeed)) * (1 - 0.035 * VARIANTS[v].rar));
 /** Valeur du colis produit. Les pets les plus puissants augmentent la valeur, pas une mécanique de clic répétitif. */
-export const productValue = (S, v) => Math.max(1, Math.round(28 * Math.sqrt(VARIANTS[v].mult) * cashMult(S) * (1 + 0.12 * S.up.manual)));
+export const productValue = (S, v) => Math.max(1, Math.round(22 * Math.sqrt(VARIANTS[v].mult) * cashMult(S) * (1 + 0.08 * S.up.manual)));
 
 /* odds : poids de chaque rareté pour le pack */
 export const PACKS = [
-  { id: 'bois', name: 'Capsule Débutant', icon: '📦', cost: 100, color: 0xc08a4a, odds: [78, 19, 2.6, 0.4, 0, 0], blurb: 'La capsule idéale pour lancer ton atelier.' },
-  { id: 'or', name: 'Capsule Industrielle', icon: '🎁', cost: 5000, color: 0xffc83a, odds: [30, 45, 20, 4.5, 0.5, 0], blurb: 'Des compagnons rares et épiques.' },
-  { id: 'cosmique', name: 'Capsule Cosmique', icon: '🌌', cost: 250000, color: 0x7a4aff, odds: [0, 25, 45, 25, 4.5, 0.5], blurb: 'Des Flockos puissants, jusque mythiques.' },
-  { id: 'celeste', name: 'Capsule Céleste', icon: '✨', cost: 12000000, color: 0x55dbe8, odds: [0, 0, 0, 10, 52, 38], blurb: 'Les compagnons les plus rares de l’usine.' },
+  { id: 'bois', name: 'Capsule Débutant', icon: '📦', cost: 180, color: 0xc08a4a, odds: [82, 16, 1.8, 0.2, 0, 0], blurb: 'Le premier pas de ton atelier.' },
+  { id: 'or', name: 'Capsule Industrielle', icon: '🎁', cost: 35000, color: 0xffc83a, odds: [18, 48, 27, 6, 1, 0], blurb: 'Des compagnons rares et épiques.' },
+  { id: 'cosmique', name: 'Capsule Cosmique', icon: '🌌', cost: 3000000, color: 0x7a4aff, odds: [0, 12, 42, 34, 10, 2], blurb: 'Des Flockos puissants, jusque mythiques.' },
+  { id: 'celeste', name: 'Capsule Céleste', icon: '✨', cost: 250000000, color: 0x55dbe8, odds: [0, 0, 0, 6, 58, 36], blurb: 'Les compagnons les plus rares de l’usine.' },
 ];
 
 export const UPGRADES = [
-  { id: 'luck', icon: '🍀', name: 'Chance de capsule', desc: 'Augmente les chances de trouver des compagnons rares.', base: 1500, mult: 2.1, max: 12 },
-  { id: 'toiletSpeed', icon: '⚙️', name: 'Chaîne turbo', desc: 'Réduit le temps de fabrication de toutes tes lignes.', base: 200, mult: 1.9, max: 25 },
-  { id: 'cashMult', icon: '💼', name: 'Contrats premium', desc: 'Augmente la valeur de chaque colis vendu.', base: 500, mult: 2.1, max: 40 },
-  { id: 'register', icon: '📦', name: 'Entrepôt XXL', desc: 'Double la capacité de stockage des colis.', base: 150, mult: 2.2, max: 14 },
-  { id: 'manual', icon: '🚀', name: 'Emballage expert', desc: 'Augmente la valeur des colis fabriqués.', base: 100, mult: 1.8, max: 20 },
-  { id: 'hands', icon: '💖', name: 'Lien avec les Flockos', desc: 'Prolonge le bonus de production obtenu en câlinant tes compagnons.', base: 400, mult: 1.8, max: 15 },
-  { id: 'magnet', icon: '🚚', name: 'Expédition automatique', desc: 'Les colis sont vendus directement, sans passer par l’entrepôt.', base: 20000, mult: 1, max: 1 },
-  { id: 'pet', icon: '🧑‍🏭', name: 'Chef d’atelier Flocko', desc: 'Un manager augmente de 25 % toute ta production.', base: 5000, mult: 1, max: 1 },
+  { id: 'luck', icon: '🍀', name: 'Chance de capsule', desc: 'Améliore progressivement tes tirages.', base: 18000, mult: 2.45, max: 12 },
+  { id: 'toiletSpeed', icon: '⚙️', name: 'Chaîne turbo', desc: 'Réduit le temps de fabrication de toutes tes lignes.', base: 2400, mult: 2.25, max: 25 },
+  { id: 'cashMult', icon: '💼', name: 'Contrats premium', desc: 'Augmente la valeur de chaque colis vendu.', base: 6500, mult: 2.5, max: 40 },
+  { id: 'register', icon: '📦', name: 'Entrepôt XXL', desc: 'Augmente fortement la capacité de stockage.', base: 1800, mult: 2.45, max: 14 },
+  { id: 'manual', icon: '🚀', name: 'Emballage expert', desc: 'Augmente la valeur des colis fabriqués.', base: 2200, mult: 2.35, max: 20 },
+  { id: 'hands', icon: '💖', name: 'Lien avec les Flockos', desc: 'Prolonge le bonus de production obtenu en câlinant tes compagnons.', base: 8000, mult: 2.2, max: 15 },
+  { id: 'magnet', icon: '🚚', name: 'Expédition automatique', desc: 'Les colis sont vendus directement, sans passer par l’entrepôt.', base: 45000000, mult: 1, max: 1 },
+  { id: 'pet', icon: '🧑‍🏭', name: 'Chef d’atelier Flocko', desc: 'Un manager augmente de 25 % toute ta production.', base: 18000000, mult: 1, max: 1 },
 ];
 
 export const upgradeCost = (u, lvl) => Math.round(u.base * Math.pow(u.mult, lvl));
-export const rebirthCost = (r) => 2e6 * Math.pow(4, r);
+export const rebirthCost = (r) => 25e6 * Math.pow(5, r);
 
 export function freshState() {
   const S = {
@@ -175,8 +183,8 @@ export const freePackReady = (S, now = Date.now()) => now >= S.freeAt;
 export const freePackIn = (S, now = Date.now()) => Math.max(0, S.freeAt - now);
 
 /* ---------- économie ---------- */
-export const collectionMult = (S) => 1 + 0.04 * collectionCount(S);
-export const cashMult = (S) => (1 + 0.3 * S.up.cashMult) * (1 + 0.5 * S.rebirths) * (S.up.pet ? 1.25 : 1) * collectionMult(S);
+export const collectionMult = (S) => 1 + 0.025 * collectionCount(S);
+export const cashMult = (S) => (1 + 0.22 * S.up.cashMult) * (1 + 0.3 * S.rebirths) * (S.up.pet ? 1.2 : 1) * collectionMult(S);
 export const registerCap = (S) => 1500 * Math.pow(2, S.up.register);
 
 export function incomePerSec(S) {
@@ -195,17 +203,55 @@ export function fmt(n) {
 }
 
 /* ---------- quêtes ---------- */
-const QUEST_TYPES = ['produce', 'open', 'pet', 'earn'];
+const QUEST_TYPES = ['produce', 'open', 'pet', 'earn', 'mini', 'event'];
 export function newQuest(S, rnd = Math.random) {
   const per = Math.max(1, incomePerSec(S));
   const pick = (a) => a[Math.floor(rnd() * a.length)];
-  const type = pick(['produce', 'produce', 'open', 'pet', 'earn']);
-  const target = type === 'produce' ? pick([8, 20, 40, 80]) : type === 'open' ? pick([2, 3, 5]) : type === 'pet' ? pick([3, 6, 10]) : Math.round(per * pick([90, 180, 300]));
-  const reward = Math.max(60, Math.round(per * (type === 'earn' ? 60 : type === 'open' ? 40 + target * 25 : 45 + target * (type === 'produce' ? 1.4 : 8))));
+  const type = pick(['produce', 'produce', 'open', 'pet', 'earn', 'mini', 'event']);
+  const target = type === 'produce' ? pick([25, 60, 120, 250]) : type === 'open' ? pick([3, 6, 10]) : type === 'pet' ? pick([6, 12, 20]) : type === 'mini' ? pick([1, 2, 3]) : type === 'event' ? 1 : Math.round(per * pick([180, 360, 720]));
+  const reward = Math.max(250, Math.round(per * (type === 'earn' ? 100 : type === 'open' ? 80 + target * 40 : type === 'mini' ? 320 : type === 'event' ? 500 : 80 + target * (type === 'produce' ? 2 : 12))));
   return { type, target, p: 0, reward };
 }
 export function questText(q) {
-  return { produce: 'Fabrique ' + q.target + ' colis', open: 'Ouvre ' + q.target + ' capsules', pet: 'Câline ' + q.target + ' fois un Flocko', earn: 'Gagne ' + fmt(q.target) + ' $' }[q.type];
+  return { produce: 'Fabrique ' + q.target + ' colis', open: 'Ouvre ' + q.target + ' capsules', pet: 'Câline ' + q.target + ' fois un Flocko', earn: 'Gagne ' + fmt(q.target) + ' 
+}
+/** Ajoute de la progression ; renvoie les quêtes terminées (remplacées par de nouvelles). */
+export function progressQuests(S, type, amount, rnd) {
+  const done = [];
+  S.quests.forEach((q, i) => {
+    if (q.type !== type) return;
+    q.p = Math.min(q.target, q.p + amount);
+    if (q.p >= q.target) { done.push(q.reward); S.quests[i] = newQuest(S, rnd); }
+  });
+  return done;
+}
+
+
+/** Récompense quotidienne : une fois toutes les 24 h, avec un bonus de série plafonné à 7 jours. */
+export const dailyReady = (S, now = Date.now()) => !S.dailyAt || now - S.dailyAt >= 24 * 60 * 60 * 1000;
+export const dailyRemaining = (S, now = Date.now()) => Math.max(0, 24 * 60 * 60 * 1000 - (now - S.dailyAt));
+export function claimDailyReward(S, now = Date.now(), rnd = Math.random) {
+  if (!dailyReady(S, now)) return null;
+  S.dailyStreak = S.dailyAt && now - S.dailyAt < 48 * 60 * 60 * 1000 ? Math.min(7, S.dailyStreak + 1) : 1;
+  S.dailyAt = now;
+  const cash = Math.round(180 * Math.pow(1.32, S.dailyStreak - 1));
+  let pet = -1;
+  if (S.dailyStreak % 3 === 0) {
+    pet = rollPack(S, PACKS[1], rnd);
+    S.inv[pet] = Math.min(9999, S.inv[pet] + 1);
+  }
+  return { cash, streak: S.dailyStreak, pet };
+}
+
+/** Renaissance : on garde les pets, le prestige, les stats et les récompenses quotidiennes ; les lignes et améliorations repartent à zéro. */
+export function rebirth(S) {
+  const keep = { name: S.name, lifetime: S.lifetime, rebirths: S.rebirths + 1, stats: S.stats, mute: S.mute, look: S.look, pet: S.up.pet, inv: S.inv.slice(), freeAt: S.freeAt, dailyAt: S.dailyAt, dailyStreak: S.dailyStreak };
+  const N = freshState();
+  Object.assign(N, keep); N.up.pet = keep.pet; N.quests = [];
+  autoEquip(N);
+  return N;
+}
+, mini: 'Participe à ' + q.target + ' mini-jeu(x)', event: 'Termine ' + q.target + ' événement spécial' }[q.type];
 }
 /** Ajoute de la progression ; renvoie les quêtes terminées (remplacées par de nouvelles). */
 export function progressQuests(S, type, amount, rnd) {
