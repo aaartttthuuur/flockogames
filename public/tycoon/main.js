@@ -242,7 +242,9 @@ function makeAvatar(look = 0, shadow = Q.level !== 'low') {
     update(dt, speed) { flocko.update(dt, clock.t.value, { move: speed > 0 ? 1 : 0 }); },
   };
 }
-const player = { x: 0, z: 0, heading: 0, mv: 0, soldier: null, g: null, tag: null, emo: null, emoT: 0 };
+const player = { x: 0, y: 0, z: 0, vy: 0, grounded: true, heading: 0, mv: 0, soldier: null, g: null, tag: null, emo: null, emoT: 0 };
+const parkourRun = { active: false, startedAt: 0, checkpoint: 0, fallLock: 0 };
+let jumpBuffer = 0;
 const pet = { obj: null, x: 0, z: 0 };
 const cam = { yaw: 0, pitch: 0.5, dist: 8.5, tx: 0, tz: 0 };
 function bestOwnedPet() {
@@ -259,7 +261,7 @@ function buildPlayer() {
   if (best >= 0) { pet.obj = makeFlockoPet(A, best, { scale: 0.56, shadow: Q.level !== 'low' }); scene.add(pet.obj.group); pet.x = player.x + 1.5; pet.z = player.z + 1; }
 }
 function spawnPlayer() {
-  [player.x, player.z] = toWorld(XF, 0, 8.2); player.heading = XF.th + Math.PI; cam.yaw = XF.th; cam.tx = player.x; cam.tz = player.z;
+  [player.x, player.z] = toWorld(XF, 0, 8.2); player.y = 0; player.vy = 0; player.grounded = true; player.heading = XF.th + Math.PI; cam.yaw = XF.th; cam.tx = player.x; cam.tz = player.z;
   pet.x = player.x + 1.5; pet.z = player.z + 1;
 }
 const keys = new Set(); const joy = { x: 0, y: 0 };
@@ -267,6 +269,7 @@ addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT') return;
   const k = e.key.toLowerCase(); keys.add(k);
   if (e.repeat) return;
+  if (k === ' ') jumpBuffer = 0.18;
   if (k === 'e') interact('boost'); else if (k === 'f') interact('pet');
   else if (/^[1-8]$/.test(k)) emote(+k - 1);
   if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
@@ -294,6 +297,7 @@ if (touchUI) {
   const rel = (e) => { if (e.pointerId === sid) { sid = null; joy.x = joy.y = 0; knob.style.transform = ''; } };
   stick.addEventListener('pointerup', rel); stick.addEventListener('pointercancel', rel);
 }
+$('jumpBtn').addEventListener('pointerdown', (e) => { e.preventDefault(); jumpBuffer = 0.18; });
 $('actBtn').addEventListener('pointerdown', (e) => { e.preventDefault(); interact('boost'); });
 $('petBtn').addEventListener('pointerdown', (e) => { e.preventDefault(); interact('pet'); });
 
