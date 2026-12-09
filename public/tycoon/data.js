@@ -94,7 +94,7 @@ export function freshState() {
     inv: Array(NV).fill(0),                            // exemplaires possédés de chaque variante
     freeAt: 0,                                         // moment (ms) où le prochain pack gratuit est prêt
     up: Object.fromEntries(UPGRADES.map((u) => [u.id, 0])),
-    register: 0, look: 0, mute: false, lastSeen: Date.now(), taxRate: 0, taxGames: 0,
+    register: 0, look: 0, mute: false, lastSeen: Date.now(), taxRate: 0, taxGames: 0, taxPaid: 0, taxCarry: 0, sideQuest: null,
     boostUntil: 0, boostReadyAt: 0, dailyAt: 0, dailyStreak: 0,
     stats: { produced: 0, pets: 0, opened: 0, golden: 0 },
     parkourWins: 0, parkourBestMs: 0, parkourCheckpoint: 0, seasonPoints: 0,
@@ -125,6 +125,12 @@ export function loadState(raw) {
   if (isNum(raw.dailyStreak)) S.dailyStreak = Math.max(0, Math.min(7, Math.floor(raw.dailyStreak)));
   if (isNum(raw.taxRate)) S.taxRate = Math.max(0, Math.min(50, Math.floor(raw.taxRate)));
   if (isNum(raw.taxGames)) S.taxGames = Math.max(0, Math.min(3, Math.floor(raw.taxGames)));
+  if (isNum(raw.taxPaid)) S.taxPaid = Math.max(0, Math.min(1e18, raw.taxPaid));
+  if (isNum(raw.taxCarry)) S.taxCarry = Math.max(0, Math.min(0.999999, raw.taxCarry));
+  if (raw.sideQuest && typeof raw.sideQuest === 'object' && ['produce','open','pet','mini'].includes(raw.sideQuest.type)) {
+    const target = Math.max(1, Math.min(1000, Math.floor(Number(raw.sideQuest.target) || 1)));
+    S.sideQuest = { id: String(raw.sideQuest.id || '').slice(0,32), npcId: String(raw.sideQuest.npcId || '').slice(0,32), npcName: String(raw.sideQuest.npcName || 'PNJ').slice(0,48), title: String(raw.sideQuest.title || 'Mission').slice(0,80), description: String(raw.sideQuest.description || '').slice(0,180), type: raw.sideQuest.type, target, p: Math.max(0, Math.min(target, Math.floor(Number(raw.sideQuest.p) || 0))), reward: Math.max(0, Math.min(1e9, Number(raw.sideQuest.reward) || 0)) };
+  }
   if (raw.up && typeof raw.up === 'object') for (const u of UPGRADES) if (isNum(raw.up[u.id])) S.up[u.id] = Math.min(u.max, Math.max(0, Math.floor(raw.up[u.id])));
   S.look = isNum(raw.look) ? Math.max(0, Math.min(5, Math.floor(raw.look))) : 0;
   S.mute = !!raw.mute;
@@ -264,7 +270,7 @@ export function claimDailyReward(S, now = Date.now(), rnd = Math.random) {
 
 /** Renaissance : on garde les pets, le prestige, les stats et les récompenses quotidiennes ; les lignes et améliorations repartent à zéro. */
 export function rebirth(S) {
-  const keep = { name: S.name, lifetime: S.lifetime, rebirths: S.rebirths + 1, stats: S.stats, mute: S.mute, look: S.look, pet: S.up.pet, inv: S.inv.slice(), freeAt: S.freeAt, dailyAt: S.dailyAt, dailyStreak: S.dailyStreak, taxRate: S.taxRate, taxGames: S.taxGames };
+  const keep = { name: S.name, lifetime: S.lifetime, rebirths: S.rebirths + 1, stats: S.stats, mute: S.mute, look: S.look, pet: S.up.pet, inv: S.inv.slice(), freeAt: S.freeAt, dailyAt: S.dailyAt, dailyStreak: S.dailyStreak, taxRate: S.taxRate, taxGames: 0, taxPaid: S.taxPaid, taxCarry: S.taxCarry, sideQuest: S.sideQuest };
   const N = freshState();
   Object.assign(N, keep); N.up.pet = keep.pet; N.quests = [];
   autoEquip(N);
