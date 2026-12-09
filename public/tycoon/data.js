@@ -89,6 +89,7 @@ export function freshState() {
     register: 0, look: 0, mute: false, lastSeen: Date.now(),
     boostUntil: 0, boostReadyAt: 0, dailyAt: 0, dailyStreak: 0,
     stats: { produced: 0, pets: 0, opened: 0, golden: 0 },
+    parkourWins: 0, parkourBestMs: 0, seasonPoints: 0,
     quests: [],
   };
   S.inv[0] = 1; S.stations[0] = 0;                     // premier compagnon déjà affecté à une ligne
@@ -117,6 +118,9 @@ export function loadState(raw) {
   if (raw.up && typeof raw.up === 'object') for (const u of UPGRADES) if (isNum(raw.up[u.id])) S.up[u.id] = Math.min(u.max, Math.max(0, Math.floor(raw.up[u.id])));
   S.look = isNum(raw.look) ? Math.max(0, Math.min(5, Math.floor(raw.look))) : 0;
   S.mute = !!raw.mute;
+  if (isNum(raw.parkourWins)) S.parkourWins = Math.max(0, Math.min(1e7, Math.floor(raw.parkourWins)));
+  if (isNum(raw.parkourBestMs)) S.parkourBestMs = Math.max(0, Math.min(30 * 60 * 1000, Math.floor(raw.parkourBestMs)));
+  if (isNum(raw.seasonPoints)) S.seasonPoints = Math.max(0, Math.min(1e9, Math.floor(raw.seasonPoints)));
   if (isNum(raw.lastSeen)) S.lastSeen = raw.lastSeen;
   if (raw.stats && typeof raw.stats === 'object') for (const k of Object.keys(S.stats)) if (isNum(raw.stats[k])) S.stats[k] = Math.max(0, raw.stats[k]);
   if (Array.isArray(raw.quests)) S.quests = raw.quests.filter((q) => q && QUEST_TYPES.includes(q.type) && isNum(q.target) && isNum(q.p) && isNum(q.reward)).slice(0, 3).map((q) => ({ type: q.type, target: q.target, p: Math.min(q.p, q.target), reward: q.reward }));
