@@ -1064,7 +1064,7 @@ function frame(now) {
   const [fx, rx] = inputVec(), run = down('shift') ? 1 : 0, mv = Math.hypot(fx, rx);
   const fwdX = -Math.sin(cam.yaw), fwdZ = -Math.cos(cam.yaw), rgtX = -fwdZ, rgtZ = fwdX;
   if (mv > 0.05) {
-    const sp = parkourRun.active ? 11.5 : (run ? 9.5 : 5.4);
+    const sp = parkourRun.active ? 12 : (run ? 9.5 : 5.4);
     const vx = (fwdX * fx + rgtX * rx), vz = (fwdZ * fx + rgtZ * rx);
     player.x += vx * sp * dt; player.z += vz * sp * dt; const th = Math.atan2(vx, vz);
     let d = th - player.heading; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; player.heading += d * Math.min(1, dt * 14);
