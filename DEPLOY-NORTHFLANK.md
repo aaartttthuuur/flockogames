@@ -16,9 +16,21 @@ Cette configuration déploie l'application complète (frontend servi par Express
 
 Le Dockerfile utilise Node.js 20, installe les dépendances de production et démarre `npm start`. Le script `prestart` existant prépare les ressources du jeu Infection.
 
+## 2. Sauvegardes de comptes Flocko (obligatoire pour la progression multi-appareils)
+
+Flocko Factory stocke les comptes, les sessions et les sauvegardes dans un fichier JSON serveur. Pour que ces données survivent aux redéploiements :
+
+1. Dans le service Northflank, ouvrir **Volumes** puis **Add volume**.
+2. Créer un volume persistant en mode **Single Read/Write** (2 Go suffisent pour commencer).
+3. Le monter dans le conteneur sur le chemin **/data**.
+4. Ajouter la variable d'environnement **TYCOON_DATA_DIR=/data**.
+5. Conserver le service à **une seule instance** avec ce volume Single Read/Write.
+
+Ne pas utiliser le disque éphémère du conteneur pour les comptes : il est effacé lors d'un redémarrage ou remplacement du conteneur. Un volume Single Read/Write ne doit pas être partagé par plusieurs instances. Faire cette configuration avant d'ouvrir l'inscription des joueurs.
+
 ## 2. Variables d'environnement
 
-Aucune variable n'est obligatoire pour le démarrage standard.
+Variables recommandées : `BOURSE_API_URL` et, pour les comptes Flocko, `TYCOON_DATA_DIR=/data` après montage du volume persistant.
 
 La variable facultative `BOURSE_API_URL` permet de choisir l'URL de l'API Flocko Bourse. Sans cette variable, l'application conserve sa valeur par défaut actuelle :
 `https://flocko-bourse-api.onrender.com`.
