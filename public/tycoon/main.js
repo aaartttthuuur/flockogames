@@ -829,8 +829,72 @@ $('revAgain').addEventListener('click', () => { const p = revLast?.pack; $('reve
 function openTab(t) {
   tab = t; for (const b of document.querySelectorAll('.tabs [role=tab]')) b.setAttribute('aria-selected', String(b.dataset.tab === t));
   for (const s of document.querySelectorAll('.drawer section')) s.hidden = s.dataset.pane !== t;
-  if (t === 'packs') renderPacks(); if (t === 'coll') renderColl(); if (t === 'up') renderUpgrades(); if (t === 'quests') renderQuests(); if (t === 'obby') { updateObbyStats(); loadObbyBoard(); } if (t === 'trade') renderTrades(); if (t === 'opts') renderOpts(); if (t === 'board') loadBoard(); if (t === 'room') renderRoom();
+  if (t === 'packs') renderPacks(); if (t === 'coll') renderColl(); if (t === 'up') renderUpgrades(); if (t === 'quests') renderQuests(); if (t === 'obby') { updateObbyStats(); loadObbyBoard(); } if (t === 'minigames') renderMiniGame(); if (t === 'trade') renderTrades(); if (t === 'opts') renderOpts(); if (t === 'board') loadBoard(); if (t === 'room') renderRoom();
 }
+function miniCountdown(ms) {
+  const seconds = Math.max(0, Math.ceil(ms / 1000));
+  return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+}
+function renderMiniGame() {
+  const title = $('miniGameTitle'), info = $('miniGameInfo'), status = $('miniGameStatus');
+  const join = $('miniGameJoin'), leave = $('miniGameLeave'), progress = $('miniGameProgress');
+  if (!title || !info || !status || !join || !leave || !progress) return;
+  if (!miniGameState) {
+    title.textContent = 'Prochain défi Flocko';
+    info.textContent = room.online
+      ? 'Le prochain mini-jeu démarre dans ' + miniCountdown(miniGameScheduleAt - Date.now()) + '. Un défi différent à chaque manche.'
+      : 'Rejoins un salon multijoueur pour participer. Les manches tournent automatiquement toutes les 4 minutes.';
+    status.textContent = room.online ? '🏟️ En attente du prochain départ…' : 'Connecte-toi à un salon en ligne pour jouer avec les autres.';
+    join.disabled = true; join.textContent = 'En attente du prochain défi';
+    leave.hidden = true; progress.textContent = '';
+    return;
+  }
+  title.textContent = miniGameState.title || 'Défi Flocko';
+  info.textContent = miniGameState.description || 'Sois le premier à terminer pour gagner un coffre.';
+  const startsIn = miniGameState.startsAt - Date.now();
+  const remaining = miniGameState.endsAt - Date.now();
+  if (startsIn > 0) status.textContent = '⏳ Départ dans ' + miniCountdown(startsIn) + ' · ' + (miniGameState.players || 0) + ' participant(s)';
+  else status.textContent = '🔥 Manche en cours · ' + miniCountdown(remaining) + ' restantes · ' + (miniGameState.players || 0) + ' participant(s)';
+  if (miniGameState.mode === 'red-light') status.textContent += miniGameState.phase === 'red' ? ' · 🛑 FEU ROUGE' : ' · 🟢 FEU VERT';
+  if (!room.online) status.textContent = 'Rejoins un salon multijoueur pour participer.';
+  join.hidden = miniRun.active || miniRun.pending;
+  join.disabled = !room.online || !miniGameState || Date.now() > miniGameState.endsAt;
+  join.textContent = miniRun.pending ? 'Connexion…' : 'Participer au défi';
+  leave.hidden = !miniRun.active && !miniRun.pending;
+  const mine = miniGameProgress.find((p) => p.playerId === room.id);
+  if (miniRun.disqualified) progress.textContent = '⛔ Tu es éliminé de cette manche. Tu peux quitter ou regarder la fin.';
+  else if (miniRun.active) progress.textContent = miniRun.mode === 'delivery-dash'
+    ? (miniRun.carrying ? '📦 Colis en main : retourne au dépôt !' : '📦 Ramasse un colis puis rapporte-le au dépôt.')
+    : mine ? 'Ta progression : ' + Math.max(0, mine.value) + ' / ' + mine.total : 'Tu participes. Bonne chance !';
+  else progress.textContent = '🏆 Le premier joueur à terminer gagne 25 000 $ et un coffre contenant un Flocko.';
+}
+function joinMiniGame() {
+  if (!room.online) { toast('Rejoins d’abord un salon en ligne pour participer.'); return; }
+  if (!miniGameState || miniRun.active || miniRun.pending) return;
+  miniRun.pending = true;
+  lobby.miniJoin(miniGameState.id);
+  renderMiniGame();
+}
+function leaveMiniGame(showMessage = true) {
+  if (!miniRun.active && !miniRun.pending) return;
+  const mode = miniRun.mode, id = miniRun.id || miniGameState?.id;
+  miniRun.active = false; miniRun.pending = false; miniRun.id = null; miniRun.mode = null;
+  miniRun.carrying = false; miniRun.disqualified = false;
+  if (id) lobby.miniLeave(id);
+  miniArena?.deactivate();
+  if (parkourRun.active) exitParkour(false);
+  else { player.y = 0; player.vy = 0; player.grounded = true; spawnPlayer(); }
+  if (showMessage) toast('🏭 Tu as quitté le mini-jeu. Ta progression d’usine est intacte.');
+  renderMiniGame();
+}
+$('miniGameJoin').addEventListener('click', joinMiniGame);
+$('miniGameLeave').addEventListener('click', () => leaveMiniGame(true));
+$('miniGameOpen').addEventListener('click', () => { setDrawer(true); openTab('minigames'); });
+$('obbyExitMenu').addEventListener('click', () => {
+  if (miniRun.active || miniRun.pending) leaveMiniGame(true);
+  else exitParkour(true);
+});
+
 function setDrawer(open) { $('drawer').hidden = !open; $('menuBtn').setAttribute('aria-expanded', String(open)); if (open) openTab(tab); }
 $('menuBtn').addEventListener('click', () => setDrawer($('drawer').hidden));
 $('drawerClose').addEventListener('click', () => setDrawer(false));
