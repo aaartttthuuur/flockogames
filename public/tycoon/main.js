@@ -779,12 +779,12 @@ async function restoreAccount() {
   try {
     const profile = await Promise.race([
       Account.me(),
-      new Promise((_, reject) => setTimeout(() => reject(new Error('Délai de connexion dépassé')), 2800)),
+      new Promise((_, reject) => setTimeout(() => reject(new Error('Délai de connexion dépassé')), 1800)),
     ]);
     accountUser = profile.user;
     const cloud = await Promise.race([
       Account.load(),
-      new Promise((_, reject) => setTimeout(() => reject(new Error('Délai de sauvegarde dépassé')), 2800)),
+      new Promise((_, reject) => setTimeout(() => reject(new Error('Délai de sauvegarde dépassé')), 1800)),
     ]);
     if (cloud.save) S = D.loadState(cloud.save);
     else if (!S.name) S.name = accountUser.username;
@@ -1109,8 +1109,8 @@ function frame(now) {
   // caméra et soleil suivent le joueur
   cam.tx += (player.x - cam.tx) * Math.min(1, dt * 8); cam.tz += (player.z - cam.tz) * Math.min(1, dt * 8);
   const cp = Math.cos(cam.pitch), sp2 = Math.sin(cam.pitch);
-  camera.position.set(cam.tx + Math.sin(cam.yaw) * cp * cam.dist, 1.3 + sp2 * cam.dist, cam.tz + Math.cos(cam.yaw) * cp * cam.dist);
-  camera.lookAt(cam.tx, 1.3, cam.tz);
+  camera.position.set(cam.tx + Math.sin(cam.yaw) * cp * cam.dist, 1.3 + player.y + sp2 * cam.dist, cam.tz + Math.cos(cam.yaw) * cp * cam.dist);
+  camera.lookAt(cam.tx, 1.3 + player.y, cam.tz);
   sun.position.set(cam.tx + 10, 22, cam.tz + 14); sun.target.position.set(cam.tx, 0, cam.tz);
 
   // interface
