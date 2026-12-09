@@ -1029,17 +1029,28 @@ const frustum = new THREE.Frustum(), projM = new THREE.Matrix4(), sph = new THRE
 function frame(now) {
   const rawDt = (now - last) / 1000, dt = Math.min(rawDt, 0.05); last = now; const t = now / 1000; clock.t.value = t;
 
-  // déplacement : relatif à la caméra, le soldat marche (Maj : il court)
+  // Déplacement, saut et parkour : le personnage reste un Flocko 3D.
+  const previousY = player.y;
+  if (jumpBuffer > 0 && player.grounded) {
+    player.vy = 10.5; player.grounded = false; jumpBuffer = 0;
+  } else jumpBuffer = Math.max(0, jumpBuffer - dt);
+  if (!player.grounded) {
+    player.vy -= 22 * dt;
+    player.y += player.vy * dt;
+  }
   const [fx, rx] = inputVec(), run = down('shift') ? 1 : 0, mv = Math.hypot(fx, rx);
   const fwdX = -Math.sin(cam.yaw), fwdZ = -Math.cos(cam.yaw), rgtX = -fwdZ, rgtZ = fwdX;
   if (mv > 0.05) {
-    const sp = (run ? 9.5 : 5.4), vx = (fwdX * fx + rgtX * rx), vz = (fwdZ * fx + rgtZ * rx);
+    const sp = parkourRun.active ? (run ? 11.5 : 6.4) : (run ? 9.5 : 5.4);
+    const vx = (fwdX * fx + rgtX * rx), vz = (fwdZ * fx + rgtZ * rx);
     player.x += vx * sp * dt; player.z += vz * sp * dt; const th = Math.atan2(vx, vz);
     let d = th - player.heading; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; player.heading += d * Math.min(1, dt * 14);
   }
   collide(0.45);
+  updateParkour(dt, t, previousY);
+  if (!parkourRun.active && player.y <= 0) { player.y = 0; player.vy = 0; player.grounded = true; }
   player.mv = mv > 0.05 ? (run ? 2 : 1) : 0;
-  player.g.position.set(player.x, 0, player.z); player.g.rotation.y = player.heading;
+  player.g.position.set(player.x, player.y, player.z); player.g.rotation.y = player.heading;
   player.soldier.update(dt, player.mv);
   if (player.emoT > 0) { player.emoT -= dt; if (player.emoT <= 0 && player.emo) { player.g.remove(player.emo); player.emo = null; } }
   if (pet.obj) {
@@ -1047,7 +1058,7 @@ function frame(now) {
     const dx = bx - pet.x, dz = bz - pet.z, d = Math.hypot(dx, dz), mvp = d > 0.5 ? 1 : 0;
     if (d > 0.05) { const sp = Math.min(d, (4 + d * 2) * dt); pet.x += (dx / d) * sp; pet.z += (dz / d) * sp; }
     if (mvp) pet.obj.group.rotation.y = Math.atan2(dx, dz);
-    pet.obj.group.position.set(pet.x, 0, pet.z); pet.obj.update(dt, t, { move: mvp, eat: 0, excited: 0.6 });
+    pet.obj.group.position.set(pet.x, player.y, pet.z); pet.obj.update(dt, t, { move: mvp, eat: 0, excited: 0.6 });
   }
 
   // pads : on les actionne en se plaçant dessus
