@@ -750,6 +750,80 @@ function cleanName(n) { return String(n || '').replace(/[\u0000-\u001f<>&"'`\\]/
 function setName(n) { n = cleanName(n); if (n.length < 2) { toast('Pseudo trop court (2 caractères minimum).'); return false; } S.name = n; mark(); save(); pushScore(true); if (player.g) buildPlayer(); renderRoom(); return true; }
 $('nameSave').addEventListener('click', () => { if (setName($('nameInput').value)) { toast('Pseudo enregistré ✓'); sendPlot(true); } });
 let accessKey = ''; try { accessKey = localStorage.getItem(ACCESS_KEY) || ''; } catch { /* ignore */ }
+let accountReturnToName = false;
+function updateAccountUI() {
+  const status = $('accountStatus'), open = $('accountOpen'), logout = $('accountLogout');
+  if (!status || !open || !logout) return;
+  status.textContent = accountUser ? 'Compte connecté : ' + accountUser.username + ' · sauvegarde cloud active' : 'Mode invité · sauvegarde limitée à cet appareil';
+  open.hidden = !!accountUser; logout.hidden = !accountUser;
+}
+function showNameModal() {
+  $('accountModal').hidden = true; $('gateModal').hidden = true; $('nameModal').hidden = false;
+  $('nameFirst').value = S.name || accountUser?.username || 'Joueur' + Math.floor(rnd(1000, 9999));
+  const invited = (new URLSearchParams(location.search).get('salon') || '').toUpperCase();
+  if (/^[A-Z0-9]{4,6}$/.test(invited)) $('codeIn').value = invited;
+}
+function openAccountModal(returnToName = false) {
+  accountReturnToName = returnToName;
+  $('nameModal').hidden = true; $('gateModal').hidden = true; $('accountModal').hidden = false;
+  $('accountErr').textContent = '';
+  if (accountUser) $('accountUsername').value = accountUser.username;
+  setTimeout(() => $('accountUsername').focus(), 50);
+}
+async function restoreAccount() {
+  try {
+    const profile = await Promise.race([
+      Account.me(),
+      new Promise((_, reject) => setTimeout(() => reject(new Error('Délai de connexion dépassé')), 2800)),
+    ]);
+    accountUser = profile.user;
+    const cloud = await Promise.race([
+      Account.load(),
+      new Promise((_, reject) => setTimeout(() => reject(new Error('Délai de sauvegarde dépassé')), 2800)),
+    ]);
+    if (cloud.save) S = D.loadState(cloud.save);
+    else if (!S.name) S.name = accountUser.username;
+    ensureQuests(); mark(); save(); updateAccountUI();
+    return true;
+  } catch {
+    accountUser = null; updateAccountUI();
+    return false;
+  }
+}
+async function authenticateAccount(mode) {
+  const username = $('accountUsername').value.trim(), password = $('accountPassword').value;
+  if (!username || !password) { $('accountErr').textContent = 'Entre ton pseudo et ton mot de passe.'; return; }
+  const login = $('accountLogin'), register = $('accountRegister');
+  login.disabled = register.disabled = true; $('accountErr').textContent = 'Connexion au compte…';
+  try {
+    const result = mode === 'register' ? await Account.register(username, password) : await Account.login(username, password);
+    accountUser = result.user;
+    const cloud = await Account.load();
+    if (cloud.save) S = D.loadState(cloud.save);
+    else if (!S.name) S.name = accountUser.username;
+    ensureQuests(); mark(); save(); updateAccountUI();
+    $('accountPassword').value = ''; $('accountModal').hidden = true;
+    if (player.g) { buildPlayer(); refreshAll(); renderUpgrades(); renderQuests(); renderColl(); renderPacks(); sendPlot(true); }
+    if (accountReturnToName) showNameModal();
+    else toast('✅ Compte ' + accountUser.username + ' connecté · sauvegarde cloud active.');
+  } catch (error) {
+    $('accountErr').textContent = error.message || 'Connexion impossible.';
+  } finally { login.disabled = register.disabled = false; }
+}
+$('accountLogin').addEventListener('click', () => authenticateAccount('login'));
+$('accountRegister').addEventListener('click', () => authenticateAccount('register'));
+$('accountForm').addEventListener('submit', (e) => { e.preventDefault(); authenticateAccount('login'); });
+$('accountGuest').addEventListener('click', () => {
+  $('accountModal').hidden = true;
+  if (accountReturnToName) showNameModal();
+  else toast('Tu joues en invité : progression conservée sur cet appareil uniquement.');
+});
+$('accountOpen').addEventListener('click', () => openAccountModal(false));
+$('accountLogout').addEventListener('click', async () => {
+  try { await Account.logout(); } catch { /* la session peut déjà être expirée */ }
+  accountUser = null; updateAccountUI(); toast('Déconnecté. Ta sauvegarde cloud reste attachée au compte.');
+});
+updateAccountUI();
 async function checkAccess(body) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 8000);
@@ -766,15 +840,16 @@ async function checkAccess(body) {
   } catch { return { ok: false, net: true, error: 'Serveur injoignable, réessaie.' }; }
   finally { clearTimeout(timeout); }
 }
-function showGate(msg) { $('nameModal').hidden = true; $('gateModal').hidden = false; $('gateErr').textContent = msg || ''; setTimeout(() => $('gateCode').focus(), 50); }
+function showGate(msg) { $('nameModal').hidden = true; $('accountModal').hidden = true; $('gateModal').hidden = false; $('gateErr').textContent = msg || ''; setTimeout(() => $('gateCode').focus(), 50); }
 $('gateForm').addEventListener('submit', async (e) => {
   e.preventDefault(); const code = $('gateCode').value.trim(); if (!code) return;
   $('gateErr').textContent = 'Vérification…';
   const r = await checkAccess({ code });
   if (!r.ok) { $('gateErr').textContent = r.error; $('gateCode').select(); sfx.nope(); return; }
   accessKey = r.key; try { localStorage.setItem(ACCESS_KEY, accessKey); } catch { /* ignore */ }
-  $('gateModal').hidden = true; $('nameModal').hidden = false; sfx.fanfare();
-  const inv = (new URLSearchParams(location.search).get('salon') || '').toUpperCase(); if (/^[A-Z0-9]{4,6}$/.test(inv)) $('codeIn').value = inv;
+  $('gateModal').hidden = true; sfx.fanfare();
+  const restored = await restoreAccount();
+  if (restored) showNameModal(); else openAccountModal(true);
 });
 function start(mode, code) {
   if (!accessKey) { showGate('Entre le code pour jouer.'); return; }
