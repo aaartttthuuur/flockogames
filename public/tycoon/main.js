@@ -119,8 +119,8 @@ const miniRun = { active: false, pending: false, id: null, mode: null, progress:
 let miniGameState = null, miniGameScheduleAt = 0, miniGameProgress = [], miniGameUiTimer = 0;
 const rewardedMiniGames = new Set();
 let urssafNpc = null;
-const urssafEvent = { state: 'idle', elapsed: 0, from: null, to: null, nextAt: Date.now() + rnd(60000, 90000) };
-const TAX_RATES = [5, 10, 15, 20, 25, 30, 40, 50];
+const urssafEvent = { state: 'idle', elapsed: 0, from: null, to: null, nextAt: Date.now() + rnd(720000, 900000) };
+const TAX_RATES = [5, 8, 12, 15, 18, 22, 28, 35];
 let hubObj;
 const base = new THREE.Group(); scene.add(base);
 let XF = slotXf(0);
@@ -143,7 +143,7 @@ function makePad(id, x, z, size = 1.0, level = 0) {
 function padColor(pad, ok, special) { pad.disc.material.color.set(special || (ok ? 0x41d36b : 0xe5484d)); pad.disc.material.emissive.set(special ? 0x3a2a00 : ok ? 0x0a3a14 : 0x3a0a0a); }
 const wpos = (x, y, z) => base.localToWorld(new THREE.Vector3(x, y, z));
 function startUrssafVisit() {
-  if (!urssafNpc || miniRun.active || parkourRun.active || S.taxGames > 0) return false;
+  if (!urssafNpc || miniRun.active || parkourRun.active) return false;
   const start = wpos(0, 0, PZ + 6.5), stop = wpos(0, 0, PZ + 1.2);
   urssafNpc.group.position.copy(start); urssafNpc.group.visible = true;
   urssafNpc.group.rotation.y = Math.atan2(stop.x - start.x, stop.z - start.z);
@@ -154,7 +154,7 @@ function updateUrssafEvent(dt, t) {
   if (!urssafNpc) return;
   if (urssafEvent.state === 'idle') {
     if (Date.now() < urssafEvent.nextAt) return;
-    if (S.taxGames > 0 || miniRun.active || parkourRun.active) { urssafEvent.nextAt = Date.now() + 45000; return; }
+    if (miniRun.active || parkourRun.active) { urssafEvent.nextAt = Date.now() + 180000; return; }
     startUrssafVisit(); return;
   }
   if (urssafEvent.state === 'approach' || urssafEvent.state === 'leaving') {
@@ -164,12 +164,12 @@ function updateUrssafEvent(dt, t) {
     if (p >= 1 && urssafEvent.state === 'approach') {
       urssafEvent.state = 'waiting';
       urssafNpc.group.rotation.y = Math.atan2(player.x - urssafNpc.group.position.x, player.z - urssafNpc.group.position.z);
-      $('taxDialogue').textContent = 'Bonjour ! C’EST L’URSSAF ! On vient contrôler ton usine. Fais tourner la roue : le pourcentage tiré sera prélevé sur tes trois prochaines récompenses de mini-jeu.';
-      $('taxResult').textContent = 'La roulette n’a pas encore parlé…';
+      $('taxDialogue').textContent = 'Bonjour ! C’EST L’URSSAF ! On revient contrôler les comptes de ton usine. Fais tourner la roue : le nouveau taux sera appliqué uniquement aux bénéfices de production des colis. Les mini-jeux, quêtes, caisses bonus et récompenses restent intacts.';
+      $('taxResult').textContent = `Dernier taux : ${S.taxRate || 0}% · Total prélevé : ${D.fmt(S.taxPaid || 0)} $`;
       $('taxWheel').style.transition = 'none'; $('taxWheel').style.transform = 'rotate(0deg)';
       $('taxSpin').hidden = false; $('taxSpin').disabled = false; $('taxClose').hidden = true; $('taxModal').hidden = false; sfx.pop();
     } else if (p >= 1 && urssafEvent.state === 'leaving') {
-      urssafNpc.group.visible = false; urssafEvent.state = 'idle'; urssafEvent.nextAt = Date.now() + rnd(180000, 300000);
+      urssafNpc.group.visible = false; urssafEvent.state = 'idle'; urssafEvent.nextAt = Date.now() + rnd(720000, 900000);
     }
     return;
   }
@@ -177,7 +177,9 @@ function updateUrssafEvent(dt, t) {
 }
 function spinUrssafWheel() {
   if (urssafEvent.state !== 'waiting' || $('taxSpin').disabled) return;
-  const index = Math.floor(Math.random() * TAX_RATES.length), rate = TAX_RATES[index];
+  let index = Math.floor(Math.random() * TAX_RATES.length);
+  if (TAX_RATES[index] === S.taxRate) index = (index + 1 + Math.floor(Math.random() * (TAX_RATES.length - 1))) % TAX_RATES.length;
+  const rate = TAX_RATES[index];
   const stop = 360 * 6 + (360 - (index * 45 + 22.5));
   $('taxSpin').disabled = true; $('taxResult').textContent = 'La roue tourne…';
   $('taxWheel').style.transition = 'transform 3.4s cubic-bezier(.12,.78,.12,1)';
@@ -185,9 +187,9 @@ function spinUrssafWheel() {
   let finished = false;
   const finish = () => {
     if (finished) return; finished = true; $('taxWheel').removeEventListener('transitionend', finish);
-    S.taxRate = rate; S.taxGames = 3; mark(); save(); questEvent('event', 1); renderQuests();
-    $('taxDialogue').textContent = `Contrôle terminé ! L’URSSAF prélèvera ${rate}% sur tes trois prochaines récompenses de mini-jeu. Bonne chance pour la suite…`;
-    $('taxResult').textContent = `🎯 Résultat : ${rate}% · 3 récompenses concernées`;
+    S.taxRate = rate; S.taxGames = 0; mark(); save(); questEvent('event', 1); renderQuests();
+    $('taxDialogue').textContent = `Contrôle terminé ! Nouveau taux : ${rate}%. Il sera prélevé petit à petit sur les prochains colis produits par ton usine, jamais sur tes gains de mini-jeux ou tes quêtes.`;
+    $('taxResult').textContent = `🎯 Nouveau taux URSSAF : ${rate}% · Bénéfices de l’usine uniquement`;
     $('taxSpin').hidden = true; $('taxClose').hidden = false; sfx.fanfare();
   };
   $('taxWheel').addEventListener('transitionend', finish, { once: true }); setTimeout(finish, 3900);
@@ -253,7 +255,7 @@ function syncStation(L) {
 function stationUpdate(L, dt, t) {
   const petIndex = S.stations[L.k], now = Date.now();
   const active = L.k < S.slots && petIndex >= 0;
-  if (!active) { L.timer = 0; L.st.update(dt, t, 0); return; }
+  if (!active || (L.k >= 8 && S.slots <= 8)) { L.timer = 0; L.st.update(dt, t, 0); return; }
   const cycle = D.productionCycle(S, petIndex);
   const multiplier = now < S.boostUntil ? 2 : now < L.localBoostUntil ? 1.65 : 1;
   if (!S.up.magnet && S.register >= D.registerCap(S)) {
@@ -264,7 +266,12 @@ function stationUpdate(L, dt, t) {
   if (L.timer < cycle) return;
   L.timer = 0;
   const jackpot = Math.random() < 0.012;
-  const value = Math.max(1, Math.round(D.productValue(S, petIndex) * (jackpot ? 5 : 1)));
+  const gross = Math.max(1, Math.round(D.productValue(S, petIndex) * (jackpot ? 5 : 1)));
+  const credited = S.up.magnet ? gross : Math.min(gross, Math.max(0, D.registerCap(S) - S.register));
+  const rawTax = credited * Math.max(0, Math.min(50, S.taxRate || 0)) / 100 + (S.taxCarry || 0);
+  const tax = Math.min(credited, Math.floor(rawTax));
+  S.taxCarry = rawTax - tax; S.taxPaid = (S.taxPaid || 0) + tax;
+  const value = Math.max(0, credited - tax);
   if (S.up.magnet) addCash(value); else addRegister(value);
   S.stats.produced++;
   if (jackpot) { S.stats.golden++; sfx.fanfare(); }
@@ -316,7 +323,13 @@ function addRegister(v) { const before = S.register; S.register = Math.min(D.reg
 function questEvent(type, amount) {
   const done = D.progressQuests(S, type, amount);
   for (const r of done) { addCash(r); sfx.fanfare(); toast('📜 Quête terminée : +$' + D.fmt(r)); }
-  if (done.length) renderQuests();
+  const side = S.sideQuest;
+  if (side && side.type === type) {
+    side.p = Math.min(side.target, side.p + Math.max(0, Number(amount) || 0));
+    if (side.p >= side.target) { const reward = side.reward, giver = side.npcName; S.sideQuest = null; addCash(reward); sfx.fanfare(); toast(`🎉 Mission de ${giver} terminée ! +${D.fmt(reward)} $`); }
+    mark(); save();
+  }
+  if (done.length || side) renderQuests();
 }
 
 /* ============ joueur, compagnon, caméra ============ */
@@ -411,7 +424,28 @@ function collide(r) {
   const m = RING + 38; if (d > m) { player.x *= m / d; player.z *= m / d; }
 }
 
-/* ---------- interactions : E active le boost, F câline un Flocko ---------- */
+/* ---------- interactions : E parle aux PNJ proches ou active le boost ---------- */
+const SIDE_QUESTS = {
+  courier: { npcName: 'Milo le logisticien', title: 'Cadence de production', description: 'Fabrique 30 colis avec tes lignes de production.', type: 'produce', target: 30, reward: 18000 },
+  collector: { npcName: 'Nina la collectionneuse', title: 'Collection en expansion', description: 'Ouvre 3 capsules et rapporte-moi tes trouvailles.', type: 'open', target: 3, reward: 22000 },
+  coach: { npcName: 'Rex le coach', title: 'Champion de l’arène', description: 'Remporte un mini-jeu dans ton salon.', type: 'mini', target: 1, reward: 30000 },
+  mechanic: { npcName: 'Bolt le mécano', title: 'Main-d’œuvre heureuse', description: 'Câline 5 Flockos pour booster leurs lignes.', type: 'pet', target: 5, reward: 15000 },
+};
+function talkToNearbyQuestNpc() {
+  const npc = hubObj?.nearestQuestNpc?.(player.x, player.z);
+  if (!npc) return false;
+  const existing = S.sideQuest;
+  if (existing) {
+    if (existing.npcId !== npc.id) toast(`📜 Termine d’abord la mission de ${existing.npcName} (${existing.p}/${existing.target}).`);
+    else toast(`${existing.npcName} : ${existing.description} · ${existing.p}/${existing.target} · Récompense ${D.fmt(existing.reward)} $.`);
+    return true;
+  }
+  const quest = SIDE_QUESTS[npc.id];
+  if (!quest) return false;
+  S.sideQuest = { id: npc.id + '-' + Date.now().toString(36), npcId: npc.id, npcName: quest.npcName, title: quest.title, description: quest.description, type: quest.type, target: quest.target, p: 0, reward: quest.reward };
+  mark(); save(); renderQuests(); toast(`📜 ${quest.npcName} : ${quest.description} Récompense : ${D.fmt(quest.reward)} $.`); sfx.pop();
+  return true;
+}
 const localPos = () => toLocal(XF, player.x, player.z);
 function nearestStation() {
   const [lx,lz] = localPos(); let best=null, bd=3.2;
@@ -425,6 +459,7 @@ function nearestStation() {
 function interact(kind) {
   ac();
   if (!$('nameModal').hidden || !$('gateModal').hidden || !$('reveal').hidden || !localStations) return;
+  if (kind === 'boost' && talkToNearbyQuestNpc()) return;
   const now = Date.now(), L = nearestStation();
   if (kind === 'boost') {
     if (now < S.boostReadyAt) { toast('⏳ Boost disponible dans ' + fmtTime(S.boostReadyAt-now)); sfx.nope(); return; }
@@ -660,15 +695,12 @@ const lobby = createLobby({
     if (d.playerId !== room.id || rewardedMiniGames.has(d.id)) return;
     rewardedMiniGames.add(d.id);
     const gross = Math.max(0, Number(d.rewardCash) || 25000);
-    const rate = S.taxGames > 0 ? Math.max(0, Math.min(50, Math.floor(S.taxRate || 0))) : 0;
-    const tax = Math.floor(gross * rate / 100), net = gross - tax;
-    if (S.taxGames > 0) { S.taxGames = Math.max(0, S.taxGames - 1); if (!S.taxGames) S.taxRate = 0; }
-    addCash(net); questEvent('mini', 1);
+    addCash(gross); questEvent('mini', 1);
     const prize = D.openPack(S, D.PACKS[0], { free: true });
     const placed = prize ? D.equip(S, prize.v) : -1;
     if (prize) questEvent('open', 1);
     mark(); save(); refreshAll(); renderColl(); renderPacks(); buildPlayer(); sendPlot(true); renderMiniGame();
-    toast('🏆 PREMIER ! +' + D.fmt(net) + ' $ net' + (tax ? ` · URSSAF -${D.fmt(tax)} $ (${rate}%) · ${S.taxGames} restantes` : '') + ' et un coffre Flocko !');
+    toast('🏆 PREMIER ! +' + D.fmt(gross) + ' $ et un coffre Flocko ! (récompense non taxée)');
     sfx.fanfare(); if (prize) showReveal(D.PACKS[0], prize, placed);
   },
   onMiniGameEnded(d) {
@@ -773,6 +805,8 @@ function updateDailyReward() {
   info.textContent = 'Série actuelle : ' + (S.dailyStreak || 0) + ' jour(s). Tous les 3 jours, un pet bonus est offert.';
 }
 function renderQuests() {
+  const sideInfo = $('sideQuestInfo');
+  if (sideInfo) { const q = S.sideQuest; sideInfo.textContent = q ? `🧭 ${q.title} — ${q.description} · ${q.p}/${q.target} · +${D.fmt(q.reward)} $` : '🧭 Aucune mission secondaire. Cherche les PNJ qui se promènent sur la place et appuie sur E pour leur parler.'; }
   const ul = $('questList'); ul.innerHTML = '';
   for (const q of S.quests) {
     const li = document.createElement('li'), d = document.createElement('div'); d.className = 'q';
@@ -937,7 +971,7 @@ function renderMiniGame() {
   const title = $('miniGameTitle'), info = $('miniGameInfo'), status = $('miniGameStatus');
   const join = $('miniGameJoin'), leave = $('miniGameLeave'), progress = $('miniGameProgress'), board = $('miniGameBoard'), taxStatus = $('taxStatus');
   if (!title || !info || !status || !join || !leave || !progress) return;
-  if (taxStatus) taxStatus.textContent = S.taxGames > 0 ? `🧾 URSSAF : ${S.taxRate}% sur les ${S.taxGames} prochaines récompenses gagnées.` : '🧾 Aucun prélèvement URSSAF en cours.';
+  if (taxStatus) taxStatus.textContent = S.taxRate > 0 ? `🧾 URSSAF : ${S.taxRate}% sur les colis produits · ${D.fmt(S.taxPaid || 0)} $ prélevés au total.` : `🧾 Usine exonérée pour le moment · ${D.fmt(S.taxPaid || 0)} $ prélevés au total.`;
   if (board) board.replaceChildren();
   if (miniGameState && !miniRun.active && !miniRun.pending) {
     $('miniGameNotice').hidden = false;
@@ -1530,8 +1564,9 @@ function frame(now) {
   if (hudT > 0.15) { hudT = 0; updateHud(); regPad.refresh(); }
   if (refT > 0.4) { refT = 0; for (const L of localStations) L.pad.refresh(); for (const mc of machines) mc.pad.refresh(); rebPad.refresh(); refreshShop(); updateGift(); if (!$('drawer').hidden && tab === 'room') renderRoom(); }
   if (ctxT > 0.12) {
-    ctxT = 0; const L = nearestStation(), c = $('ctx'), parts = [];
-    if (L && Date.now() >= S.boostReadyAt) parts.push((touchUI ? '' : 'E · ') + 'Surcadence ×2 ⚡');
+    ctxT = 0; const L = nearestStation(), npc = hubObj?.nearestQuestNpc?.(player.x, player.z), c = $('ctx'), parts = [];
+    if (npc) parts.push((touchUI ? '' : 'E · ') + 'Parler à ' + npc.name + ' 📜');
+    else if (L && Date.now() >= S.boostReadyAt) parts.push((touchUI ? '' : 'E · ') + 'Surcadence ×2 ⚡');
     if (L && L.petCd <= 0) parts.push((touchUI ? '' : 'F · ') + 'Câliner le Flocko 💖');
     const txt = parts.join('   ');
     if (txt) { if (c.textContent !== txt) c.textContent = txt; c.hidden = false; } else c.hidden = true;
