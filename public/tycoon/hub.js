@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Perso } from './chars.js';
-import { circleMask, rnd } from './kit.js';
+import { circleMask, rnd, nameTag } from './kit.js';
 import { RING } from './plot.js';
 
 /* La place centrale : statue dorée, manège de minis-Flockos, fans, ballons, médaillons, drapeaux et tête géante à l'horizon. */
@@ -28,6 +28,44 @@ export function buildHub(scene, A, portrait, { shadow = true } = {}) {
   hub.add(ped, statue.group, sign);
 
   // La place centrale reste dégagée : plus de manège tournant autour de la statue.
+
+  // Petit marché vivant : stands, caisses, bancs et lampadaires pour habiller la place.
+  const market = new THREE.Group(); hub.add(market);
+  const wood = new THREE.MeshStandardMaterial({ color: 0x8b5632, roughness: 0.82 });
+  const cream = new THREE.MeshStandardMaterial({ color: 0xffe6bb, roughness: 0.75 });
+  const canopy = [0xff7aa8, 0x64c9ff, 0xffc83a].map(color => new THREE.MeshStandardMaterial({ color, roughness: 0.66 }));
+  const standAt = (x,z,i) => {
+    const g = new THREE.Group(); g.position.set(x,0,z); market.add(g);
+    const counter = new THREE.Mesh(new THREE.BoxGeometry(4.2,1.05,2.1),wood); counter.position.y=.54; g.add(counter);
+    for (const [px,pz] of [[-1.8,-.8],[1.8,-.8],[-1.8,.8],[1.8,.8]]) { const post=new THREE.Mesh(new THREE.BoxGeometry(.14,2.8,.14),wood); post.position.set(px,1.45,pz); g.add(post); }
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(4.7,.22,2.7),canopy[i]); roof.position.y=2.9; roof.castShadow=true; g.add(roof);
+    const awning = new THREE.Mesh(new THREE.BoxGeometry(4.7,.5,.18),cream); awning.position.set(0,2.55,1.34); g.add(awning);
+    for(let n=0;n<3;n++){const crate=new THREE.Mesh(new THREE.BoxGeometry(.55,.48,.55),n%2?cream:wood);crate.position.set(-1.25+n*1.15,1.28,.15);g.add(crate);}
+    return g;
+  };
+  standAt(-28,-20,0); standAt(28,-20,1); standAt(0,34,2);
+  for (let i=0;i<6;i++) {
+    const a=i/6*Math.PI*2, x=Math.sin(a)*43, z=Math.cos(a)*43;
+    const pole=new THREE.Mesh(new THREE.CylinderGeometry(.07,.12,4.6,8),wood); pole.position.set(x,2.3,z); market.add(pole);
+    const lamp=new THREE.Mesh(new THREE.SphereGeometry(.28,12,8),new THREE.MeshStandardMaterial({color:0xffe6a0,emissive:0xffb52e,emissiveIntensity:1.3})); lamp.position.set(x,4.7,z); market.add(lamp);
+  }
+  for (const x of [-18,18]) {
+    const bench=new THREE.Group(); bench.position.set(x,0,0); market.add(bench);
+    const seat=new THREE.Mesh(new THREE.BoxGeometry(4,.22,.85),wood); seat.position.y=.72; bench.add(seat);
+    for(const z of [-.3,.3]){const leg=new THREE.Mesh(new THREE.BoxGeometry(3.5,.7,.12),wood);leg.position.set(0,.35,z);bench.add(leg);}
+  }
+  const npcDefs = [
+    {id:'courier',name:'Milo · Logisticien',tint:0x5ca7dc,route:[[0,-39],[12,-36],[20,-28],[12,-36]],speed:2.1,scarf:0xffc83a},
+    {id:'collector',name:'Nina · Collectionneuse',tint:0xd66ac1,route:[[38,0],[35,12],[28,22],[35,12]],speed:1.8,crown:0xffd75a},
+    {id:'coach',name:'Rex · Coach',tint:0x66b879,route:[[0,39],[-12,36],[-20,28],[-12,36]],speed:2.35,horns:0xffe6bb},
+    {id:'mechanic',name:'Bolt · Mécano',tint:0xd58b4f,route:[[-38,0],[-35,-12],[-28,-22],[-35,-12]],speed:1.9,scarf:0x64d9ff},
+  ];
+  const questNpcs = npcDefs.map((def,index)=>{
+    const p=new Perso(A,{scale:1.02,tint:def.tint,shadow,crown:def.crown||0,horns:def.horns||0,scarf:def.scarf||0});
+    const tag=nameTag(def.name,'#fff0c8'); tag.position.y=2.55; p.group.add(tag);
+    const [x,z]=def.route[0]; p.group.position.set(x,0,z); hub.add(p.group);
+    return { ...def, p, routeIndex:1, wait:0, ph:index*1.7 };
+  });
 
   // fans : un cercle de persos qui acclament la statue
   const fans = [];
@@ -73,7 +111,19 @@ export function buildHub(scene, A, portrait, { shadow = true } = {}) {
 
   return {
     hub, statue,
+    nearestQuestNpc(px,pz) {
+      let best=null, dist=4.8;
+      for(const npc of questNpcs){const d=Math.hypot(px-npc.p.group.position.x,pz-npc.p.group.position.z);if(d<dist){dist=d;best={id:npc.id,name:npc.name,distance:d};}}
+      return best;
+    },
     update(dt, t, px, pz) {
+      for(const npc of questNpcs){
+        if(npc.wait>0) npc.wait-=dt;
+        const target=npc.route[npc.routeIndex], dx=target[0]-npc.p.group.position.x, dz=target[1]-npc.p.group.position.z, d=Math.hypot(dx,dz);
+        if(d<0.55){npc.routeIndex=(npc.routeIndex+1)%npc.route.length;npc.wait=0.45+Math.sin(t+npc.ph)*0.3;npc.p.group.rotation.y+=Math.PI/2;}
+        else if(npc.wait<=0){npc.p.group.position.x+=dx/d*npc.speed*dt;npc.p.group.position.z+=dz/d*npc.speed*dt;npc.p.group.rotation.y=Math.atan2(dx,dz);}
+        npc.p.update(dt,t,{move:npc.wait<=0&&d>=0.55?0.72:0,wiggle:0.14,squash:0.08});
+      }
       for (const f of fans) f.p.update(dt, t, { move: 0, wiggle: 0.8 + Math.sin(t * 3 + f.ph) * 0.2, squash: Math.sin(t * 6 + f.ph) * 0.5 + 0.5 });
       // la statue suit le joueur du regard
       const want = Math.atan2(px, pz); let d = want - statue.group.rotation.y; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
