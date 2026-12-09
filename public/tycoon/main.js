@@ -1,5 +1,7 @@
 import * as THREE from 'three';
-import { clock, loadAssets, loadSoldier, Soldier, makeFlockoPet, makePortrait, makeVariantShots, TINTS } from './chars.js';
+import { clock, loadAssets, makeFlockoPet, makePortrait, makeVariantShot, TINTS } from './chars.js';
+import * as Account from './account.js';
+import { createObby } from './obby.js';
 import * as D from './data.js';
 import { fetchBoard, submitScore, createLobby } from './net.js';
 import { makeLabel, setLabel, nameTag, emoteSprite, clamp, rnd } from './kit.js';
@@ -90,7 +92,7 @@ function applyQuality(level) {
 function qualBtnText() { $('qualBtn').textContent = '⚙️ Qualité : ' + ({ auto: 'auto' + (Q.level === 'low' ? ' (basse)' : ''), high: 'haute', low: 'basse' }[Q.pref]); }
 
 /* ============ le monde : place centrale, ta base, bases des autres ============ */
-let A, SD, portrait;
+let A, portrait, obby;
 let hubObj;
 const base = new THREE.Group(); scene.add(base);
 let XF = slotXf(0);
@@ -214,8 +216,7 @@ function questEvent(type, amount) {
 
 /* ============ joueur, compagnon, caméra ============ */
 function makeAvatar(look = 0, shadow = Q.level !== 'low') {
-  if (SD) return new Soldier(SD, look, { shadow });
-  // Repli autonome : le jeu reste jouable si le modèle d'Infection ne répond pas.
+  // Le personnage principal est toujours un Flocko 3D, jamais le soldat d'Infection.
   const flocko = makeFlockoPet(A, Math.max(0, Math.min(D.NV - 1, look)), { scale: 0.9, shadow });
   return {
     group: flocko.group,
@@ -616,6 +617,22 @@ function renderPacks() {
   mk(D.PACKS[0], true); for (const p of D.PACKS) mk(p, false);
   $('packNote').textContent = `Une capsule gratuite toutes les 4 minutes. Les compagnons rares font fabriquer des colis beaucoup plus précieux. Capsules ouvertes : ${S.stats.opened}.`;
 }
+let collectionShotsStarted = false;
+function startCollectionShots() {
+  if (collectionShotsStarted) return;
+  collectionShotsStarted = true;
+  let index = 0;
+  const drawNext = () => {
+    if (index >= D.VARIANTS.length) return;
+    try { shots[index] = makeVariantShot(renderer, A, D.VARIANTS[index]); }
+    catch (error) { console.warn('Portrait Flocko ' + index, error); shots[index] = null; }
+    index++;
+    if (!$('drawer').hidden && tab === 'coll') renderColl();
+    requestAnimationFrame(drawNext);
+  };
+  requestAnimationFrame(drawNext);
+}
+
 function renderColl() {
   const grid = $('collGrid'); if (!grid) return; grid.innerHTML = '';
   const n = D.collectionCount(S);
@@ -930,12 +947,6 @@ addEventListener('resize', resize);
     console.error(e); return;
   }
   try {
-    SD = await withTimeout(loadSoldier(), 2500, 'Chargement du personnage');
-  } catch (e) {
-    SD = null;
-    console.warn('Modèle du soldat indisponible : Flocko 3D sera utilisé pour les avatars.', e);
-  }
-  try {
   applyQuality(Q.pref === 'low' ? 'low' : 'high'); resize();
   try { portrait = makePortrait(renderer, A); } catch (e) { console.warn('portrait', e); portrait = A.collage; }
   // Les effets de fabrication sont désormais portés par les lignes 3D et les caisses bonus.
@@ -943,8 +954,7 @@ addEventListener('resize', resize);
   applyXf(); plotShell(base, portrait);
   buildStations(); buildRegister(); buildPacks(); buildRebirth();
   { const l = makeLabel(8, 2.6); l.position.set(0, 6.4, -PZ - 0.6); base.add(l); setLabel(l, '🏭 FLOCKO FACTORY', 'Ton atelier', '#ffd54a'); }
-  // Les aperçus de collection sont volontairement omis au démarrage.
-  // Leur rendu synchrone bloquait les appareils moins puissants.
+  // Les portraits 3D seront calculés progressivement après l'ouverture du jeu.
   shots = [];
   ensureQuests(); buildPlayer(); spawnPlayer(); refreshAll(); renderUpgrades(); renderQuests(); renderRoom(); renderPacks(); renderColl(); updateGift(); qualBtnText(); $('muteBtn').textContent = S.mute ? '🔇' : '🔊';
   const away = Math.min(7200, (Date.now() - S.lastSeen) / 1000);
@@ -958,7 +968,7 @@ addEventListener('resize', resize);
   // Une API lente ne doit pas retenir l'écran de chargement après la création du monde.
   if (!accessKey) showGate(); else { $('nameModal').hidden = false; if (S.name && /^[A-Z0-9]{4,6}$/.test(invited)) start('code', invited); else pushScore(true); }
   $('loading').classList.add('done'); setTimeout(() => $('loading').remove(), 600);
-  last = performance.now(); requestAnimationFrame(frame);
+  last = performance.now(); requestAnimationFrame(frame); startCollectionShots();
   if (location.search.includes('debug')) window.__t = { get S() { return S; }, D, player, cam, remotes, room, get lignes() { return localStations; }, pads, give(n) { addCash(n); refreshAll(); }, tp(x, z) { player.x = x; player.z = z; }, interact, openTab, setDrawer, buyUpgrade, buyPack, refreshAll, doRebirth, scene, camera, spawnBonusCrate, XF: () => XF, start, lobby, emote, Q, applyQuality };
   } catch (e) {
     console.error('Erreur pendant le démarrage de Flocko Factory :', e);
