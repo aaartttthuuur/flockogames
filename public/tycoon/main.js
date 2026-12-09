@@ -327,7 +327,7 @@ function questEvent(type, amount) {
   if (side && side.type === type) {
     side.p = Math.min(side.target, side.p + Math.max(0, Number(amount) || 0));
     if (side.p >= side.target) { const reward = side.reward, giver = side.npcName; S.sideQuest = null; addCash(reward); sfx.fanfare(); toast(`🎉 Mission de ${giver} terminée ! +${D.fmt(reward)} $`); }
-    mark(); save();
+    mark();
   }
   if (done.length || side) renderQuests();
 }
@@ -1479,8 +1479,8 @@ function updateLiveMiniGame(dt) {
   }
   if (miniRun.mode === 'factory-survival') {
     if (miniArena.factoryHit(player.x, player.z, gameTime) && now - miniRun.lastActionAt > 800) {
-      miniRun.lastActionAt = now; miniRun.disqualified = true; send('hit');
-      toast('🏭 Écrasé par une presse ! Tu es éliminé.'); renderMiniGame();
+      miniRun.lastActionAt = now; send('hit');
+      toast('🏭 Une presse t’a touché : vérification…'); renderMiniGame();
     }
     return;
   }
