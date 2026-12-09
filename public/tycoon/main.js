@@ -987,11 +987,9 @@ function updateParkour(dt, time, previousY) {
   if (!obby) return;
   obby.update(dt, time);
   if (!parkourRun.active && player.grounded && Math.hypot(player.x - obby.start.x, player.z - obby.start.z) < 4.4) beginParkourRun();
-  if (!parkourRun.active) return;
-  parkourRun.fallLock = Math.max(0, parkourRun.fallLock - dt);
 
   // Quitter le bord d'une plateforme fait tomber le joueur, même sans saut.
-  if (player.grounded) {
+  if (player.grounded && player.y > 0.02) {
     const support = obby.platforms.some(p =>
       Math.abs(player.x - p.group.position.x) < p.w * 0.5 - 0.22 &&
       Math.abs(player.z - p.group.position.z) < p.d * 0.5 - 0.22 &&
@@ -999,6 +997,8 @@ function updateParkour(dt, time, previousY) {
     );
     if (!support) { player.grounded = false; player.vy = 0; }
   }
+  if (!parkourRun.active) return;
+  parkourRun.fallLock = Math.max(0, parkourRun.fallLock - dt);
 
   const landed = obby.landing(player.x, player.z, previousY, player.y, player.vy);
   if (landed) {
@@ -1041,7 +1041,7 @@ function frame(now) {
   const [fx, rx] = inputVec(), run = down('shift') ? 1 : 0, mv = Math.hypot(fx, rx);
   const fwdX = -Math.sin(cam.yaw), fwdZ = -Math.cos(cam.yaw), rgtX = -fwdZ, rgtZ = fwdX;
   if (mv > 0.05) {
-    const sp = parkourRun.active ? (run ? 11.5 : 6.4) : (run ? 9.5 : 5.4);
+    const sp = parkourRun.active ? 11.5 : (run ? 9.5 : 5.4);
     const vx = (fwdX * fx + rgtX * rx), vz = (fwdZ * fx + rgtZ * rx);
     player.x += vx * sp * dt; player.z += vz * sp * dt; const th = Math.atan2(vx, vz);
     let d = th - player.heading; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; player.heading += d * Math.min(1, dt * 14);
