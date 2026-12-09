@@ -43,6 +43,7 @@ Le mode local sort les parties du serveur Render, force les snapshots à 60 Hz e
 ## Routes
 - `/infection/` : Infection Survival / Spike.
 - `/infection/foot/` : Ragdoll Foot, football 3D multijoueur avec ragdolls.
+- `/toilettes/` : Toilettes Flocko, jeu solo délirant (caca, perso 3D à câliner, boutique d'améliorations).
 
 ## Structure du dépôt
 - `public/index.html` et `public/home.css` : accueil et ses styles.
