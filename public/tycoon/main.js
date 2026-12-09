@@ -25,7 +25,7 @@ async function syncAccountSave() {
   try { await Account.save(S); }
   catch (error) {
     console.warn('Sauvegarde du compte indisponible :', error);
-    if (/Connecte-toi|401/i.test(error.message || '')) { accountUser = null; updateAccountUI(); }
+    if (/Connecte-toi|401/i.test(error.message || '')) { accountUser = null; updateAccountUI(); } else dirty = true;
   } finally {
     cloudSaving = false;
     if (cloudSaveQueued) { cloudSaveQueued = false; syncAccountSave(); }
@@ -1035,7 +1035,7 @@ function frame(now) {
   // Déplacement, saut et parkour : le personnage reste un Flocko 3D.
   const previousY = player.y;
   if (jumpBuffer > 0 && player.grounded) {
-    player.vy = 10.5; player.grounded = false; jumpBuffer = 0;
+    player.vy = 11.2; player.grounded = false; jumpBuffer = 0;
   } else jumpBuffer = Math.max(0, jumpBuffer - dt);
   if (!player.grounded) {
     player.vy -= 22 * dt;
