@@ -17,6 +17,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0b0a1f;font-family:sy
 .mode-card.brawl.is-on{border-color:#ffd93d;background:linear-gradient(145deg,#ff6b6b55,#6c5ce755)}
 .mode-card.melee.is-on{border-color:#ef4444;background:linear-gradient(145deg,#7f1d1d,#1f1315)}
 body.lobby-melee .c-field{display:none}
+.form .mbotn{display:none}body.lobby-melee.mbots-on .form .mbotn{display:flex}.form .mbots{flex-direction:row}
 .mbots{display:flex;align-items:center;gap:8px;cursor:pointer}.mbots input{width:auto}
 .mhud .mcode{opacity:.8;font-size:.85em}.mwait{align-self:center;opacity:.8}
 body:not(.lobby-melee) .melee-only{display:none}

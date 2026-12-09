@@ -72,15 +72,10 @@
           <span>2 équipes · zone qui se déplace · vraies armes</span>
           <small>Tenir la zone rapporte des points, chaque élimination aussi.</small>
         </button>
-        <button type="button" class="mode-card brawl" data-mode="brawl" role="radio" aria-checked="false">
-          <strong>Baston</strong>
-          <span>Bagarre à mains nues · île flottante</span>
-          <small>KO = 1 point, éjecter de l'île = 2 points. Plus tu en pousses, plus tes gants sont rares.</small>
-        </button>
         <button type="button" class="mode-card melee" data-mode="melee" role="radio" aria-checked="false">
           <strong>Mêlée</strong>
           <span>Solo ou entre potes · 1re personne · armes blanches</span>
-          <small>Tes mains suivent la souris : épées, haches, couteaux, chaises… Membres tranchés là où la lame frappe. 3 min pour un max d'éliminations.</small>
+          <small>Tes mains suivent la souris : épées, haches, couteaux, chaises… Attrape tes adversaires à mains nues, tranche-les là où la lame frappe.</small>
         </button>
       </div>
       <div class="form">
@@ -88,7 +83,16 @@
         <label class="c-field">Arme principale
           <select id="weapon"></select>
         </label>
-        <label class="mbots melee-only"><input type="checkbox" id="mbots" checked> Adversaires contrôlés par l'ordi (bots)</label>
+        <label class="melee-only">Durée de la manche
+          <select id="mdur"><option value="180">3 minutes</option><option value="300" selected>5 minutes</option><option value="600">10 minutes</option><option value="900">15 minutes</option></select>
+        </label>
+        <label class="melee-only">Joueurs max (salon)
+          <select id="mmax"><option value="2">2</option><option value="4">4</option><option value="6">6</option><option value="8" selected>8</option></select>
+        </label>
+        <label class="mbots melee-only"><input type="checkbox" id="mbots"> Ajouter des bots</label>
+        <label class="melee-only mbotn">Nombre de bots
+          <select id="mbotn"><option value="1">1</option><option value="2">2</option><option value="3" selected>3</option><option value="4">4</option><option value="6">6</option><option value="8">8</option></select>
+        </label>
       </div>
       <div class="actions">
         <button type="button" id="quick" class="play" disabled>Chargement…</button>

@@ -5,7 +5,7 @@
 import { collide, ik2 } from './body.js';
 import { Item } from './items.js';
 
-const REST = { 0: [-0.2, -0.21, 0.42], 1: [0.2, -0.21, 0.42] }, GUARD = { 0: [-0.19, -0.13, 0.46], 1: [0.19, -0.13, 0.46] };
+const REST = { 0: [-0.23, -0.215, 0.42], 1: [0.23, -0.215, 0.42] }, GUARD = { 0: [-0.22, -0.155, 0.46], 1: [0.22, -0.155, 0.46] };   // mains et arme sur les côtés, bas : le centre de l'écran reste dégagé
 export const HAND = { sens: 0.0016, reach: 0.63, minReach: 0.16, k: 760, acc: 300, vmax: 15 };
 
 export class PlayerHands {
@@ -43,12 +43,12 @@ export class PlayerHands {
     this.carry(move);
     for (const h of this.h) {
       // sans contrôle : la main revient en garde (ou au repos), doucement
-      if (!h.ctrl && !(h.item && h.item.hand2 === h)) { const R = h.item ? GUARD[h.side] : REST[h.side], k = 1 - Math.exp(-dt * 2.6); for (let i = 0; i < 3; i++) h.view[i] += (R[i] - h.view[i]) * k; }
+      if (!h.ctrl && !h.grab && !(h.item && h.item.hand2 === h)) { const R = h.item ? GUARD[h.side] : REST[h.side], k = 1 - Math.exp(-dt * 2.6); for (let i = 0; i < 3; i++) h.view[i] += (R[i] - h.view[i]) * k; }
       let T = this.target(h, c);
       // deuxième main sur le manche : elle suit l'arme
       const two = this.h.find((q) => q !== h && q.item && q.item.hand2 === h);
       if (two) { const it = two.item, a = it.axis(); T = [it.p[0] - a[0] * 0.13, it.p[1] - a[1] * 0.13, it.p[2] - a[2] * 0.13]; }
-      const m = 1 + (h.item ? (h.item.def.mT + h.item.def.mG) * (h.item.hand2 ? 0.35 : 0.6) : 0) + (h.grab ? 1.4 : 0), k = HAND.k / m, cdamp = 2 * Math.sqrt(k) * 0.92, amax = HAND.acc / Math.sqrt(m);
+      const m = 1 + (h.item ? (h.item.def.mT + h.item.def.mG) * (h.item.hand2 ? 0.35 : 0.6) : 0) + (h.grab ? (h.grab.body && h.grab.body.debris ? 1.4 : 3) : 0), k = HAND.k / m, cdamp = 2 * Math.sqrt(k) * 0.92, amax = HAND.acc / Math.sqrt(m);
       let ax = k * (T[0] - h.p[0]) - cdamp * h.v[0], ay = k * (T[1] - h.p[1]) - cdamp * h.v[1], az = k * (T[2] - h.p[2]) - cdamp * h.v[2]; const al = Math.hypot(ax, ay, az);
       if (al > amax) { ax *= amax / al; ay *= amax / al; az *= amax / al; }
       h.v[0] += ax * dt; h.v[1] += ay * dt; h.v[2] += az * dt; const vl = Math.hypot(...h.v); if (vl > HAND.vmax) h.v = h.v.map((x) => x * HAND.vmax / vl);

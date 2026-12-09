@@ -67,3 +67,18 @@ test('coups : la hache tranche une cuisse, le couteau ne peut pas', async () => 
   const knife = swing(M, fighter(M, 10), 'knife', 0.75, 9, -0.2, 0.3);   // le couteau touche bien la cuisse…
   assert.ok(knife && !knife.cut && knife.zone === 'legR');                   // … mais ne la tranche pas
 });
+
+test('découpe au point de contact : un même membre coupé à deux hauteurs donne des morceaux de tailles différentes', async () => {
+  const M = await setup(), lens = [];
+  for (const frac of [0.25, 0.75]) {
+    const f = fighter(M, 0), bone = f.bones.find((b) => b.name === 'avant-bras droit'), A = f.get(bone.a), B = f.get(bone.b);
+    const X = A.map((v, i) => v + (B[i] - v) * frac), ax = M.vec.norm(M.vec.sub(B, A));
+    const piece = f.cut(bone, X, ax, null, dt);
+    assert.ok(piece, 'coupe effectuée');
+    const stump = bone.len, cutLen = piece.bones[0].len;
+    lens.push(cutLen);
+    assert.ok(Math.abs(stump + cutLen - Math.hypot(...M.vec.sub(B, A))) < 0.03, 'moignon + morceau = os entier');
+    assert.ok(bone.stump && !bone.gone, 'le moignon reste sur le corps');
+  }
+  assert.ok(lens[0] > lens[1] + 0.05, `morceau coupé près du coude plus long (${lens.map((v) => v.toFixed(2))})`);
+});
