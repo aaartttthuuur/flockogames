@@ -15,6 +15,7 @@ const { attachOps } = require('./lib/ops-server');
 const { attachMelee } = require('./lib/melee-relay');
 const { createBoard, createRouter } = require('./lib/tycoon-board');
 const { attachTycoon } = require('./lib/tycoon-lobby');
+const { accessHandler } = require('./lib/tycoon-access');
 
 const MAX_ROOMS = 200;
 const ROOM_IDLE_MS = 30 * 60 * 1000;
@@ -99,6 +100,7 @@ app.use('/bourse-api', (req, res) => {
 // Toilettes Flocko a fusionné avec Toilettes Tycoon : l'ancienne adresse renvoie vers le nouveau jeu
 app.get(['/toilettes', '/toilettes/'], (_req, res) => res.redirect(301, '/tycoon/'));
 const tycoonBoard = createBoard({ file: process.env.TYCOON_BOARD_FILE || (process.env.NODE_ENV === 'test' ? null : path.join(__dirname, 'data', 'tycoon-board.json')) });
+app.post('/api/tycoon/access', express.json({ limit: '1kb' }), accessHandler());
 app.use('/api/tycoon', createRouter(express, tycoonBoard, { adminKey: process.env.TYCOON_ADMIN_KEY }));
 
 // Les routes Infection doivent être enregistrées avant le serveur statique global :

@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { server, io, rooms, infectionReady } = require('../server');
 
-test('Toilettes Tycoon : pages, scripts et classement sont servis', async (t) => {
+test('Flocko Packs : pages, scripts et classement sont servis', async (t) => {
   const runtime = await infectionReady;
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const url = `http://127.0.0.1:${server.address().port}`;
@@ -16,7 +16,7 @@ test('Toilettes Tycoon : pages, scripts et classement sont servis', async (t) =>
 
   const page = await fetch(`${url}/tycoon/`);
   assert.equal(page.status, 200);
-  assert.match(await page.text(), /Toilettes Tycoon/);
+  assert.match(await page.text(), /Flocko Packs/);
   for (const f of ['main.js', 'data.js', 'chars.js', 'net.js', 'kit.js', 'plot.js', 'hub.js', 'style.css', 'models/collage.jpg']) {
     assert.equal((await fetch(`${url}/tycoon/${f}`)).status, 200, f);
   }

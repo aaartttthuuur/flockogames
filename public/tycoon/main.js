@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { clock, loadAssets, loadSoldier, Soldier, Perso, Dog, Car, makePoop, makePortrait, TINTS } from './chars.js';
+import { clock, loadAssets, loadSoldier, Soldier, Dog, makePoop, makePortrait, makeVariantShots, TINTS } from './chars.js';
 import * as D from './data.js';
 import { fetchBoard, submitScore, createLobby } from './net.js';
 import { makeLabel, setLabel, nameTag, emoteSprite, clamp, rnd } from './kit.js';
@@ -7,7 +7,7 @@ import { PX, PZ, SX, SZ, RING, slotXf, toLocal, toWorld, FENCE_BOXES, plotShell,
 import { buildHub, PLAZA_R } from './hub.js';
 
 const $ = (id) => document.getElementById(id);
-const SAVE_KEY = 'flocko-tycoon-v1', Q_KEY = 'flocko-tycoon-q';
+const SAVE_KEY = 'flocko-packs-v2', Q_KEY = 'flocko-tycoon-q', ACCESS_KEY = 'flocko-packs-access';
 const EMOTES = ['😂', '💩', '❤️', '👋', '🎉', '🤢', '😎', '🔥'];
 
 /* ============ état et sauvegarde ============ */
@@ -97,6 +97,8 @@ let XF = slotXf(0);
 const applyXf = () => { base.position.set(XF.x, 0, XF.z); base.rotation.y = XF.th; };
 const colliders = [], boxes = [];                         // repère de la base : cercles { x, z, r }, boîtes { x0, x1, z0, z1 }
 const pads = [], machines = [], dropPool = [];
+let shots = [];                                           // images des variantes (data URL), une par variante
+const stVar = (k) => (k >= S.slots ? -2 : S.stations[k]);   // état d'une toilette : -2 verrouillée, -1 vide, >= 0 variante
 let localStations = null, regV, rebV;
 
 function makePad(id, x, z, size = 1.0) {
@@ -110,7 +112,7 @@ function makePad(id, x, z, size = 1.0) {
 function padColor(pad, ok, special) { pad.disc.material.color.set(special || (ok ? 0x41d36b : 0xe5484d)); pad.disc.material.emissive.set(special ? 0x3a2a00 : ok ? 0x0a3a14 : 0x3a0a0a); }
 const wpos = (x, y, z) => base.localToWorld(new THREE.Vector3(x, y, z));
 
-/* ---- stations ---- */
+/* ---- stations : une toilette = un emplacement pour un Flocko (variante tirée dans les packs) ---- */
 function buildStations() {
   localStations = [];
   for (let k = 0; k < D.NS; k++) {
@@ -119,23 +121,20 @@ function buildStations() {
     colliders.push({ x: SX(k), z: SZ - 0.1, r: 0.8 });
     const pad = makePad('st' + k, SX(k), SZ + 3.4, 0.95); L.pad = pad;
     pad.enter = () => {
-      const tier = S.stations[k];
-      if (tier < 0) { const c = D.STATION_COST[k]; if (S.cash >= c) { S.cash -= c; S.stations[k] = 0; sfx.buy(); popAt(wpos(SX(k), 2.4, SZ), '🚽 Nouveau !', 'big'); mark(); refreshAll(); } else if (!pad.inside) sfx.nope(); }
-      else if (tier < D.TIERS.length - 1) { const c = D.tierCost(tier + 1, k); if (S.cash >= c) { S.cash -= c; S.stations[k] = tier + 1; sfx.buy(); popAt(wpos(SX(k), 2.8, SZ), D.TIERS[tier + 1].icon + ' ' + D.TIERS[tier + 1].name, 'big'); mark(); refreshAll(); } else if (!pad.inside) sfx.nope(); }
+      if (k !== S.slots) return; const c = D.SLOT_COST[k];
+      if (S.cash >= c) { S.cash -= c; S.slots = k + 1; D.autoEquip(S); sfx.buy(); popAt(wpos(SX(k), 2.4, SZ), '🚽 Nouvelle toilette !', 'big'); mark(); refreshAll(); renderColl(); } else if (!pad.inside) sfx.nope();
     };
     pad.refresh = () => {
-      const tier = S.stations[k];
-      if (tier < 0) { const c = D.STATION_COST[k]; setLabel(pad.label, `🚽 Toilette n°${k + 1}`, '$' + D.fmt(c), S.cash >= c ? '#b6ffb0' : '#ff9c9c'); padColor(pad, S.cash >= c); pad.g.visible = true; }
-      else if (tier < D.TIERS.length - 1) { const n = D.TIERS[tier + 1], c = D.tierCost(tier + 1, k); setLabel(pad.label, `${n.icon} ${n.name}  ×${n.mult}`, '$' + D.fmt(c), S.cash >= c ? '#b6ffb0' : '#ff9c9c'); padColor(pad, S.cash >= c); pad.g.visible = true; }
-      else pad.g.visible = false;
+      if (k !== S.slots) { pad.g.visible = false; return; }
+      const c = D.SLOT_COST[k]; setLabel(pad.label, `🚽 Toilette n°${k + 1}`, '$' + D.fmt(c), S.cash >= c ? '#b6ffb0' : '#ff9c9c'); padColor(pad, S.cash >= c); pad.g.visible = true;
     };
     localStations.push(L);
   }
 }
-function syncStation(L) { L.st.setTier(S.stations[L.k]); }
+function syncStation(L) { const v = stVar(L.k), was = L.st.v; L.st.setVariant(v); if (was !== v && L.poop) { L.st.g.remove(L.poop); L.poop = null; L.state = 'wait'; L.timer = 0; L.chewing = false; L.lead = 0; } }
 function stationUpdate(L, dt, t) {
-  const tier = S.stations[L.k]; if (tier < 0 || !L.st.eater) return;
-  const eatTime = D.TIERS[tier].eat;
+  const tier = S.stations[L.k]; if (L.k >= S.slots || tier < 0 || !L.st.eater) return;
+  const eatTime = D.eatTime(tier);
   L.belly = Math.max(0, L.belly - dt * 0.08); L.joy = Math.max(0, L.joy - dt); L.petCd = Math.max(0, L.petCd - dt); L.squash = Math.max(0, L.squash - dt * 1.5);
   if (L.state === 'wait') {
     L.timer += dt;
@@ -171,7 +170,7 @@ function eaten(L, tier) {
   questEvent('eat', 1); mark();
 }
 function splash(L) {
-  let n = 0; const s = D.TIERS[S.stations[L.k]].scale;
+  let n = 0; const s = D.stationScale(S.stations[L.k]);
   for (const d of dropPool) if (d.life <= 0 && n < 8) { n++; d.life = rnd(0.5, 0.9); d.m.visible = true; d.m.position.copy(wpos(SX(L.k), 0.26 * s, SZ + 0.08 * s)); d.m.position.x += rnd(-0.08, 0.08); d.v.set(rnd(-0.7, 0.7), rnd(1.4, 2.5), rnd(-0.7, 0.7)); }
 }
 
@@ -183,13 +182,13 @@ function buildRegister() {
   regPad.enter = () => { if (S.register >= 1) { const v = S.register; S.register = 0; addCash(v); sfx.cash(); popAt(wpos(REG.x, 3, REG.z), '+$' + D.fmt(v), 'big'); mark(); } };
   regPad.refresh = () => { const cap = D.registerCap(S); setLabel(regPad.label, '🧾 Encaisser', '$' + D.fmt(S.register), '#b6ffb0'); padColor(regPad, true, 0x3aa0ff); setLabel(regV.label, 'Caisse', `${D.fmt(S.register)} / ${D.fmt(cap)}`, S.register >= cap ? '#ff9c9c' : '#ffd54a', clamp(S.register / cap, 0, 1)); };
 }
-function buildFactory() {
-  D.LINES.forEach((line, i) => {
+function buildPacks() {
+  D.PACKS.forEach((pack, i) => {
     const v = machineVisual(base, i); boxes.push(v.box);
-    const pad = makePad('ln' + i, -7.4, v.z, 0.95);
-    pad.enter = () => { const L = S.lines[line.id]; if (L.owned) return; if (S.cash >= line.unlock) { S.cash -= line.unlock; L.owned = true; sfx.buy(); sfx.fanfare(); popAt(wpos(-12.6, 3, v.z), line.icon + ' ' + line.name, 'big'); mark(); refreshAll(); } else if (!pad.inside) sfx.nope(); };
-    pad.refresh = () => { const L = S.lines[line.id]; if (L.owned) { pad.g.visible = false; return; } pad.g.visible = true; setLabel(pad.label, `${line.icon} ${line.name}`, '$' + D.fmt(line.unlock), S.cash >= line.unlock ? '#b6ffb0' : '#ff9c9c'); padColor(pad, S.cash >= line.unlock); };
-    machines.push({ line, i, z: v.z, v, progress: 0, pad });
+    const pad = makePad('pk' + i, -7.4, v.z, 0.95); pad.once = true;
+    pad.enter = () => { buyPack(pack); };
+    pad.refresh = () => { padColor(pad, S.cash >= pack.cost, S.cash >= pack.cost ? 0x3aa0ff : 0); setLabel(pad.label, `${pack.icon} ${pack.name}`, '$' + D.fmt(pack.cost), S.cash >= pack.cost ? '#b6ffb0' : '#ff9c9c'); setMachineLabel(v, pack, S.cash >= pack.cost); };
+    machines.push({ pack, i, z: v.z, v, pad });
   });
 }
 function buildRebirth() {
@@ -199,7 +198,7 @@ function buildRebirth() {
     const c = D.rebirthCost(S.rebirths);
     if (S.cash < c) { if (!rebPad.inside) sfx.nope(); return; }
     if (rebPad.busy) return; rebPad.busy = true;
-    const ok = confirm(`Renaissance : tu perds ton argent, tes toilettes et tes usines, mais tu gagnes un bonus permanent de +50 % (×${(1 + 0.5 * (S.rebirths + 1)).toFixed(1)}). Continuer ?`);
+    const ok = confirm(`Renaissance : tu perds ton argent, tes toilettes débloquées et tes améliorations, mais tu gardes tous tes Flockos et tu gagnes un bonus permanent de +50 % (×${(1 + 0.5 * (S.rebirths + 1)).toFixed(1)}). Continuer ?`);
     rebPad.busy = false; if (!ok) { rebPad.inside = true; return; }
     doRebirth();
   };
@@ -209,39 +208,7 @@ function doRebirth() {
   S = D.rebirth(S); ensureQuests(); save();
   sfx.fanfare(); toast(`⭐ Renaissance n°${S.rebirths} ! Tous tes gains sont ×${(1 + 0.5 * S.rebirths).toFixed(1)}`);
   for (const L of localStations) { if (L.poop) { L.st.g.remove(L.poop); L.poop = null; } L.state = 'wait'; L.timer = 0; L.chewing = false; L.lead = 0; }
-  resetUnits(); refreshAll(); renderUpgrades(); renderQuests(); pushScore(true); sendPlot(true);
-}
-
-/* ---- unités du parc (créées par les usines, elles se baladent et rapportent) ---- */
-const units = [];
-const VISIBLE_MAX = 30, PARK = { x0: -5.5, x1: 9, z0: -3.2, z1: 8.8 };
-function unitOf(id) {
-  if (id === 'perso') { const o = new Perso(A, { scale: 0.6 }); return { upd: (dt, t, m) => o.update(dt, t, { move: m.move, wiggle: m.excited, squash: m.excited * 0.5 }), g: o.group }; }
-  if (id === 'car') { const o = new Car(A, { scale: 0.6 }); return { upd: (dt, t, m) => o.update(dt, t, { move: m.move, eat: 0, wiggle: m.excited }), g: o.group }; }
-  const o = new Dog(A, { scale: 0.7, tongues: 8 }); return { upd: (dt, t, m) => o.update(dt, t, { move: m.move, eat: 0, excited: Math.max(0.25, m.excited) }), g: o.group };
-}
-function spawnUnit(id, atBelt) {
-  const u = unitOf(id), m = machines[D.LINES.findIndex((l) => l.id === id)];
-  Object.assign(u, { id, x: atBelt ? -10.2 : rnd(PARK.x0, PARK.x1), z: atBelt ? m.z : rnd(PARK.z0, PARK.z1), wait: 0, spd: id === 'car' ? rnd(2.6, 3.4) : id === 'dog' ? rnd(3, 4.2) : rnd(1.6, 2.4), excited: 0, petCd: 0 });
-  u.tx = rnd(PARK.x0, PARK.x1); u.tz = rnd(PARK.z0, PARK.z1);
-  u.g.position.set(u.x, 0, u.z); base.add(u.g); units.push(u); return u;
-}
-function updateUnit(u, dt, t) {
-  u.excited = Math.max(0, u.excited - dt * 0.7); u.petCd = Math.max(0, u.petCd - dt);
-  let move = 0;
-  if (u.wait > 0) u.wait -= dt;
-  else {
-    const dx = u.tx - u.x, dz = u.tz - u.z, d = Math.hypot(dx, dz);
-    if (d < 0.3) { u.wait = rnd(0.4, 2.8); u.tx = rnd(PARK.x0, PARK.x1); u.tz = rnd(PARK.z0, PARK.z1); }
-    else { const sp = u.spd * (1 + u.excited * 0.6) * dt; u.x += (dx / d) * sp; u.z += (dz / d) * sp; move = 1; u.g.rotation.y = Math.atan2(dx, dz); }
-  }
-  u.g.position.set(u.x, u.excited > 0.3 ? Math.abs(Math.sin(t * 9)) * 0.25 : 0, u.z);
-  u.upd(dt, t, { move, excited: u.excited });
-}
-function resetUnits() {
-  for (const u of units) base.remove(u.g); units.length = 0;
-  let left = VISIBLE_MAX;
-  for (const l of D.LINES) { const n = Math.min(S.lines[l.id].units, Math.floor(left)); for (let i = 0; i < n; i++) spawnUnit(l.id, false); left -= n; }
+  refreshAll(); renderUpgrades(); renderQuests(); renderColl(); renderPacks(); pushScore(true); sendPlot(true);
 }
 
 /* ============ économie ============ */
@@ -330,27 +297,19 @@ function collide(r) {
 
 /* ---------- interactions : E pousse un caca, F câline le perso ou une unité ---------- */
 const localPos = () => toLocal(XF, player.x, player.z);
-function nearestUnit() { const [lx, lz] = localPos(); let best = null, bd = 2.6; for (const u of units) { const d = Math.hypot(u.x - lx, u.z - lz); if (d < bd) { bd = d; best = u; } } return best; }
-function nearestStation() { const [lx, lz] = localPos(); let best = null, bd = 3; for (const L of localStations) { if (S.stations[L.k] < 0) continue; const d = Math.hypot(SX(L.k) + 0.5 - lx, SZ + 0.8 - lz); if (d < bd) { bd = d; best = L; } } return best; }
+function nearestStation() { const [lx, lz] = localPos(); let best = null, bd = 3; for (const L of localStations) { if (L.k >= S.slots || S.stations[L.k] < 0) continue; const d = Math.hypot(SX(L.k) + 0.5 - lx, SZ + 0.8 - lz); if (d < bd) { bd = d; best = L; } } return best; }
 function interact(kind) {
-  ac(); if (!$('nameModal').hidden || !localStations) return;
+  ac(); if (!$('nameModal').hidden || !$('gateModal').hidden || !$('reveal').hidden || !localStations) return;
   if (kind === 'poop') {
     const L = nearestStation();
     if (L && L.state === 'wait') { dropPoop(L, true); return; }
     return interact('pet');
   }
-  const u = nearestUnit(), L = nearestStation();
-  const du = u ? 1 : 99, dl = L ? 1 : 99;
-  if (L && L.petCd <= 0 && (!u || dl <= du)) {
+  const L = nearestStation();
+  if (L && L.petCd <= 0) {
     L.petCd = 5; L.joy = 20; L.squash = 1;
     const tip = Math.max(1, Math.round(D.poopValue(S, S.stations[L.k]) * 3 * (1 + 0.5 * S.up.hands))); addCash(tip); S.stats.pets++; mark();
     popAt(wpos(SX(L.k) + 0.4, 2.6, SZ + 0.4), '💖 +' + D.fmt(tip), 'heart'); sfx.happy(); questEvent('pet', 1); return;
-  }
-  if (u && u.petCd <= 0) {
-    u.petCd = 8; u.excited = 1.2; u.wait = 0.8;
-    const tip = Math.max(1, Math.round(D.petTip(S, u.id))); addCash(tip); S.stats.pets++; mark();
-    popAt(wpos(u.x, 1.6, u.z), '💖 +' + D.fmt(tip), 'heart'); sfx.happy(); if (u.id === 'dog') sfx.bark();
-    questEvent('pet', 1); return;
   }
   sfx.nope();
 }
@@ -400,7 +359,7 @@ function updateRemotePlot(r, name, plot) {
 }
 function removeRemote(id) { const r = remotes.get(id); if (!r) return; r.rp.dispose(); r.av.dispose(); remotes.delete(id); renderRoom(); }
 function setSlot(slot) { XF = slotXf(slot); applyXf(); spawnPlayer(); }
-function summary() { return { st: S.stations, ln: D.LINES.map((l) => [S.lines[l.id].owned ? 1 : 0, S.lines[l.id].units]), e: Math.floor(S.lifetime), r: S.rebirths, pet: S.up.pet ? 1 : 0, k: S.look }; }
+function summary() { return { st: S.stations.map((v, k) => (k >= S.slots ? -2 : v)), c: D.collectionCount(S), e: Math.floor(S.lifetime), r: S.rebirths, pet: S.up.pet ? 1 : 0, k: S.look }; }
 let lastSum = '';
 function sendPlot(force) { if (!lobby.connected) return; const s = JSON.stringify([S.name, summary()]); if (!force && s === lastSum) return; lastSum = s; lobby.plot(S.name, summary()); }
 const lobby = createLobby({
@@ -418,7 +377,7 @@ const lobby = createLobby({
   onPos(a) { const r = remotes.get(a[0]); if (r) { r.av.tx = a[1]; r.av.tz = a[2]; r.av.th = a[3]; r.av.mv = a[4]; } },
   onPlot(p) { const r = remotes.get(p.id); if (r) updateRemotePlot(r, p.name, p.plot); else if (p.id !== room.id) addRemote(p); },
   onEmote(id, e) { const r = remotes.get(id); if (r) { r.av.say(e); sfx.pop(); } },
-  onError(m) { $('modalErr').textContent = m; if ($('nameModal').hidden && !room.online) { $('nameModal').hidden = false; } else toast(m); },
+  onError(m) { if (/accès/i.test(m)) { accessKey = ''; try { localStorage.removeItem(ACCESS_KEY); } catch { /* ignore */ } showGate('Le code d’accès a changé : entre-le à nouveau.'); return; } $('modalErr').textContent = m; if ($('nameModal').hidden && !room.online) { $('nameModal').hidden = false; } else toast(m); },
   onState(s) { if (s === 'offline' && room.online) toast('📡 Connexion perdue, reconnexion…'); if (s === 'online' && room.online) toast('✅ Reconnecté'); },
 });
 function emote(i) { player.emo && player.g.remove(player.emo); player.emo = emoteSprite(EMOTES[i]); player.emo.position.y = 2.95; player.g.add(player.emo); player.emoT = 3; sfx.pop(); lobby.emote(i); }
@@ -435,7 +394,7 @@ function updateRoomBtn() {
   b.hidden = false; b.textContent = `👥 Salon ${room.code} · ${remotes.size + 1}/${room.max}`;
 }
 $('roomTxt').addEventListener('click', () => { setDrawer(true); openTab('room'); });
-let tab = 'up';
+let tab = 'packs';
 function renderUpgrades() {
   const ul = $('upList'); ul.innerHTML = '';
   for (const u of D.UPGRADES) {
@@ -478,10 +437,103 @@ function renderRoom() {
   $('inviteBtn').hidden = !room.online; $('leaveBtn').hidden = !room.online;
   $('roomNote').textContent = room.online ? 'Partage le lien : jusqu’à 12 amis dans le même salon, chacun avec sa base autour de la statue.' : 'Relance le jeu et choisis « Jouer en ligne » pour retrouver d’autres joueurs.';
 }
+
+/* ============ packs, collection et ouverture ============ */
+const oddsText = (pack) => { const w = pack.odds.map((o, r) => o * (1 + 0.25 * S.up.luck * r)), tot = w.reduce((a, b) => a + b, 0); return w.map((x, r) => (x > 0 ? D.RARITIES[r].name + ' ' + (x / tot * 100 < 10 ? (x / tot * 100).toFixed(1) : Math.round(x / tot * 100)) + ' %' : '')).filter(Boolean).join(' · '); };
+function fmtTime(ms) { const s = Math.ceil(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+function updateGift() {
+  const b = $('giftBtn'); if (!b) return; const ready = D.freePackReady(S);
+  const txt = ready ? '🎁 Gratuit !' : '🎁 ' + fmtTime(D.freePackIn(S));
+  if (b.textContent !== txt) b.textContent = txt; b.classList.toggle('ready', ready);
+}
+$('giftBtn').addEventListener('click', () => { if (D.freePackReady(S)) buyPack(D.PACKS[0], true); else { setDrawer(true); openTab('packs'); } });
+function renderPacks() {
+  const ul = $('packList'); if (!ul) return; ul.innerHTML = '';
+  const mk = (pack, free) => {
+    const li = document.createElement('li'), b = document.createElement('button'); b.type = 'button';
+    const ready = free ? D.freePackReady(S) : S.cash >= pack.cost; b.disabled = !ready;
+    b.innerHTML = '<span class="ico"></span><span class="nm"></span><span class="pr"></span><span class="ds"></span>';
+    b.querySelector('.ico').textContent = pack.icon;
+    b.querySelector('.nm').textContent = free ? 'Pack Bois gratuit' : pack.name;
+    b.querySelector('.pr').textContent = free ? (ready ? 'GRATUIT' : fmtTime(D.freePackIn(S))) : '$' + D.fmt(pack.cost);
+    b.querySelector('.ds').textContent = pack.blurb + ' ' + oddsText(pack);
+    b.addEventListener('click', () => buyPack(pack, free)); li.appendChild(b); ul.appendChild(li);
+  };
+  mk(D.PACKS[0], true); for (const p of D.PACKS) mk(p, false);
+  $('packNote').textContent = `Un pack gratuit toutes les 4 minutes. Ouvre des packs pour trouver des Flockos de toutes les couleurs : plus ils sont rares, plus ils rapportent. Packs ouverts : ${S.stats.opened}.`;
+}
+function renderColl() {
+  const grid = $('collGrid'); if (!grid) return; grid.innerHTML = '';
+  const n = D.collectionCount(S);
+  $('collInfo').textContent = `Collection ${n}/${D.NV} · bonus +${Math.round(n * 4)} % de gains`;
+  D.VARIANTS.forEach((v, i) => {
+    const R = D.RARITIES[v.rar], have = S.inv[i] > 0, placed = D.placedCount(S, i), sell = D.sellable(S, i);
+    const c = document.createElement('div'); c.className = 'cc' + (have ? '' : ' lock'); c.style.setProperty('--rc', R.color);
+    const img = document.createElement('div'); img.className = 'im';
+    if (have && shots[i]) { const im = document.createElement('img'); im.src = shots[i]; im.alt = v.name; img.appendChild(im); } else img.textContent = have ? v.icon : '?';
+    const nm = document.createElement('b'); nm.textContent = have ? v.name : '???';
+    const sub = document.createElement('small'); sub.textContent = have ? `${R.name} · ×${D.fmt(v.mult)}` : R.name;
+    c.append(img, nm, sub);
+    if (have) {
+      const cnt = document.createElement('span'); cnt.className = 'ct'; cnt.textContent = '×' + S.inv[i] + (placed ? ' · 🚽' + placed : ''); c.appendChild(cnt);
+      const row = document.createElement('div'); row.className = 'rw';
+      const pb = document.createElement('button'); pb.type = 'button'; pb.textContent = 'Placer'; pb.disabled = S.inv[i] <= placed; pb.addEventListener('click', () => placeVariant(i)); row.appendChild(pb);
+      if (sell > 0) { const sb = document.createElement('button'); sb.type = 'button'; sb.className = 'sl'; sb.textContent = `Vendre +$${D.fmt(sell * D.sellValue(i))}`; sb.title = `Vendre ${sell} doublon${sell > 1 ? 's' : ''}`; sb.addEventListener('click', () => sellVariant(i)); row.appendChild(sb); }
+      c.appendChild(row);
+    }
+    grid.appendChild(c);
+  });
+}
+function placeVariant(i) {
+  const k = D.equip(S, i);
+  if (k < 0) { sfx.nope(); toast('Toutes tes toilettes ont déjà de meilleurs Flockos.'); return; }
+  sfx.buy(); mark(); refreshAll(); renderColl(); sendPlot(true); toast(`${D.VARIANTS[i].icon} ${D.VARIANTS[i].name} placé sur la toilette n°${k + 1}`);
+}
+function sellVariant(i) {
+  const n = D.sellable(S, i); if (n <= 0) return; const v = n * D.sellValue(i);
+  S.inv[i] -= n; addCash(v); sfx.cash(); mark(); refreshAll(); renderColl(); toast(`💰 ${n} doublon${n > 1 ? 's' : ''} vendu${n > 1 ? 's' : ''} : +$${D.fmt(v)}`);
+}
+$('autoEquip').addEventListener('click', () => { D.autoEquip(S); sfx.buy(); mark(); refreshAll(); renderColl(); sendPlot(true); toast('🚽 Tes meilleurs Flockos sont en place !'); });
+
+let revT = 0, revLast = null;
+function buyPack(pack, free) {
+  ac(); if (!$('nameModal').hidden || !$('gateModal').hidden || !$('reveal').hidden) return;
+  if (free && !D.freePackReady(S)) { sfx.nope(); return; }
+  const res = D.openPack(S, pack, { free }); if (!res) { sfx.nope(); toast(`Pas assez d’argent pour le ${pack.name}.`); return; }
+  if (free) S.freeAt = Date.now() + D.FREE_EVERY;
+  const placed = D.equip(S, res.v); mark(); questEvent('open', 1);
+  revLast = { pack, free: false };
+  showReveal(pack, res, placed); refreshAll(); renderColl(); renderPacks(); sendPlot(true);
+}
+function showReveal(pack, res, placed) {
+  const v = D.VARIANTS[res.v], R = D.RARITIES[v.rar], el = $('reveal'), card = $('revCard'), pk = $('revPack');
+  el.hidden = false; card.hidden = true; pk.hidden = false; pk.textContent = pack.icon; pk.className = 'shake'; el.style.setProperty('--rc', R.color); el.dataset.rar = String(v.rar);
+  $('revBg').className = 'bg r' + v.rar;
+  const fast = matchMedia('(prefers-reduced-motion: reduce)').matches, delay = fast ? 200 : v.rar >= 3 ? 1700 : 1100;
+  for (let i = 0; i < 6; i++) { noise({ t: 0.05, v: 0.12, fc: 600 + i * 150, q: 2, delay: i * 0.17 }); tone({ f: 200 + i * 70, t: 0.08, type: 'square', v: 0.03, delay: i * 0.17 }); }
+  const show = () => {
+    clearTimeout(revT); pk.hidden = true; card.hidden = false;
+    $('revImg').src = shots[res.v] || ''; $('revImg').hidden = !shots[res.v]; $('revIco').textContent = shots[res.v] ? '' : v.icon;
+    const rn = $('revRar'); rn.textContent = R.name.toUpperCase(); rn.style.color = R.color;
+    $('revName').textContent = v.name; $('revMult').textContent = `×${D.fmt(v.mult)} de gains par caca`;
+    $('revNew').hidden = !res.isNew;
+    $('revPlaced').textContent = placed >= 0 ? `🚽 Placé sur la toilette n°${placed + 1}` : (D.placedCount(S, res.v) < S.inv[res.v] ? 'Toutes tes toilettes ont de meilleurs Flockos : vends-le ou garde-le.' : '');
+    $('revAgain').hidden = false; $('revAgain').disabled = S.cash < pack.cost; $('revAgain').textContent = `Encore · $${D.fmt(pack.cost)}`;
+    $('revCard').dataset.rar = String(v.rar);
+    revLast = { pack, v: res.v };
+    if (v.rar >= 3) sfx.fanfare(); else if (v.rar >= 1) sfx.buy(); else sfx.coin();
+    if (v.rar >= 4) toast(`🎉 ${R.name.toUpperCase()} : ${v.name} !`);
+  };
+  clearTimeout(revT); revT = setTimeout(show, delay); revLast = { pack, show };
+}
+$('revPack').addEventListener('click', () => { if (revLast?.show) revLast.show(); });
+$('revOk').addEventListener('click', () => { $('reveal').hidden = true; refreshAll(); });
+$('revAgain').addEventListener('click', () => { const p = revLast?.pack; $('reveal').hidden = true; if (p) buyPack(p, false); });
+
 function openTab(t) {
   tab = t; for (const b of document.querySelectorAll('.tabs [role=tab]')) b.setAttribute('aria-selected', String(b.dataset.tab === t));
   for (const s of document.querySelectorAll('.drawer section')) s.hidden = s.dataset.pane !== t;
-  if (t === 'up') renderUpgrades(); if (t === 'quests') renderQuests(); if (t === 'opts') renderOpts(); if (t === 'board') loadBoard(); if (t === 'room') renderRoom();
+  if (t === 'packs') renderPacks(); if (t === 'coll') renderColl(); if (t === 'up') renderUpgrades(); if (t === 'quests') renderQuests(); if (t === 'opts') renderOpts(); if (t === 'board') loadBoard(); if (t === 'room') renderRoom();
 }
 function setDrawer(open) { $('drawer').hidden = !open; $('menuBtn').setAttribute('aria-expanded', String(open)); if (open) openTab(tab); }
 $('menuBtn').addEventListener('click', () => setDrawer($('drawer').hidden));
@@ -504,13 +556,33 @@ $('leaveBtn').addEventListener('click', () => { lobby.leave(); room.online = fal
 function cleanName(n) { return String(n || '').replace(/[\u0000-\u001f<>&"'`\\]/g, '').trim().slice(0, 16); }
 function setName(n) { n = cleanName(n); if (n.length < 2) { toast('Pseudo trop court (2 caractères minimum).'); return false; } S.name = n; mark(); save(); pushScore(true); if (player.g) buildPlayer(); renderRoom(); return true; }
 $('nameSave').addEventListener('click', () => { if (setName($('nameInput').value)) { toast('Pseudo enregistré ✓'); sendPlot(true); } });
+let accessKey = ''; try { accessKey = localStorage.getItem(ACCESS_KEY) || ''; } catch { /* ignore */ }
+async function checkAccess(body) {
+  try {
+    const r = await fetch('/api/tycoon/access', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    const j = await r.json().catch(() => ({}));
+    if (r.ok && j.ok) return { ok: true, key: j.key };
+    return { ok: false, denied: r.status === 403 || r.status === 429, error: j.error || 'Code incorrect.' };
+  } catch { return { ok: false, net: true, error: 'Serveur injoignable, réessaie.' }; }
+}
+function showGate(msg) { $('nameModal').hidden = true; $('gateModal').hidden = false; $('gateErr').textContent = msg || ''; setTimeout(() => $('gateCode').focus(), 50); }
+$('gateForm').addEventListener('submit', async (e) => {
+  e.preventDefault(); const code = $('gateCode').value.trim(); if (!code) return;
+  $('gateErr').textContent = 'Vérification…';
+  const r = await checkAccess({ code });
+  if (!r.ok) { $('gateErr').textContent = r.error; $('gateCode').select(); sfx.nope(); return; }
+  accessKey = r.key; try { localStorage.setItem(ACCESS_KEY, accessKey); } catch { /* ignore */ }
+  $('gateModal').hidden = true; $('nameModal').hidden = false; sfx.fanfare();
+  const inv = (new URLSearchParams(location.search).get('salon') || '').toUpperCase(); if (/^[A-Z0-9]{4,6}$/.test(inv)) $('codeIn').value = inv;
+});
 function start(mode, code) {
+  if (!accessKey) { showGate('Entre le code pour jouer.'); return; }
   const n = cleanName($('nameFirst').value); if (n.length < 2) { $('modalErr').textContent = 'Choisis un pseudo (2 caractères minimum).'; $('nameFirst').focus(); return; }
   setName(n); $('modalErr').textContent = '';
   if (mode === 'solo') { room.online = false; setSlot(0); $('nameModal').hidden = true; updateRoomBtn(); renderRoom(); return; }
   if (mode === 'code' && !/^[A-Za-z0-9]{4,6}$/.test(code || '')) { $('modalErr').textContent = 'Le code fait 4 à 6 lettres ou chiffres.'; return; }
   $('modalErr').textContent = 'Connexion…';
-  lobby.join({ name: S.name, mode, code: (code || '').toUpperCase(), plot: summary() });
+  lobby.join({ key: accessKey, name: S.name, mode, code: (code || '').toUpperCase(), plot: summary() });
   setTimeout(() => { if (!room.online && $('modalErr').textContent === 'Connexion…') $('modalErr').textContent = 'Serveur injoignable pour le moment. Tu peux jouer solo.'; }, 7000);
 }
 $('goAuto').addEventListener('click', () => start('auto'));
@@ -524,7 +596,7 @@ let boardBusy = false, lastBoard = 0;
 async function loadBoard() {
   if (boardBusy) return; boardBusy = true; $('boardNote').textContent = 'Chargement…';
   try {
-    if (S.name) await submitScore(S, D.totalUnits(S)).catch(() => {});
+    if (S.name) await submitScore(S, D.collectionCount(S)).catch(() => {});
     const r = await fetchBoard(50), ol = $('boardList'); ol.innerHTML = '';
     for (const p of r.list) {
       const li = document.createElement('li'); if (p.me) li.className = 'me';
@@ -542,17 +614,19 @@ let lastSent = -1;
 async function pushScore(force) {
   if (!S.name) return; const life = Math.floor(S.lifetime);
   if (!force && life === lastSent) return; lastSent = life;
-  try { await submitScore(S, D.totalUnits(S)); } catch { lastSent = -1; }
+  try { await submitScore(S, D.collectionCount(S)); } catch { lastSent = -1; }
 }
 setInterval(() => { pushScore(false); if (!$('drawer').hidden && tab === 'board' && performance.now() - lastBoard > 18000) loadBoard(); }, 20000);
 
 function refreshAll() {
   if (!localStations) return;
   for (const L of localStations) { syncStation(L); L.pad.refresh(); }
-  for (const m of machines) m.pad.refresh();
-  regPad.refresh(); rebPad.refresh(); updateHud(); refreshShop();
+  for (const mc of machines) mc.pad.refresh();
+  regPad.refresh(); rebPad.refresh(); updateHud(); refreshShop(); updateGift();
 }
-function refreshShop() { if (!$('drawer').hidden && tab === 'up') for (const [i, b] of [...document.querySelectorAll('#upList button')].entries()) { const u = D.UPGRADES[i], lvl = S.up[u.id]; b.disabled = lvl >= u.max || S.cash < D.upgradeCost(u, lvl); } }
+function refreshShop() {
+  if (!$('drawer').hidden && tab === 'packs') [...document.querySelectorAll('#packList button')].forEach((b, i) => { const free = i === 0, pack = free ? D.PACKS[0] : D.PACKS[i - 1], ready = free ? D.freePackReady(S) : S.cash >= pack.cost; b.disabled = !ready; if (free) b.querySelector('.pr').textContent = ready ? 'GRATUIT' : fmtTime(D.freePackIn(S)); });
+  if (!$('drawer').hidden && tab === 'up') for (const [i, b] of [...document.querySelectorAll('#upList button')].entries()) { const u = D.UPGRADES[i], lvl = S.up[u.id]; b.disabled = lvl >= u.max || S.cash < D.upgradeCost(u, lvl); } }
 
 /* ============ caca doré ============ */
 let goldPoop = null, goldT = rnd(40, 70);
@@ -562,7 +636,7 @@ function spawnGolden() {
 }
 
 /* ============ boucle ============ */
-let hudT = 0, refT = 0, ctxT = 0, prodT = 0, posT = 0, plotT = 0, lastPosSent = '';
+let hudT = 0, refT = 0, ctxT = 0, posT = 0, plotT = 0, lastPosSent = '';
 let last = performance.now(), fpsAcc = 0, fpsN = 0, fpsLow = 0, warm = 0;
 const frustum = new THREE.Frustum(), projM = new THREE.Matrix4(), sph = new THREE.Sphere(new THREE.Vector3(), 26);
 function frame(now) {
@@ -595,23 +669,14 @@ function frame(now) {
     if (!pad.g.visible) { pad.inside = false; continue; }
     const inside = Math.abs(lx - pad.x) < pad.r && Math.abs(lz - pad.z) < pad.r;
     pad.tick -= dt;
-    if (inside && pad.tick <= 0) { pad.enter(); pad.tick = pad.id === 'reg' ? 0.5 : 0.35; }
+    if (pad.once) { if (inside && !pad.inside) pad.enter(); }
+    else if (inside && pad.tick <= 0) { pad.enter(); pad.tick = pad.id === 'reg' ? 0.5 : 0.35; }
     pad.inside = inside; pad.disc.position.y = 0.07 - (inside ? 0.03 : 0);
   }
 
-  // ta base : stations, usines, unités
+  // ta base : stations et distributeurs de packs
   for (const L of localStations) stationUpdate(L, dt, t);
-  prodT += dt;
-  for (const m of machines) {
-    const Ls = S.lines[m.line.id], owned = Ls.owned, full = D.totalUnits(S) >= D.parkCap(S);
-    if (owned && !full) { m.progress += dt / D.lineInterval(S, m.line); if (m.progress >= 1) { m.progress = 0; Ls.units++; S.stats.produced++; if (units.length < VISIBLE_MAX) spawnUnit(m.line.id, true); sfx.coin(); questEvent('produce', 1); mark(); refreshAll(); } }
-    m.v.belt.material.map.offset.x -= owned && !full ? dt * 0.8 : 0;
-    if (prodT > 0.25) setMachineLabel(m.v, m.line, owned, full, Ls.units, m.progress);
-  }
-  if (prodT > 0.25) prodT = 0;
-  for (const u of units) updateUnit(u, dt, t);
-  const unitIncome = D.LINES.reduce((n, l) => n + S.lines[l.id].units * D.unitRate(S, l.id), 0) * dt;
-  if (unitIncome > 0) { if (S.up.magnet) addCash(unitIncome); else addRegister(unitIncome); }
+  for (const mc of machines) { mc.v.gift.rotation.y += dt * 1.3; mc.v.gift.position.y = 2.2 + Math.sin(t * 2 + mc.i) * 0.08; }
   regV.coin.rotation.z += dt * 2; rebV.trophy.rotation.y += dt * 1.5;
 
   if (goldPoop) {
@@ -647,11 +712,11 @@ function frame(now) {
   // interface
   hudT += dt; refT += dt; ctxT += dt;
   if (hudT > 0.15) { hudT = 0; updateHud(); regPad.refresh(); }
-  if (refT > 0.4) { refT = 0; for (const L of localStations) L.pad.refresh(); for (const m of machines) m.pad.refresh(); rebPad.refresh(); refreshShop(); if (!$('drawer').hidden && tab === 'room') renderRoom(); }
+  if (refT > 0.4) { refT = 0; for (const L of localStations) L.pad.refresh(); for (const mc of machines) mc.pad.refresh(); rebPad.refresh(); refreshShop(); updateGift(); if (!$('drawer').hidden && tab === 'room') renderRoom(); }
   if (ctxT > 0.12) {
-    ctxT = 0; const u = nearestUnit(), L = nearestStation(), c = $('ctx'), parts = [];
+    ctxT = 0; const L = nearestStation(), c = $('ctx'), parts = [];
     if (L && L.state === 'wait') parts.push((touchUI ? '' : 'E · ') + 'Pousser un caca ⚡');
-    if ((L && L.petCd <= 0) || (u && u.petCd <= 0)) parts.push((touchUI ? '' : 'F · ') + 'Câliner 💖');
+    if (L && L.petCd <= 0) parts.push((touchUI ? '' : 'F · ') + 'Câliner Flocko 💖');
     const txt = parts.join('   ');
     if (txt) { if (c.textContent !== txt) c.textContent = txt; c.hidden = false; } else c.hidden = true;
   }
@@ -680,19 +745,20 @@ addEventListener('resize', resize);
   for (let i = 0; i < 30; i++) { const m = new THREE.Mesh(dg, dm); m.visible = false; scene.add(m); dropPool.push({ m, v: new THREE.Vector3(), life: 0 }); }
   hubObj = buildHub(scene, A, portrait, { shadow: Q.level !== 'low' });
   applyXf(); plotShell(base, portrait);
-  buildStations(); buildRegister(); buildFactory(); buildRebirth();
-  { const l = makeLabel(8, 2.6); l.position.set(0, 6.4, -PZ - 0.6); base.add(l); setLabel(l, '💩 TA BASE', 'Toilettes Tycoon', '#ffd54a'); }
-  ensureQuests(); resetUnits(); buildPlayer(); spawnPlayer(); refreshAll(); renderUpgrades(); renderQuests(); renderRoom(); qualBtnText(); $('muteBtn').textContent = S.mute ? '🔇' : '🔊';
+  buildStations(); buildRegister(); buildPacks(); buildRebirth();
+  { const l = makeLabel(8, 2.6); l.position.set(0, 6.4, -PZ - 0.6); base.add(l); setLabel(l, '📦 TA BASE', 'Flocko Packs', '#ffd54a'); }
+  try { shots = makeVariantShots(renderer, A, D.VARIANTS); } catch (e) { console.warn('shots', e); shots = []; }
+  ensureQuests(); buildPlayer(); spawnPlayer(); refreshAll(); renderUpgrades(); renderQuests(); renderRoom(); renderPacks(); renderColl(); updateGift(); qualBtnText(); $('muteBtn').textContent = S.mute ? '🔇' : '🔊';
   const away = Math.min(7200, (Date.now() - S.lastSeen) / 1000);
   if (away > 90) { const g = Math.floor(D.incomePerSec(S) * away * 0.5); if (g > 0) { if (S.up.magnet) addCash(g); else addRegister(g); toast(`💤 Pendant ton absence : +$${D.fmt(g)}${S.up.magnet ? '' : ' dans la caisse'}`); } }
   for (const L of localStations) L.timer = rnd(0, 1.5);
-  // écran d'entrée (un lien ?salon=CODE rejoint directement le salon d'un ami)
+  // écran d'entrée : code d'accès d'abord, puis pseudo (un lien ?salon=CODE rejoint directement le salon d'un ami)
   const invited = (new URLSearchParams(location.search).get('salon') || '').toUpperCase();
   $('nameFirst').value = S.name || 'Joueur' + Math.floor(rnd(1000, 9999));
   if (/^[A-Z0-9]{4,6}$/.test(invited)) $('codeIn').value = invited;
-  $('nameModal').hidden = false;
-  if (S.name && /^[A-Z0-9]{4,6}$/.test(invited)) start('code', invited); else pushScore(true);
+  if (accessKey) { const r = await checkAccess({ key: accessKey }); if (!r.ok && r.denied) { accessKey = ''; try { localStorage.removeItem(ACCESS_KEY); } catch { /* ignore */ } } }
+  if (!accessKey) showGate(); else { $('nameModal').hidden = false; if (S.name && /^[A-Z0-9]{4,6}$/.test(invited)) start('code', invited); else pushScore(true); }
   $('loading').classList.add('done'); setTimeout(() => $('loading').remove(), 600);
   last = performance.now(); requestAnimationFrame(frame);
-  if (location.search.includes('debug')) window.__t = { get S() { return S; }, D, player, cam, units, remotes, room, get stations() { return localStations; }, pads, give(n) { addCash(n); refreshAll(); }, tp(x, z) { player.x = x; player.z = z; }, interact, openTab, setDrawer, buyUpgrade, spawnUnit, refreshAll, resetUnits, doRebirth, scene, camera, spawnGolden, XF: () => XF, start, lobby, emote, Q, applyQuality };
+  if (location.search.includes('debug')) window.__t = { get S() { return S; }, D, player, cam, remotes, room, get stations() { return localStations; }, pads, give(n) { addCash(n); refreshAll(); }, tp(x, z) { player.x = x; player.z = z; }, interact, openTab, setDrawer, buyUpgrade, buyPack, refreshAll, doRebirth, scene, camera, spawnGolden, XF: () => XF, start, lobby, emote, Q, applyQuality };
 }());

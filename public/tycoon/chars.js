@@ -71,13 +71,14 @@ export async function loadAssets() {
 
 /* ---------- le perso ---------- */
 export class Perso {
-  constructor(A, { scale = 1, gold = false, rainbow = false, tint = 0, shadow = false } = {}) {
+  constructor(A, { scale = 1, gold = false, rainbow = false, tint = 0, glow = 0, shadow = false } = {}) {
     this.rainbow = rainbow;
     this.U = Object.fromEntries(['Bend', 'Neck', 'Yaw', 'Crouch', 'Belly', 'Squash', 'Tilt', 'Walk', 'WalkAmp'].map((k) => ['u' + k, { value: 0 }]));
     const m = A.persoMat.clone(); m.roughness = 0.8; m.metalness = 0;
-    if (tint) { m.color.set(tint); m.emissive = new THREE.Color(0x2a0606); }
+    if (tint) { m.color.set(tint); m.emissive = new THREE.Color(tint).multiplyScalar(0.1); }
+    if (glow) m.emissive = new THREE.Color(glow);
     if (rainbow) { m.emissive = new THREE.Color(0x222222); m.emissiveIntensity = 1; }
-    if (gold) { m.color.set(0xffe27a); m.metalness = 0.7; m.roughness = 0.3; m.emissive = new THREE.Color(0x4a3200); }
+    if (gold) { m.color.set(0xffd75a); m.metalness = 0.35; m.roughness = 0.35; m.emissive = new THREE.Color(0x6b4a00); }
     injectDeform(m, this.U, true);
     this.mesh = new THREE.Mesh(A.persoGeo, m);
     this.mesh.frustumCulled = false; this.mesh.castShadow = shadow;
@@ -91,7 +92,7 @@ export class Perso {
     const mv = m.move || 0, eatT = m.eat || 0;
     this.walk += dt * (6 + 8 * mv); this.e += (eatT - this.e) * (1 - Math.exp(-12 * dt));
     this.chew += dt * 24;
-    if (this.rainbow) { const m = this.mesh.material; m.emissive.setHSL((t * 0.25) % 1, 0.9, 0.28); m.color.setHSL(((t * 0.25) + 0.5) % 1, 0.35, 0.82); }
+    if (this.rainbow) { const m = this.mesh.material; m.emissive.setHSL((t * 0.25) % 1, 0.9, 0.28); m.color.setHSL(((t * 0.25) + 0.5) % 1, 0.65, 0.78); }
     const e = this.e;
     this.set({
       walk: this.walk, walkAmp: 0.75 * mv,
@@ -158,16 +159,17 @@ export class Dog {
 
 /* ---------- la voiture-perso : le perso lui-même au volant d'un kart à sa gueule, qui mange comme les autres ---------- */
 export class Car {
-  constructor(A, { scale = 1, shadow = false, gold = false } = {}) {
+  constructor(A, { scale = 1, shadow = false, gold = false, rainbow = false, tint = 0, glow = 0 } = {}) {
+    this.rainbow = rainbow;
     const g = (this.group = new THREE.Group()), mk = (geo, mat, s, p, parent = g) => { const m = new THREE.Mesh(geo, mat); m.scale.set(...s); m.position.set(...p); m.castShadow = shadow; parent.add(m); return m; };
     this.body = new THREE.Group(); g.add(this.body);
-    const paint = new THREE.MeshStandardMaterial({ map: gold ? null : A.collage, color: gold ? 0xffc83a : 0xffd0e8, roughness: 0.3, metalness: gold ? 0.9 : 0.25 });
+    const paint = this.paint = new THREE.MeshStandardMaterial({ map: gold || rainbow ? null : A.collage, color: gold ? 0xffc83a : rainbow ? 0xff7aa8 : 0xffd0e8, roughness: 0.3, metalness: gold ? 0.6 : 0.25, emissive: gold ? 0x4a3200 : 0x000000 });
     mk(A.box, paint, [1.15, 0.28, 1.6], [0, 0.42, 0.1], this.body);                                   // châssis
     mk(A.box, new THREE.MeshStandardMaterial({ color: 0xe5484d, roughness: 0.35 }), [1.2, 0.12, 0.4], [0, 0.62, 0.78], this.body);   // capot
     mk(A.box, new THREE.MeshStandardMaterial({ color: 0x222222, roughness: 0.5 }), [1.25, 0.12, 0.16], [0, 0.4, 0.95], this.body);  // pare-chocs
     for (const s of [-1, 1]) mk(A.sph, new THREE.MeshStandardMaterial({ color: 0xfff2a0, emissive: 0xffd24a, emissiveIntensity: 1.2 }), [0.15, 0.11, 0.07], [s * 0.42, 0.66, 0.97], this.body);
     mk(A.box, new THREE.MeshStandardMaterial({ color: 0x1b1b1b, roughness: 0.5 }), [0.5, 0.06, 0.06], [0, 1.12, 0.56], this.body);   // volant
-    this.perso = new Perso(A, { shadow, gold });
+    this.perso = new Perso(A, { shadow, gold, rainbow, tint, glow });
     this.perso.group.position.set(0, 0.54, 0.12); this.perso.group.scale.setScalar(0.9); this.body.add(this.perso.group);
     this.wheels = [];
     for (const [x, z] of [[-0.66, 0.6], [0.66, 0.6], [-0.66, -0.45], [0.66, -0.45]]) {
@@ -180,11 +182,12 @@ export class Car {
   }
   /** m = { move, eat, chewing, wiggle } */
   update(dt, t, m) {
-    this.e += (m.eat - this.e) * (1 - Math.exp(-10 * dt));
-    this.roll += dt * (3 + 14 * m.move);
+    if (this.rainbow) this.paint.color.setHSL((t * 0.25) % 1, 0.85, 0.6);
+    this.e += ((m.eat || 0) - this.e) * (1 - Math.exp(-10 * dt));
+    this.roll += dt * (3 + 14 * (m.move || 0));
     this.wheels.forEach((w) => { w.children.forEach((c) => { c.rotation.x = this.roll; }); });
-    this.perso.update(dt, t, { move: 0, eat: Math.min(1, 0.25 + this.e * 0.8), chewing: m.chewing, wiggle: (m.wiggle || 0) + m.move * 0.5 });
-    this.body.rotation.x = 0.12 * this.e + Math.sin(t * 9) * 0.015 * m.move; this.body.position.y = Math.abs(Math.sin(t * 12)) * 0.04 * m.move;
+    this.perso.update(dt, t, { move: 0, eat: Math.min(1, 0.25 + this.e * 0.8), chewing: m.chewing, wiggle: (m.wiggle || 0) + (m.move || 0) * 0.5 });
+    this.body.rotation.x = 0.12 * this.e + Math.sin(t * 9) * 0.015 * (m.move || 0); this.body.position.y = Math.abs(Math.sin(t * 12)) * 0.04 * (m.move || 0);
   }
 }
 
@@ -263,4 +266,33 @@ export function makePortrait(renderer, A) {
   const prev = renderer.getRenderTarget(); renderer.setRenderTarget(rt); renderer.render(sc, cam); renderer.setRenderTarget(prev);
   rt.texture.colorSpace = THREE.SRGBColorSpace;
   return rt.texture;
+}
+
+
+/* ---------- cartes de collection : chaque variante est « photographiée » une fois (fond transparent) et réutilisée dans l'interface ---------- */
+export function makeVariantShots(renderer, A, variants, w = 168, h = 224) {
+  const rt = new THREE.WebGLRenderTarget(w, h, { colorSpace: THREE.SRGBColorSpace, samples: 4 });
+  const sc = new THREE.Scene();
+  sc.add(new THREE.HemisphereLight(0xffffff, 0x8a7a6a, 1.5)); const d = new THREE.DirectionalLight(0xffffff, 2.4); d.position.set(1.5, 3, 4); sc.add(d);
+  const cam = new THREE.PerspectiveCamera(28, w / h, 0.5, 30);
+  const prev = renderer.getRenderTarget(), pc = renderer.getClearColor(new THREE.Color()), pa = renderer.getClearAlpha();
+  const buf = new Uint8Array(w * h * 4), out = [];
+  renderer.setClearColor(0x000000, 0);
+  for (const v of variants) {
+    const L = v.look || {}, sc1 = L.scale || 1;
+    const o = L.car ? new Car(A, { gold: L.gold, rainbow: L.rainbow, scale: 1 }) : new Perso(A, { gold: L.gold, rainbow: L.rainbow, tint: L.tint || 0, glow: L.glow || 0 });
+    if (L.car) { o.update(0, 0.3, { move: 0, eat: 0 }); } else o.update(0, 0.9, { move: 0, eat: 0 });
+    o.group.rotation.y = L.car ? 0.7 : 0.35; sc.add(o.group);
+    const hgt = L.car ? 1.6 : 1.9 * sc1, wid = L.car ? 2 : 1.2 * sc1, dist = Math.max(hgt / (2 * Math.tan(THREE.MathUtils.degToRad(14))), wid / (2 * Math.tan(THREE.MathUtils.degToRad(14)) * (w / h))) * 1.12;
+    if (!L.car) o.group.scale.setScalar(sc1);
+    const cy = L.car ? 0.7 : 0.95 * sc1; cam.position.set(0, cy + 0.15, dist); cam.lookAt(0, cy, 0);
+    renderer.setRenderTarget(rt); renderer.clear(); renderer.render(sc, cam);
+    renderer.readRenderTargetPixels(rt, 0, 0, w, h, buf);
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const ctx = cv.getContext('2d'), img = ctx.createImageData(w, h);
+    for (let y = 0; y < h; y++) img.data.set(buf.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4);
+    ctx.putImageData(img, 0, 0); out.push(cv.toDataURL('image/png'));
+    sc.remove(o.group);
+  }
+  renderer.setRenderTarget(prev); renderer.setClearColor(pc, pa); rt.dispose();
+  return out;
 }

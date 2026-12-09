@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#2b1a10">
-  <meta name="description" content="Toilettes Tycoon : tycoon 3D multijoueur (jusqu'à 12) où le perso mange tes cacas. Construis ta base, tes usines, ton chien fou et grimpe au classement mondial. Gratuit sur FlockoGames.">
-  <title>Toilettes Tycoon 💩 · FlockoGames</title>
+  <meta name="description" content="Flocko Packs : ouvre des packs, collectionne les variantes de Flocko (rouge, doré, arc-en-ciel, voiture…) et fais-les manger tes cacas. 3D multijoueur jusqu'à 12 avec classement mondial. Gratuit sur FlockoGames.">
+  <title>Flocko Packs 📦 · FlockoGames</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -16,7 +16,7 @@
   </script>
 </head>
 <body>
-  <canvas id="scene" aria-label="Le monde de Toilettes Tycoon en 3D"></canvas>
+  <canvas id="scene" aria-label="Le monde de Flocko Packs en 3D"></canvas>
 
   <div id="hud">
     <header class="top">
@@ -27,6 +27,7 @@
         <button id="roomTxt" class="room" type="button" hidden></button>
       </div>
       <div class="tools">
+        <button id="giftBtn" class="gift" type="button" aria-label="Pack gratuit">🎁</button>
         <button id="emoBtn" class="icon-btn" type="button" aria-label="Emotes" aria-expanded="false">😂</button>
         <button id="muteBtn" class="icon-btn" type="button" aria-label="Son">🔊</button>
         <button id="menuBtn" class="icon-btn menu" type="button" aria-label="Menu" aria-expanded="false">☰</button>
@@ -35,14 +36,18 @@
 
     <aside id="drawer" class="drawer" hidden aria-label="Menu du jeu">
       <nav class="tabs" role="tablist">
-        <button type="button" role="tab" data-tab="up" aria-selected="true">🛒 Boutique</button>
-        <button type="button" role="tab" data-tab="quests" aria-selected="false">📜 Quêtes</button>
-        <button type="button" role="tab" data-tab="room" aria-selected="false">👥 Salon</button>
-        <button type="button" role="tab" data-tab="board" aria-selected="false">🏆 Monde</button>
+        <button type="button" role="tab" data-tab="packs" aria-selected="true">🎁 Packs</button>
+        <button type="button" role="tab" data-tab="coll" aria-selected="false">🧸 Collection</button>
+        <button type="button" role="tab" data-tab="up" aria-selected="false">🛒</button>
+        <button type="button" role="tab" data-tab="quests" aria-selected="false">📜</button>
+        <button type="button" role="tab" data-tab="room" aria-selected="false">👥</button>
+        <button type="button" role="tab" data-tab="board" aria-selected="false">🏆</button>
         <button type="button" role="tab" data-tab="opts" aria-selected="false">⚙️</button>
         <button id="drawerClose" class="x" type="button" aria-label="Fermer">✕</button>
       </nav>
-      <section data-pane="up"><ul id="upList" class="list"></ul></section>
+      <section data-pane="packs"><ul id="packList" class="list"></ul><p id="packNote" class="note"></p></section>
+      <section data-pane="coll" hidden><p id="collInfo" class="me"></p><button id="autoEquip" class="btn" type="button">🚽 Placer mes meilleurs Flockos</button><div id="collGrid" class="coll"></div><p class="note">Un doublon rapporte de l’argent si tu le vends. Chaque variante différente ajoute +4 % de gains. Marche sur un distributeur de ta base pour ouvrir un pack.</p></section>
+      <section data-pane="up" hidden><ul id="upList" class="list"></ul></section>
       <section data-pane="quests" hidden><ul id="questList" class="list"></ul><p class="note">Terminer une quête rapporte une belle somme et en lance une nouvelle.</p></section>
       <section data-pane="room" hidden>
         <p id="roomInfo" class="me"></p>
@@ -71,6 +76,17 @@
     <div id="ctx" class="ctx" hidden></div>
     <div id="emoBar" class="emobar" hidden></div>
 
+    <div id="reveal" class="reveal" hidden aria-live="polite">
+      <div id="revBg" class="bg"></div>
+      <button id="revPack" type="button" aria-label="Ouvrir le pack">📦</button>
+      <div id="revCard" class="rev-card" hidden>
+        <span id="revNew" class="new" hidden>NOUVEAU !</span>
+        <div class="pic"><img id="revImg" alt="" hidden><span id="revIco"></span></div>
+        <div id="revRar" class="rar"></div><h2 id="revName"></h2><p id="revMult"></p><p id="revPlaced" class="pl"></p>
+        <div class="acts"><button id="revAgain" class="btn" type="button">Encore</button><button id="revOk" class="btn alt" type="button">OK</button></div>
+      </div>
+    </div>
+
     <div id="touch" class="touch" hidden>
       <div id="stick" class="stick"><i id="knob"></i></div>
       <button id="petBtn" class="act pet" type="button" aria-label="Câliner">💖</button>
@@ -78,11 +94,22 @@
     </div>
   </div>
 
+  <div id="gateModal" class="modal" hidden>
+    <form id="gateForm" class="card">
+      <div class="emoji">🔐</div>
+      <h1>Accès réservé</h1>
+      <p>Entre le code pour jouer à Flocko Packs.</p>
+      <input id="gateCode" type="password" inputmode="numeric" maxlength="16" autocomplete="off" placeholder="Code d’accès" aria-label="Code d’accès">
+      <button class="btn" type="submit">Entrer</button>
+      <p id="gateErr" class="err" role="alert"></p>
+    </form>
+  </div>
+
   <div id="nameModal" class="modal" hidden>
     <form id="nameForm" class="card">
-      <div class="emoji">💩</div>
-      <h1>Toilettes Tycoon</h1>
-      <p>Le perso mange tes cacas, tes usines tournent, et le monde entier tourne autour de lui. Seul ou jusqu’à 12 dans le même salon.</p>
+      <div class="emoji">📦</div>
+      <h1>Flocko Packs</h1>
+      <p>Ouvre des packs, collectionne les Flockos de toutes les couleurs et fais-les manger tes cacas. Seul ou jusqu’à 12 dans le même salon.</p>
       <input id="nameFirst" maxlength="16" autocomplete="off" placeholder="Ton pseudo" required>
       <button id="goAuto" class="btn" type="button">🌍 Jouer en ligne</button>
       <button id="goCreate" class="btn alt" type="button">🔒 Créer un salon privé</button>
