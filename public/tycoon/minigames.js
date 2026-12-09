@@ -6,6 +6,9 @@ const CRYSTAL_POS = [
 ];
 const CHECKPOINT_POS = [[-14, 22], [-7, 28], [0, 34], [7, 40], [14, 46]];
 const PARCEL_POS = [[-12, 23], [12, 23], [-12, 42], [12, 42]];
+const COIN_POS = [[-12,22],[-5,27],[3,31],[12,37],[-10,42],[1,46],[13,47],[-1,38]];
+const TREASURE_POS = [[-11,25],[10,25],[-10,37],[10,44],[0,48],[-2,31]];
+const RING_POS = [[-13,22],[-8,28],[-3,34],[3,40],[9,46],[14,50]];
 
 function box(parent, size, pos, material, cast = true) {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), material);
@@ -42,7 +45,7 @@ export function createMiniGames(scene) {
     white: new THREE.MeshStandardMaterial({ color: 0xf6f7ff, roughness: 0.45 }),
   };
   const groups = {};
-  for (const id of ['crystal-rush', 'checkpoint-race', 'red-light', 'delivery-dash', 'meteor-dodge']) {
+  for (const id of ['crystal-rush', 'checkpoint-race', 'red-light', 'delivery-dash', 'meteor-dodge', 'coin-rush', 'treasure-hunt', 'ring-sprint', 'lava-escape']) {
     groups[id] = new THREE.Group(); groups[id].visible = false; root.add(groups[id]);
   }
 
@@ -113,6 +116,56 @@ export function createMiniGames(scene) {
   const safe = new THREE.Mesh(new THREE.TorusGeometry(2.2, 0.09, 8, 32), mats.green);
   safe.rotation.x = Math.PI / 2; safe.position.set(0, 0.13, 47); meteorGroup.add(safe);
 
+  // COIN RUSH — parcours de pièces brillantes à ramasser dans n'importe quel ordre.
+  const coinGroup = groups['coin-rush'];
+  box(coinGroup, [32,0.18,34], [0,-0.18,35], mats.floor, false);
+  const coinItems = COIN_POS.map(([x,z],i) => {
+    const g = new THREE.Group(); g.position.set(x,1.05,z); coinGroup.add(g);
+    const coin = new THREE.Mesh(new THREE.TorusGeometry(0.52,0.16,10,24),mats.gold);
+    coin.rotation.x = Math.PI/2; coin.castShadow = true; g.add(coin);
+    const core = new THREE.Mesh(new THREE.CylinderGeometry(0.32,0.32,0.1,18),mats.gold);
+    core.castShadow = true; g.add(core);
+    return {group:g,collected:false,phase:i*0.9};
+  });
+
+  // TREASURE HUNT — six coffres cachés dans les coins de l'arène.
+  const treasureGroup = groups['treasure-hunt'];
+  box(treasureGroup,[32,0.18,34],[0,-0.18,35],mats.floor,false);
+  const treasureItems = TREASURE_POS.map(([x,z],i) => {
+    const g=new THREE.Group(); g.position.set(x,0.08,z); treasureGroup.add(g);
+    box(g,[1.15,0.76,0.9],[0,0.48,0],mats.parcel);
+    box(g,[1.22,0.16,0.96],[0,0.91,0],mats.gold);
+    box(g,[0.17,0.8,0.98],[0,0.49,0],mats.edge);
+    const lock=new THREE.Mesh(new THREE.SphereGeometry(0.17,12,10),mats.white); lock.position.set(0,0.52,0.5); g.add(lock);
+    const glow=new THREE.Mesh(new THREE.TorusGeometry(0.92,0.05,8,24),mats.gold); glow.rotation.x=Math.PI/2; glow.position.y=0.08; g.add(glow);
+    return {group:g,collected:false,phase:i*1.1};
+  });
+
+  // RING SPRINT — six anneaux à traverser obligatoirement dans l'ordre.
+  const ringGroup=groups['ring-sprint'];
+  box(ringGroup,[34,0.18,34],[0,-0.18,35],mats.floor,false);
+  const sprintRings=RING_POS.map(([x,z],i)=>{
+    const g=makeArch(ringGroup,x,z,i===5?mats.gold:mats.pink,true);
+    g.rotation.y = Math.PI/2;
+    return g;
+  });
+
+  // LAVA ESCAPE — couloirs de lave et bunker vert à atteindre après le compte à rebours.
+  const lavaGroup=groups['lava-escape'];
+  box(lavaGroup,[34,0.2,36],[0,-0.2,36],mats.floor,false);
+  const lavaMat=new THREE.MeshStandardMaterial({color:0xff3d24,emissive:0xb51b08,emissiveIntensity:0.9,roughness:0.45});
+  for(let i=0;i<7;i++){
+    const strip=box(lavaGroup,[2.2,0.12,26],[((i%2)?1:-1)*(3+i*1.4),-0.04,35],lavaMat,false);
+    strip.rotation.y=(i%2?0.12:-0.12);
+  }
+  const bunker=new THREE.Group(); bunker.position.set(0,0,50); lavaGroup.add(bunker);
+  box(bunker,[6,0.34,5],[0,0.17,0],mats.green);
+  box(bunker,[0.3,3.8,0.3],[-2.65,2, -2.1],mats.white);
+  box(bunker,[0.3,3.8,0.3],[2.65,2,-2.1],mats.white);
+  box(bunker,[5.6,0.3,0.3],[0,3.9,-2.1],mats.gold);
+  const bunkerRing=new THREE.Mesh(new THREE.TorusGeometry(2.7,0.12,10,36),mats.green);
+  bunkerRing.rotation.x=Math.PI/2; bunkerRing.position.y=0.42; bunker.add(bunkerRing);
+
   function setActive(mode) {
     for (const [id, group] of Object.entries(groups)) group.visible = id === mode;
     reset();
@@ -121,6 +174,8 @@ export function createMiniGames(scene) {
     crystalItems.forEach((c) => { c.collected = false; c.group.visible = true; });
     parcels.forEach((p) => { p.visible = true; p.group.visible = true; });
     meteorItems.forEach((m) => { m.impact = false; });
+    coinItems.forEach((c) => { c.collected = false; c.group.visible = true; });
+    treasureItems.forEach((c) => { c.collected = false; c.group.visible = true; });
   }
   function update(dt, time, phase = 'green') {
     for (const c of crystalItems) if (groups['crystal-rush'].visible && !c.collected) {
@@ -138,6 +193,10 @@ export function createMiniGames(scene) {
       lamps[0].material = phase === 'red' ? mats.red : mats.dark || mats.floor;
       lamps[2].material = phase === 'green' ? mats.green : mats.dark || mats.floor;
     }
+    if (groups['coin-rush'].visible) coinItems.forEach(c => { if(!c.collected){c.group.rotation.y+=dt*1.8;c.group.position.y=1.05+Math.sin(time*2.4+c.phase)*0.18;} });
+    if (groups['treasure-hunt'].visible) treasureItems.forEach(c => { if(!c.collected)c.group.rotation.y=Math.sin(time*1.5+c.phase)*0.08; });
+    if (groups['ring-sprint'].visible) sprintRings.forEach((g,i)=>{g.rotation.y=Math.PI/2+Math.sin(time*0.8+i)*0.05;});
+    if (groups['lava-escape'].visible) bunkerRing.rotation.z+=dt*0.7;
     if (groups['meteor-dodge'].visible) {
       meteorItems.forEach((m) => {
         const cycle = (time + m.phase) % 7.5;
@@ -156,6 +215,9 @@ export function createMiniGames(scene) {
     if (mode === 'red-light') return { x: 0, y: 0, z: worldZ(17) };
     if (mode === 'delivery-dash') return { x: -12, y: 0, z: worldZ(20) };
     if (mode === 'meteor-dodge') return { x: 0, y: 0, z: worldZ(23) };
+    if (mode === 'coin-rush' || mode === 'treasure-hunt') return { x: -16, y: 0, z: worldZ(19) };
+    if (mode === 'ring-sprint') return { x: -16, y: 0, z: worldZ(19) };
+    if (mode === 'lava-escape') return { x: 0, y: 0, z: worldZ(18) };
     return { x: 0, y: 0, z: 0 };
   }
   function collectCrystal(x, z) {
@@ -181,6 +243,14 @@ export function createMiniGames(scene) {
   function meteorHit(x, z) {
     return meteorItems.some((m) => m.impact && Math.hypot(x - m.group.position.x, z - worldZ(m.group.position.z)) < 1.7);
   }
+  function collectFrom(items,x,z,radius=1.8){
+    const index=items.findIndex(item=>!item.collected && Math.hypot(x-item.group.position.x,z-worldZ(item.group.position.z))<radius);
+    if(index<0)return -1; items[index].collected=true; items[index].group.visible=false; return index;
+  }
+  function touchRing(x,z,index){
+    const p=RING_POS[index]; if(!p||Math.hypot(x-p[0],z-worldZ(p[1]))>2.7)return -1; return index;
+  }
+  function atLavaSafe(x,z){return Math.hypot(x,z-worldZ(50))<3.8;}
   function deactivate() {
     for (const group of Object.values(groups)) group.visible = false;
   }
@@ -188,5 +258,8 @@ export function createMiniGames(scene) {
     activate: setActive, deactivate, update, reset,
     startPosition, collectCrystal, touchCheckpoint, collectParcel, resetParcels,
     atDepot, atRedFinish, meteorHit,
+    collectCoin(x,z){return collectFrom(coinItems,x,z,1.8);},
+    collectTreasure(x,z){return collectFrom(treasureItems,x,z,2.1);},
+    touchRing, atLavaSafe,
   };
 }
