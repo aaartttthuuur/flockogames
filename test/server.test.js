@@ -54,7 +54,7 @@ test('parcours complet à deux joueurs via Socket.IO', async (t) => {
 
   // seul l'hôte peut démarrer
   b.emit('start');
-  assert.equal(await once(b, 'errorMsg'), "Seul l'hôte peut lancer la manche.");
+  assert.equal(await once(b, 'errorMsg'), 'Seul l’hôte peut lancer la manche.');
 
   const playing = waitFor(a, (s) => s.phase === 'playing' || s.phase === 'finished');
   a.emit('start');
