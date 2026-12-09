@@ -40,6 +40,7 @@
         <button type="button" role="tab" data-tab="coll" aria-selected="false">🐾 Pets</button>
         <button type="button" role="tab" data-tab="up" aria-selected="false">🛒</button>
         <button type="button" role="tab" data-tab="quests" aria-selected="false">📜</button>
+        <button type="button" role="tab" data-tab="obby" aria-selected="false">🏁 Sky Run</button>
         <button type="button" role="tab" data-tab="trade" aria-selected="false">🔁 Échange</button>
         <button type="button" role="tab" data-tab="room" aria-selected="false">👥</button>
         <button type="button" role="tab" data-tab="board" aria-selected="false">🏆</button>
@@ -50,6 +51,15 @@
       <section data-pane="coll" hidden><p id="collInfo" class="me"></p><button id="autoEquip" class="btn" type="button">🏭 Affecter mes meilleurs pets aux lignes</button><div id="collGrid" class="coll"></div><p class="note">Chaque pet est un modèle Flocko 3D avec ses propres couleurs et accessoires. Les doublons non affectés peuvent être vendus ou échangés. Chaque nouveau pet augmente ta production.</p></section>
       <section data-pane="up" hidden><ul id="upList" class="list"></ul></section>
       <section data-pane="quests" hidden><div class="daily-card"><button id="dailyBtn" class="btn" type="button">🎁 Récompense quotidienne</button><p id="dailyInfo" class="note"></p></div><ul id="questList" class="list"></ul><p class="note">Termine les contrats, récupère ta récompense quotidienne et améliore tes lignes.</p></section>
+      <section data-pane="obby" hidden>
+        <p id="obbyInfo" class="me">FLOCKO SKY RUN · Parcours extrême en 12 plateformes</p>
+        <p id="obbyStats" class="note">Atteins le portail au sommet pour gagner de l’argent et des points de saison.</p>
+        <button id="obbyTeleport" class="btn" type="button">🌀 Aller au départ du parcours</button>
+        <p class="note">Sprint + Espace pour sauter · Sur mobile, utilise le bouton ↗. Les checkpoints verts sauvegardent ton étape.</p>
+        <h3 class="section-title">🏆 Classement des champions</h3>
+        <ol id="obbyBoard" class="board"></ol>
+        <p id="obbyNote" class="note"></p>
+      </section>
       <section data-pane="trade" hidden>
         <p id="tradeInfo" class="me"></p>
         <ul id="tradePlayers" class="board"></ul>
@@ -80,7 +90,10 @@
       <section data-pane="opts" hidden>
         <label class="field">Ton pseudo<input id="nameInput" maxlength="16" autocomplete="off" placeholder="Pseudo (2 à 16)"></label>
         <button id="nameSave" class="btn" type="button">Enregistrer le pseudo</button>
-        <button id="lookBtn" class="btn" type="button">🎨 Changer la couleur du soldat</button>
+        <p id="accountStatus" class="me">Mode invité · sauvegarde sur cet appareil</p>
+        <button id="accountOpen" class="btn alt" type="button">👤 Se connecter / Créer un compte</button>
+        <button id="accountLogout" class="btn danger" type="button" hidden>Se déconnecter du compte</button>
+        <button id="lookBtn" class="btn" type="button">🎨 Changer l'apparence Flocko</button>
         <button id="qualBtn" class="btn" type="button">⚙️ Qualité : auto</button>
         <button id="resetBtn" class="btn danger" type="button">Tout recommencer</button>
         <p class="note">Déplacement : ZQSD / WASD / flèches · Maj pour courir · glisse pour tourner la caméra · molette pour zoomer · E active la surcadence un colis · F câline · 1 à 8 : emotes.</p>
@@ -106,7 +119,8 @@
     <div id="touch" class="touch" hidden>
       <div id="stick" class="stick"><i id="knob"></i></div>
       <button id="petBtn" class="act pet" type="button" aria-label="Câliner">💖</button>
-      <button id="actBtn" class="act" type="button" aria-label="Pousser un colis">⚡</button>
+      <button id="jumpBtn" class="act jump" type="button" aria-label="Sauter">↗</button>
+      <button id="actBtn" class="act" type="button" aria-label="Activer">⚡</button>
     </div>
   </div>
 
@@ -118,6 +132,21 @@
       <input id="gateCode" type="password" inputmode="numeric" maxlength="16" autocomplete="off" placeholder="Code d’accès" aria-label="Code d’accès">
       <button class="btn" type="submit">Entrer</button>
       <p id="gateErr" class="err" role="alert"></p>
+    </form>
+  </div>
+
+  <div id="accountModal" class="modal" hidden>
+    <form id="accountForm" class="card" autocomplete="on">
+      <div class="emoji">👤</div>
+      <h1>Ton compte Flocko</h1>
+      <p>Connecte-toi sur chaque appareil pour retrouver ton usine, tes pets et tes records.</p>
+      <input id="accountUsername" maxlength="16" minlength="3" autocomplete="username" placeholder="Pseudo du compte" required>
+      <input id="accountPassword" type="password" minlength="8" maxlength="128" autocomplete="current-password" placeholder="Mot de passe (8 caractères minimum)" required>
+      <button id="accountLogin" class="btn" type="button">Se connecter</button>
+      <button id="accountRegister" class="btn alt" type="button">Créer mon compte</button>
+      <button id="accountGuest" class="btn ghost" type="button">Continuer en invité</button>
+      <p id="accountErr" class="err" role="alert"></p>
+      <p class="note">Garde ton pseudo et ton mot de passe. Aucun e-mail de récupération n'est configuré.</p>
     </form>
   </div>
 
