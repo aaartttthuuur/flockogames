@@ -22,7 +22,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/home.css">
-  <link rel="stylesheet" href="/mobile.css?v=1">
+  <link rel="stylesheet" href="/mobile.css?v=1">\n  <link rel="stylesheet" href="/secret.css">
 </head>
 <body>
   <div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
@@ -116,9 +116,17 @@
     </section>
     <aside class="flocko-sponsored"><div><strong>Offre partenaire · Publicité</strong><span>Un lien sponsorisé proposé par notre partenaire publicitaire.</span></div><a href="https://araplhn.org/4/17e3698602b4dfabf53586226461237d" target="_blank" rel="sponsored noopener noreferrer">Découvrir l’offre</a></aside>
   </main>
-  <footer>Jetons virtuels · Aucun argent réel</footer>
+  <section id="flocko-secret" class="secret-modal" hidden role="dialog" aria-modal="true" aria-labelledby="secret-title">
+    <div class="secret-panel">
+      <button class="secret-close" type="button" data-secret-close aria-label="Fermer">×</button>
+      <img src="/secret-flocko.svg" alt="Illustration anime originale du Secret Flocko Club">
+      <h2 id="secret-title">Tu as trouvé le Secret Flocko Club</h2>
+      <p>Un easter egg caché. Rien à signaler ici…</p>
+    </div>
+  </section>
+    <footer>Jetons virtuels · Aucun argent réel</footer>
   <script src="/home-ux.js" defer></script>
   <script src="/mobile-ux.js?v=1" defer></script>
-  <script src="/ads.js?v=1" defer></script>
+  <script src="/ads.js?v=1" defer></script>\n  <script src="/secret.js" defer></script>
 </body>
 </html>
