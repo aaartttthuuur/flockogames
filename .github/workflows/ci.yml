@@ -19,5 +19,14 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm install --no-audit --no-fund
+      - name: Prepare Infection runtime
+        run: npm run prestart
+      - name: Check Tycoon JavaScript syntax
+        run: |
+          node --check public/tycoon/main.js
+          node --check public/tycoon/chars.js
+          node --check public/tycoon/data.js
+          node --check public/tycoon/net.js
+          node --check public/tycoon/plot.js
       - name: Run test suite
         run: npm test
