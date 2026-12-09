@@ -12,7 +12,7 @@ import { buildHub, PLAZA_R } from './hub.js';
 const $ = (id) => document.getElementById(id);
 const SAVE_KEY = 'flocko-packs-v3', Q_KEY = 'flocko-tycoon-q', ACCESS_KEY = 'flocko-packs-access';
 const RESET_VERSION = 'factory-world-reset-2026-12-09-urssaf';
-try { if (localStorage.getItem('flocko-world-reset-version') !== RESET_VERSION) { localStorage.removeItem(SAVE_KEY); localStorage.setItem('flocko-world-reset-version', RESET_VERSION); } localStorage.removeItem('flocko-packs-v2'); } catch { /* sauvegarde cloud prioritaire */ }
+try { if (localStorage.getItem('flocko-world-reset-version') !== RESET_VERSION) { localStorage.removeItem(SAVE_KEY); localStorage.removeItem(Q_KEY); localStorage.setItem('flocko-world-reset-version', RESET_VERSION); } localStorage.removeItem('flocko-packs-v2'); } catch { /* sauvegarde cloud prioritaire */ }
 const EMOTES = ['😂', '💩', '❤️', '👋', '🎉', '🤢', '😎', '🔥'];
 
 /* ============ état et sauvegarde ============ */
