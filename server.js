@@ -16,6 +16,7 @@ const { attachMelee } = require('./lib/melee-relay');
 const { createBoard, createRouter } = require('./lib/tycoon-board');
 const { attachTycoon } = require('./lib/tycoon-lobby');
 const { accessHandler } = require('./lib/tycoon-access');
+const { createAccounts } = require('./lib/tycoon-accounts');
 
 const MAX_ROOMS = 200;
 const ROOM_IDLE_MS = 30 * 60 * 1000;
@@ -34,6 +35,7 @@ const presidentRooms = new Map();
 const ops = attachOps(io);
 const melee = attachMelee(io);
 const tycoonLobby = attachTycoon(io);
+const tycoonAccounts = createAccounts();
 
 // Ancienne URL Render : redirection permanente vers le domaine principal.
 app.use((req, res, next) => {
@@ -101,6 +103,7 @@ app.use('/bourse-api', (req, res) => {
 app.get(['/toilettes', '/toilettes/'], (_req, res) => res.redirect(301, '/tycoon/'));
 const tycoonBoard = createBoard({ file: process.env.TYCOON_BOARD_FILE || (process.env.NODE_ENV === 'test' ? null : path.join(__dirname, 'data', 'tycoon-board.json')) });
 app.post('/api/tycoon/access', express.json({ limit: '1kb' }), accessHandler());
+app.use('/api/tycoon/account', tycoonAccounts.createRouter(express));
 app.use('/api/tycoon', createRouter(express, tycoonBoard, { adminKey: process.env.TYCOON_ADMIN_KEY }));
 
 // Les routes Infection doivent être enregistrées avant le serveur statique global :
@@ -386,4 +389,4 @@ if (require.main === module) {
     .catch((error) => { console.error('FlockoGames startup failed:', error); process.exit(1); });
 }
 
-module.exports = { app, server, io, rooms, presidentRooms, infectionReady, tycoonBoard };
+module.exports = { app, server, io, rooms, presidentRooms, infectionReady, tycoonBoard, tycoonAccounts };
