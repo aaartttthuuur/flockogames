@@ -1289,6 +1289,7 @@ setInterval(() => { pushScore(false); if (!$('drawer').hidden && tab === 'board'
 
 function refreshAll() {
   if (!localStations) return;
+  refreshFloor2();
   for (const L of localStations) { syncStation(L); L.pad.refresh(); }
   for (const mc of machines) mc.pad.refresh();
   regPad.refresh(); rebPad.refresh(); updateHud(); refreshShop(); updateGift(); updateDailyReward();
