@@ -83,6 +83,20 @@ export function createObby(scene) {
   const tip = new THREE.Mesh(new THREE.SphereGeometry(0.42, 12, 10), mats.finish);
   tip.position.set(3.55, 0.15, 0); spinner.add(tip); root.add(spinner);
 
+  // Cristaux flottants à récupérer sur le parcours pour de petites récompenses bonus.
+  const crystalMat = new THREE.MeshStandardMaterial({ color: 0x8ffaff, metalness: 0.72, roughness: 0.16, emissive: 0x0b9ab2, emissiveIntensity: 1.1 });
+  const crystals = [1, 3, 5, 7, 9, 10].map((platformIndex, i) => {
+    const p = platforms[platformIndex];
+    const g = new THREE.Group();
+    g.position.set(p.x + (i % 2 ? 0.55 : -0.55), p.y + 1.15, p.z);
+    const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 1), crystalMat);
+    gem.castShadow = true; g.add(gem);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.64, 0.045, 8, 24), mats.white);
+    ring.rotation.x = Math.PI / 2; g.add(ring);
+    root.add(g);
+    return { group: g, collected: false, value: 1500 };
+  });
+
   // Décor du sommet : colonnes, trophée et halo.
   const end = platforms[platforms.length - 1];
   const trophy = new THREE.Group(); trophy.position.set(end.x, end.y + 0.3, end.z); root.add(trophy);
@@ -108,6 +122,7 @@ export function createObby(scene) {
     }
     spinner.rotation.y = time * 2.7;
     for (const p of platforms) if (p.orb) p.orb.rotation.y += dt * 1.3;
+    for (const c of crystals) { c.group.rotation.y += dt * 1.6; c.group.position.y += Math.sin(time * 2.2 + c.value) * 0.0015; }
     trophy.rotation.y += dt * 0.65;
     halo.rotation.z += dt * 0.45;
   }
@@ -116,7 +131,7 @@ export function createObby(scene) {
     if (vy > 0) return null;
     for (const p of platforms) {
       const px = p.group.position.x, pz = p.group.position.z, top = p.topY;
-      if (prevY >= top - 0.02 && nextY <= top + 0.02 &&
+      if (prevY >= top && nextY <= top &&
           Math.abs(x - px) <= p.w * 0.5 - 0.25 && Math.abs(z - pz) <= p.d * 0.5 - 0.25) return p;
     }
     return null;
@@ -136,6 +151,20 @@ export function createObby(scene) {
     update,
     landing,
     hazardHit,
+    collect(x, y, z) {
+      let reward = 0;
+      for (const c of crystals) {
+        if (c.collected) continue;
+        const dx = x - c.group.position.x, dy = y + 0.9 - c.group.position.y, dz = z - c.group.position.z;
+        if (dx * dx + dy * dy + dz * dz < 1.7 * 1.7) {
+          c.collected = true; c.group.visible = false; reward += c.value;
+        }
+      }
+      return reward;
+    },
+    resetCrystals() {
+      for (const c of crystals) { c.collected = false; c.group.visible = true; }
+    },
     start: { x: defs[0].x, y: defs[0].y, z: defs[0].z },
     get finishIndex() { return platforms.length - 1; },
     checkpoint(index) { return platforms[Math.max(0, Math.min(platforms.length - 1, index))]; },
