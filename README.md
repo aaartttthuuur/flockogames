@@ -45,6 +45,8 @@ Le mode local sort les parties du serveur Render, force les snapshots à 60 Hz e
 - `/infection/foot/` : Ragdoll Foot, football 3D multijoueur avec ragdolls.
 - `/tycoon/` : **Flocko Factory**, tycoon 3D protégé par le code d’accès `0000` par défaut (variable `TYCOON_ACCESS_CODE`). Inspiré des tycoons Roblox, des jeux de collection et des systèmes d’échange : les pets Flocko pilotent des chaînes de fabrication, les colis s’accumulent dans l’entrepôt puis sont vendus au quai d’expédition. Les capsules permettent de collectionner 28 compagnons dérivés du même modèle 3D GLB (couleurs, couronnes, ailes, cornes, auras), avec 6 raretés. Le jeu comprend l’amélioration des lignes, les contrats, les boosts de surcadence, les caisses surprises, les récompenses quotidiennes, les renaissances et un système d’échange entre joueurs : demande, choix des pets disponibles, double confirmation et validation serveur. Multijoueur jusqu’à 12 joueurs par salon (salons publics, privés par code ou lien `?salon=CODE`, Socket.IO `/tycoon`), collection locale et classement mondial (`/api/tycoon/*`). `/toilettes/` redirige vers `/tycoon/`.
 
+**Échanges :** le serveur vérifie les quantités non équipées, verrouille les offres pendant l’échange et ne transfère les pets qu’après confirmation des deux joueurs. La collection reste toutefois sauvegardée localement dans cette version : pour une protection anti-triche complète entre sessions et appareils, il faudra ensuite relier les inventaires à des comptes et à une base de données côté serveur.
+
 ## Structure du dépôt
 - `public/index.html` et `public/home.css` : accueil et ses styles.
 - `public/assets/` : illustrations et fonds animés.
