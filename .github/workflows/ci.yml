@@ -23,14 +23,14 @@ jobs:
         run: npm run prestart
       - name: Check Tycoon JavaScript syntax
         run: |
-          node --check public/tycoon/main.js
-          node --check public/tycoon/chars.js
-          node --check public/tycoon/data.js
-          node --check public/tycoon/net.js
-          node --check public/tycoon/plot.js
-          node --check public/tycoon/account.js
-          node --check public/tycoon/obby.js
-          node --check public/tycoon/minigames.js
+          node --input-type=module --check < public/tycoon/main.js
+          node --input-type=module --check < public/tycoon/chars.js
+          node --input-type=module --check < public/tycoon/data.js
+          node --input-type=module --check < public/tycoon/net.js
+          node --input-type=module --check < public/tycoon/plot.js
+          node --input-type=module --check < public/tycoon/account.js
+          node --input-type=module --check < public/tycoon/obby.js
+          node --input-type=module --check < public/tycoon/minigames.js
           node --check lib/tycoon-accounts.js
           node --check lib/tycoon-lobby.js
           node --check test/tycoon-minigames.test.js
