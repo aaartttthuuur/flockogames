@@ -730,7 +730,7 @@ $('revAgain').addEventListener('click', () => { const p = revLast?.pack; $('reve
 function openTab(t) {
   tab = t; for (const b of document.querySelectorAll('.tabs [role=tab]')) b.setAttribute('aria-selected', String(b.dataset.tab === t));
   for (const s of document.querySelectorAll('.drawer section')) s.hidden = s.dataset.pane !== t;
-  if (t === 'packs') renderPacks(); if (t === 'coll') renderColl(); if (t === 'up') renderUpgrades(); if (t === 'quests') renderQuests(); if (t === 'trade') renderTrades(); if (t === 'opts') renderOpts(); if (t === 'board') loadBoard(); if (t === 'room') renderRoom();
+  if (t === 'packs') renderPacks(); if (t === 'coll') renderColl(); if (t === 'up') renderUpgrades(); if (t === 'quests') renderQuests(); if (t === 'obby') { updateObbyStats(); loadObbyBoard(); } if (t === 'trade') renderTrades(); if (t === 'opts') renderOpts(); if (t === 'board') loadBoard(); if (t === 'room') renderRoom();
 }
 function setDrawer(open) { $('drawer').hidden = !open; $('menuBtn').setAttribute('aria-expanded', String(open)); if (open) openTab(tab); }
 $('menuBtn').addEventListener('click', () => setDrawer($('drawer').hidden));
@@ -753,6 +753,7 @@ $('leaveBtn').addEventListener('click', () => { lobby.leave(); room.online = fal
 function cleanName(n) { return String(n || '').replace(/[\u0000-\u001f<>&"'`\\]/g, '').trim().slice(0, 16); }
 function setName(n) { n = cleanName(n); if (n.length < 2) { toast('Pseudo trop court (2 caractères minimum).'); return false; } S.name = n; mark(); save(); pushScore(true); if (player.g) buildPlayer(); renderRoom(); return true; }
 $('nameSave').addEventListener('click', () => { if (setName($('nameInput').value)) { toast('Pseudo enregistré ✓'); sendPlot(true); } });
+$('obbyTeleport').addEventListener('click', () => { beginParkourRun(true); setDrawer(false); });
 let accessKey = ''; try { accessKey = localStorage.getItem(ACCESS_KEY) || ''; } catch { /* ignore */ }
 let accountReturnToName = false;
 function updateAccountUI() {
@@ -890,6 +891,35 @@ async function loadBoard() {
   } catch { $('boardNote').textContent = 'Classement indisponible pour le moment.'; }
   boardBusy = false; lastBoard = performance.now();
 }
+function durationText(ms) {
+  if (!ms) return '—';
+  const minutes = Math.floor(ms / 60000), seconds = Math.floor((ms % 60000) / 1000), centis = Math.floor((ms % 1000) / 10);
+  return minutes + ':' + String(seconds).padStart(2, '0') + '.' + String(centis).padStart(2, '0');
+}
+function updateObbyStats() {
+  const wins = S.parkourWins || 0, best = S.parkourBestMs || 0;
+  $('obbyStats').textContent = 'Victoires : ' + wins + ' · Record : ' + durationText(best) + ' · Points de saison : ' + (S.seasonPoints || 0) + (accountUser ? ' · Compte synchronisé' : ' · Connecte-toi pour apparaître dans le classement mondial');
+}
+let obbyBoardBusy = false;
+async function loadObbyBoard() {
+  if (obbyBoardBusy) return;
+  obbyBoardBusy = true; $('obbyNote').textContent = 'Chargement du classement…';
+  try {
+    const result = await Account.obbyLeaderboard(), list = $('obbyBoard');
+    list.innerHTML = '';
+    for (const p of result.list || []) {
+      const li = document.createElement('li'); if (p.me) li.className = 'me';
+      const rank = document.createElement('span'); rank.className = 'rk'; rank.textContent = p.rank <= 3 ? ['🥇', '🥈', '🥉'][p.rank - 1] : '#' + p.rank;
+      const name = document.createElement('span'); name.textContent = p.username;
+      const score = document.createElement('span'); score.textContent = p.wins + ' victoires · ' + durationText(p.bestMs);
+      li.append(rank, name, score); list.appendChild(li);
+    }
+    $('obbyNote').textContent = result.total ? result.total + ' champion(s) classé(s) · Victoires puis meilleur temps.' : 'Le classement se remplira dès les premières victoires avec un compte.';
+  } catch (error) {
+    $('obbyNote').textContent = 'Classement indisponible : ' + (error.message || 'réessaie plus tard.');
+  } finally { obbyBoardBusy = false; }
+}
+
 let lastSent = -1;
 async function pushScore(force) {
   if (!S.name) return; const life = Math.floor(S.lifetime);
