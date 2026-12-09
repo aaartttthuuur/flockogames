@@ -987,7 +987,7 @@ function completeParkourRun() {
 }
 function updateParkour(dt, time, previousY) {
   if (!obby) return;
-  obby.update(dt, time);
+  obby.update(dt, time, player);
   if (!parkourRun.active && player.grounded && Math.hypot(player.x - obby.start.x, player.z - obby.start.z) < 4.4) beginParkourRun();
 
   // Quitter le bord d'une plateforme fait tomber le joueur, même sans saut.
