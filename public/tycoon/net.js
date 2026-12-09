@@ -44,6 +44,7 @@ export function createLobby(h) {
   s.on('miniGameStarted', (d) => h.onMiniGameStart?.(d));
   s.on('miniGameUpdate', (d) => h.onMiniGameUpdate?.(d));
   s.on('miniGamePhase', (d) => h.onMiniGamePhase?.(d));
+  s.on('miniGameBomb', (d) => h.onMiniGameBomb?.(d));
   s.on('miniGameJoined', (d) => h.onMiniGameJoined?.(d));
   s.on('miniGameLeft', (d) => h.onMiniGameLeft?.(d));
   s.on('miniGameCargo', (d) => h.onMiniGameCargo?.(d));
