@@ -230,49 +230,11 @@ export function questText(q) {
     produce: 'Fabrique ' + q.target + ' colis',
     open: 'Ouvre ' + q.target + ' capsules',
     pet: 'Câline ' + q.target + ' fois un Flocko',
-    earn: 'Gagne ' + fmt(q.target) + ' 
-/** Ajoute de la progression ; renvoie les quêtes terminées (remplacées par de nouvelles). */
-export function progressQuests(S, type, amount, rnd) {
-  const done = [];
-  S.quests.forEach((q, i) => {
-    if (q.type !== type) return;
-    q.p = Math.min(q.target, q.p + amount);
-    if (q.p >= q.target) { done.push(q.reward); S.quests[i] = newQuest(S, rnd); }
-  });
-  return done;
-}
-
-
-/** Récompense quotidienne : une fois toutes les 24 h, avec un bonus de série plafonné à 7 jours. */
-export const dailyReady = (S, now = Date.now()) => !S.dailyAt || now - S.dailyAt >= 24 * 60 * 60 * 1000;
-export const dailyRemaining = (S, now = Date.now()) => Math.max(0, 24 * 60 * 60 * 1000 - (now - S.dailyAt));
-export function claimDailyReward(S, now = Date.now(), rnd = Math.random) {
-  if (!dailyReady(S, now)) return null;
-  S.dailyStreak = S.dailyAt && now - S.dailyAt < 48 * 60 * 60 * 1000 ? Math.min(7, S.dailyStreak + 1) : 1;
-  S.dailyAt = now;
-  const cash = Math.round(180 * Math.pow(1.32, S.dailyStreak - 1));
-  let pet = -1;
-  if (S.dailyStreak % 3 === 0) {
-    pet = rollPack(S, PACKS[1], rnd);
-    S.inv[pet] = Math.min(9999, S.inv[pet] + 1);
-  }
-  return { cash, streak: S.dailyStreak, pet };
-}
-
-/** Renaissance : on garde les pets, le prestige, les stats et les récompenses quotidiennes ; les lignes et améliorations repartent à zéro. */
-export function rebirth(S) {
-  const keep = { name: S.name, lifetime: S.lifetime, rebirths: S.rebirths + 1, stats: S.stats, mute: S.mute, look: S.look, pet: S.up.pet, inv: S.inv.slice(), freeAt: S.freeAt, dailyAt: S.dailyAt, dailyStreak: S.dailyStreak, taxRate: S.taxRate, taxGames: S.taxGames };
-  const N = freshState();
-  Object.assign(N, keep); N.up.pet = keep.pet; N.quests = [];
-  autoEquip(N);
-  return N;
-}
-,
+    earn: 'Gagne ' + fmt(q.target) + ' $',
     mini: 'Remporte ' + q.target + ' mini-jeu(x)',
     event: 'Participe à ' + q.target + ' événement(s)',
   }[q.type] || 'Contrat Flocko';
 }
-/** Ajoute de la progression ; renvoie les quêtes terminées (remplacées par de nouvelles). */
 export function progressQuests(S, type, amount, rnd) {
   const done = [];
   S.quests.forEach((q, i) => {
