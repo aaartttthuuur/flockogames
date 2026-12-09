@@ -11,6 +11,7 @@ require('./lib/room-extension');
 const { PokerRoom } = require('./lib/poker-room');
 const { PresidentRoom } = require('./lib/president-room');
 const { attachInfection } = require('./public/infection/infection-integration');
+const { attachRagdollFlocko } = require('./ragdoll-flocko-integration');
 const { attachOps } = require('./lib/ops-server');
 const { attachMelee } = require('./lib/melee-relay');
 
@@ -92,8 +93,11 @@ app.use('/bourse-api', (req, res) => {
   req.pipe(upstream);
 });
 
-// Les routes Infection doivent être enregistrées avant le serveur statique global :
-// /infection/ doit passer par l'injection du HUD couteau.
+// Ancienne URL conservée comme redirection vers le jeu désormais autonome.
+app.use('/infection/foot', (_req, res) => res.redirect(301, '/ragdoll-flocko/'));
+
+// Les jeux possèdent chacun leur runtime et leur WebSocket indépendants.
+const ragdollFlockoReady = attachRagdollFlocko({ app, server });
 const infectionReady = attachInfection({ app, server }).then((runtime) => {
   // pages HTML, scripts et styles toujours revalidés (ETag) : une nouvelle version du site s'affiche sans attendre l'expiration du cache
   app.use(express.static(path.join(__dirname, 'public'), {
@@ -360,6 +364,8 @@ async function shutdown() {
   for (const room of presidentRooms.values()) room.destroy();
   try { const runtime = await infectionReady; runtime.close(); }
   catch (error) { console.error('Infection shutdown:', error.message); }
+  try { const runtime = await ragdollFlockoReady; runtime.close(); }
+  catch (error) { console.error('Ragdoll Flocko shutdown:', error.message); }
   io.close(() => process.exit(0));
   setTimeout(() => process.exit(0), 5000).unref();
 }
@@ -368,7 +374,7 @@ if (require.main === module) {
   const port = Number(process.env.PORT) || 3000;
   process.on('SIGTERM', shutdown);
   process.on('SIGINT', shutdown);
-  infectionReady
+  Promise.all([infectionReady, ragdollFlockoReady])
     .then(() => server.listen(port, '0.0.0.0', () => console.log(`FlockoGames on ${port}`)))
     .catch((error) => { console.error('FlockoGames startup failed:', error); process.exit(1); });
 }

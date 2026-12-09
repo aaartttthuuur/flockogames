@@ -2,7 +2,7 @@
   "name": "flockogames",
   "version": "2.1.0",
   "private": true,
-  "description": "FlockoGames : Blackjack, Texas Hold'em, Président, simulation boursière, FPS Infection Survival et football multijoueur",
+  "description": "FlockoGames : Blackjack, Texas Hold'em, Président, simulation boursière, Infection Survival et Ragdoll Flocko",
   "main": "server.js",
   "engines": {
     "node": ">=20"
@@ -12,7 +12,8 @@
     "prestart": "node public/infection/tools/prepare-infection.cjs",
     "dev": "node --watch server.js",
     "test": "node --test",
-    "host:foot:local": "node public/infection/tools/prepare-infection.cjs && node tools/host-foot-local.mjs"
+    "host:foot:local": "node public/infection/tools/prepare-infection.cjs && node tools/host-foot-local.mjs",
+    "host:ragdoll-flocko:local": "node public/infection/tools/prepare-infection.cjs && node tools/host-foot-local.mjs"
   },
   "dependencies": {
     "express": "^4.21.2",
