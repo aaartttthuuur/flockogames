@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
+import * as D from './data.js';
 
 /* Personnages de Toilettes Tycoon : le perso (mesh animé par shader), le chien fou
    aux langues partout, la voiture-perso, plus les toilettes et les cacas. */
@@ -69,9 +70,51 @@ export async function loadAssets() {
   return { persoGeo: mesh.geometry, persoMat: mesh.material, collage, tongueMat, dogMat, carMat, sph: new THREE.SphereGeometry(1, 14, 10), box: new THREE.BoxGeometry(1, 1, 1), cyl: new THREE.CylinderGeometry(1, 1, 1, 14), tongueGeo: new THREE.SphereGeometry(1, 8, 14).scale(0.07, 1, 0.032).translate(0, 1, 0) };
 }
 
+
+/* Accessoires 3D attachés au même mesh Flocko : les pets gardent tous la tête et le visage du personnage d'origine. */
+function addFlockoAccessories(parent, look = {}, A) {
+  const mat = (color, metalness = 0.2, emissive = 0) => new THREE.MeshStandardMaterial({ color, metalness, roughness: 0.32, emissive, emissiveIntensity: emissive ? 0.45 : 0 });
+  const piece = (geo, material, pos, scale, rot = null) => {
+    const m = new THREE.Mesh(geo, material); m.position.set(pos[0], pos[1], pos[2]); m.scale.set(scale[0], scale[1], scale[2]);
+    if (rot) m.rotation.set(rot[0], rot[1], rot[2]); m.castShadow = true; parent.add(m); return m;
+  };
+  if (look.halo) piece(new THREE.TorusGeometry(0.39, 0.045, 10, 40), mat(look.halo, 0.5, look.halo), [0, 2.13, 0], [1, 0.78, 1], [Math.PI / 2, 0, 0]);
+  if (look.crown) {
+    const gold = mat(look.crown, 0.72, look.crown);
+    piece(new THREE.TorusGeometry(0.27, 0.055, 8, 28), gold, [0, 1.91, 0], [1, 0.7, 1], [Math.PI / 2, 0, 0]);
+    for (let i = 0; i < 5; i++) {
+      const a = -Math.PI * 0.82 + i * Math.PI * 0.41;
+      piece(new THREE.ConeGeometry(0.07, 0.22, 8), gold, [Math.sin(a) * 0.25, 2.04 + (i % 2) * 0.035, Math.cos(a) * 0.18], [1, 1, 1]);
+    }
+    piece(new THREE.SphereGeometry(0.07, 12, 8), mat(0xff5d85, 0.4, 0xff5d85), [0, 2.17, 0.2], [1, 1, 0.7]);
+  }
+  if (look.horns) {
+    const horn = mat(look.horns, 0.25, look.horns);
+    for (const side of [-1, 1]) piece(new THREE.ConeGeometry(0.13, 0.42, 10), horn, [side * 0.3, 1.91, -0.02], [1, 1, 0.8], [0, 0, side * -0.32]);
+  }
+  if (look.wings) {
+    const wing = mat(look.wings, 0.16, look.wings);
+    for (const side of [-1, 1]) {
+      const root = new THREE.Group(); root.position.set(side * 0.45, 1.34, -0.16); root.rotation.z = side * -0.18; parent.add(root);
+      for (let i = 0; i < 4; i++) {
+        const feather = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 8), wing);
+        feather.scale.set(0.6, 1.25, 0.22); feather.position.set(side * (0.14 + i * 0.07), -0.04 - i * 0.1, -i * 0.035);
+        feather.rotation.z = side * (0.35 + i * 0.13); feather.castShadow = true; root.add(feather);
+      }
+    }
+  }
+  if (look.scarf) {
+    const scarf = mat(look.scarf, 0.08, look.scarf);
+    piece(new THREE.TorusGeometry(0.28, 0.105, 10, 32), scarf, [0, 1.46, 0], [1, 0.76, 1], [Math.PI / 2, 0, 0]);
+    piece(new THREE.SphereGeometry(0.12, 10, 8), scarf, [0.2, 1.35, 0.24], [0.7, 1.8, 0.55], [0, 0, -0.35]);
+  }
+  if (look.mask) piece(new THREE.SphereGeometry(0.25, 18, 12), mat(look.mask, 0.1, look.mask), [0, 1.65, 0.22], [1.35, 0.42, 0.36]);
+  if (look.aura) piece(new THREE.TorusGeometry(0.72, 0.045, 8, 48), mat(look.aura, 0.35, look.aura), [0, 0.08, 0], [1, 0.76, 1], [Math.PI / 2, 0, 0]);
+}
+
 /* ---------- le perso ---------- */
 export class Perso {
-  constructor(A, { scale = 1, gold = false, rainbow = false, tint = 0, glow = 0, shadow = false } = {}) {
+  constructor(A, { scale = 1, gold = false, rainbow = false, tint = 0, glow = 0, shadow = false, crown = false, wings = 0, horns = 0, halo = 0, scarf = 0, mask = 0, aura = 0 } = {}) {
     this.rainbow = rainbow;
     this.U = Object.fromEntries(['Bend', 'Neck', 'Yaw', 'Crouch', 'Belly', 'Squash', 'Tilt', 'Walk', 'WalkAmp'].map((k) => ['u' + k, { value: 0 }]));
     const m = A.persoMat.clone(); m.roughness = 0.8; m.metalness = 0;
@@ -83,7 +126,9 @@ export class Perso {
     this.mesh = new THREE.Mesh(A.persoGeo, m);
     this.mesh.frustumCulled = false; this.mesh.castShadow = shadow;
     if (shadow) { const d = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); injectDeform(d, this.U, false); this.mesh.customDepthMaterial = d; }
-    this.group = new THREE.Group(); this.group.add(this.mesh); this.group.scale.setScalar(scale);
+    this.group = new THREE.Group(); this.group.add(this.mesh);
+    addFlockoAccessories(this.group, { crown, wings, horns, halo, scarf, mask, aura }, A);
+    this.group.scale.setScalar(scale);
     this.walk = 0; this.e = 0; this.chew = 0;
   }
   set(o) { for (const k in o) this.U['u' + k[0].toUpperCase() + k.slice(1)].value = o[k]; }
@@ -159,7 +204,7 @@ export class Dog {
 
 /* ---------- la voiture-perso : le perso lui-même au volant d'un kart à sa gueule, qui mange comme les autres ---------- */
 export class Car {
-  constructor(A, { scale = 1, shadow = false, gold = false, rainbow = false, tint = 0, glow = 0 } = {}) {
+  constructor(A, { scale = 1, shadow = false, gold = false, rainbow = false, tint = 0, glow = 0, crown = false, wings = 0, horns = 0, halo = 0, scarf = 0, mask = 0, aura = 0 } = {}) {
     this.rainbow = rainbow;
     const g = (this.group = new THREE.Group()), mk = (geo, mat, s, p, parent = g) => { const m = new THREE.Mesh(geo, mat); m.scale.set(...s); m.position.set(...p); m.castShadow = shadow; parent.add(m); return m; };
     this.body = new THREE.Group(); g.add(this.body);
@@ -169,7 +214,7 @@ export class Car {
     mk(A.box, new THREE.MeshStandardMaterial({ color: 0x222222, roughness: 0.5 }), [1.25, 0.12, 0.16], [0, 0.4, 0.95], this.body);  // pare-chocs
     for (const s of [-1, 1]) mk(A.sph, new THREE.MeshStandardMaterial({ color: 0xfff2a0, emissive: 0xffd24a, emissiveIntensity: 1.2 }), [0.15, 0.11, 0.07], [s * 0.42, 0.66, 0.97], this.body);
     mk(A.box, new THREE.MeshStandardMaterial({ color: 0x1b1b1b, roughness: 0.5 }), [0.5, 0.06, 0.06], [0, 1.12, 0.56], this.body);   // volant
-    this.perso = new Perso(A, { shadow, gold, rainbow, tint, glow });
+    this.perso = new Perso(A, { shadow, gold, rainbow, tint, glow, crown, wings, horns, halo, scarf, mask, aura });
     this.perso.group.position.set(0, 0.54, 0.12); this.perso.group.scale.setScalar(0.9); this.body.add(this.perso.group);
     this.wheels = [];
     for (const [x, z] of [[-0.66, 0.6], [0.66, 0.6], [-0.66, -0.45], [0.66, -0.45]]) {
@@ -269,6 +314,21 @@ export function makePortrait(renderer, A) {
 }
 
 
+/* ---------- compagnon Flocko 3D : même modèle GLB, couleurs et accessoires propres à chaque pet ---------- */
+export function makeFlockoPet(A, variantIndex, { scale = 0.62, shadow = false } = {}) {
+  const v = variantIndex >= 0 && variantIndex < D.NV ? variantIndex : 0;
+  const look = D.VARIANTS[v]?.look || {};
+  const opts = { ...look, shadow, scale: 1 };
+  const obj = look.car ? new Car(A, opts) : new Perso(A, opts);
+  obj.group.scale.setScalar(scale * (look.scale || 1));
+  return {
+    group: obj.group,
+    update(dt, t, motion = {}) {
+      obj.update(dt, t, { move: motion.move || 0, eat: 0, chewing: false, wiggle: motion.wiggle || 0.35, squash: 0, excited: motion.excited || 0 });
+    },
+  };
+}
+
 /* ---------- cartes de collection : chaque variante est « photographiée » une fois (fond transparent) et réutilisée dans l'interface ---------- */
 export function makeVariantShots(renderer, A, variants, w = 168, h = 224) {
   const rt = new THREE.WebGLRenderTarget(w, h, { colorSpace: THREE.SRGBColorSpace, samples: 4 });
@@ -280,7 +340,7 @@ export function makeVariantShots(renderer, A, variants, w = 168, h = 224) {
   renderer.setClearColor(0x000000, 0);
   for (const v of variants) {
     const L = v.look || {}, sc1 = L.scale || 1;
-    const o = L.car ? new Car(A, { gold: L.gold, rainbow: L.rainbow, scale: 1 }) : new Perso(A, { gold: L.gold, rainbow: L.rainbow, tint: L.tint || 0, glow: L.glow || 0 });
+    const o = L.car ? new Car(A, { ...L, scale: 1 }) : new Perso(A, { ...L, scale: 1 });
     if (L.car) { o.update(0, 0.3, { move: 0, eat: 0 }); } else o.update(0, 0.9, { move: 0, eat: 0 });
     o.group.rotation.y = L.car ? 0.7 : 0.35; sc.add(o.group);
     const hgt = L.car ? 1.6 : 1.9 * sc1, wid = L.car ? 2 : 1.2 * sc1, dist = Math.max(hgt / (2 * Math.tan(THREE.MathUtils.degToRad(14))), wid / (2 * Math.tan(THREE.MathUtils.degToRad(14)) * (w / h))) * 1.12;

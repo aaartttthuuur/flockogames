@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 
 const load = () => import('../public/tycoon/data.js');
 
-test('Flocko Packs : état de départ et sauvegarde non fiable', async () => {
+test('Flocko Factory : état de départ et sauvegarde non fiable', async () => {
   const D = await load();
   const S = D.freshState();
   assert.equal(S.inv[0], 1); assert.equal(S.stations[0], 0); assert.equal(S.slots, 2);
@@ -15,7 +15,7 @@ test('Flocko Packs : état de départ et sauvegarde non fiable', async () => {
   assert.equal(D.loadState({ v: 1, cash: 1e9 }).cash, 150, 'ancienne sauvegarde ignorée');
 });
 
-test('Flocko Packs : tirage selon les raretés du pack, la chance et les packs payants', async () => {
+test('Flocko Factory : capsules, raretés et chances d’obtention', async () => {
   const D = await load();
   const S = D.freshState(); S.cash = 1e9;
   const count = (pack, n = 4000) => { const c = Array(6).fill(0); for (let i = 0; i < n; i++) c[D.VARIANTS[D.rollPack(S, pack)].rar]++; return c; };
@@ -28,7 +28,7 @@ test('Flocko Packs : tirage selon les raretés du pack, la chance et les packs p
   S.up.luck = 12; const lucky = count(D.PACKS[0], 6000); assert.ok(lucky[1] / 6000 > 0.19);
 });
 
-test('Flocko Packs : placer, remplacer le moins bon, vendre les doublons, gains', async () => {
+test('Flocko Factory : affecter les pets, vendre les doublons et produire des colis', async () => {
   const D = await load();
   const S = D.freshState();
   const gold = D.VARIANTS.findIndex((v) => v.id === 'dore'), blue = D.VARIANTS.findIndex((v) => v.id === 'bleu');
@@ -42,4 +42,18 @@ test('Flocko Packs : placer, remplacer le moins bon, vendre les doublons, gains'
   D.autoEquip(S); assert.ok(D.incomePerSec(S) >= before);
   assert.equal(S.stations.filter((v) => v >= 0).length, 2);
   const rb = D.rebirth(S); assert.equal(rb.inv[gold], 1); assert.equal(rb.rebirths, 1); assert.equal(rb.slots, D.START_SLOTS); assert.equal(rb.cash, 150);
+});
+
+test('Flocko Factory : les pets pilotent des lignes de production et les récompenses quotidiennes sont limitées', async () => {
+  const D = await load();
+  const S = D.freshState();
+  assert.ok(D.VARIANTS.length >= 28);
+  assert.ok(D.productionCycle(S,0) > 0);
+  assert.ok(D.productValue(S,0) > 0);
+  assert.ok(D.incomePerSec(S) > 0);
+  const first = D.claimDailyReward(S, 1_000_000);
+  assert.ok(first && first.cash > 0);
+  assert.equal(D.claimDailyReward(S, 1_000_001), null);
+  const next = D.claimDailyReward(S, 1_000_000 + 24*60*60*1000 + 1);
+  assert.ok(next && next.streak === 2);
 });

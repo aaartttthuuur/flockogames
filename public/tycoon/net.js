@@ -22,7 +22,7 @@ export const submitScore = (S, unitsCount) => call('/score', { method: 'POST', b
 /* ---------- salon multijoueur (Socket.IO, espace /tycoon) : jusqu'à 12 joueurs, chacun sa base ---------- */
 export function createLobby(h) {
   // h : { onJoined, onJoin, onLeft, onPos, onPlot, onEmote, onError, onState }
-  if (typeof window.io !== 'function') { setTimeout(() => h.onError?.('Connexion en ligne indisponible (socket.io non chargé).'), 0); return { join() {}, pos() {}, plot() {}, emote() {}, leave() {}, get connected() { return false; } }; }
+  if (typeof window.io !== 'function') { setTimeout(() => h.onError?.('Connexion en ligne indisponible (socket.io non chargé).'), 0); return { join() {}, pos() {}, plot() {}, emote() {}, tradeRequest() {}, tradeRespond() {}, tradeOffer() {}, tradeConfirm() {}, tradeCancel() {}, leave() {}, get connected() { return false; } }; }
   const s = window.io('/tycoon', { transports: ['websocket', 'polling'], reconnectionDelayMax: 4000 });
   let last = null, joined = false;
   s.on('joined', (d) => { joined = true; if (last) { last.code = d.code; last._re = false; } h.onJoined?.(d); });
@@ -31,6 +31,14 @@ export function createLobby(h) {
   s.on('p', (a) => h.onPos?.(a));
   s.on('pl', (p) => h.onPlot?.(p));
   s.on('em', (d) => h.onEmote?.(d.id, d.e));
+  s.on('tradeRequest', (d) => h.onTradeRequest?.(d));
+  s.on('tradeRequestSent', (d) => h.onTradeRequestSent?.(d));
+  s.on('tradeStarted', (d) => h.onTradeStarted?.(d));
+  s.on('tradeUpdated', (d) => h.onTradeUpdated?.(d));
+  s.on('tradeCompleted', (d) => h.onTradeCompleted?.(d));
+  s.on('tradeCancelled', (d) => h.onTradeCancelled?.(d));
+  s.on('tradeDeclined', (d) => h.onTradeDeclined?.(d));
+  s.on('tradeError', (m) => h.onTradeError?.(String(m)));
   s.on('err', (m) => { if (last && last._re) { last._re = false; delete last.code; s.emit('join', { ...last, mode: 'auto' }); return; } h.onError?.(String(m)); });
   s.on('connect_error', () => h.onState?.('offline'));
   s.on('disconnect', () => { joined = false; h.onState?.('offline'); });
@@ -41,6 +49,11 @@ export function createLobby(h) {
     pos(a) { if (joined) s.volatile.emit('pos', a); },
     plot(name, plot) { if (joined) s.emit('plot', { name, plot }); },
     emote(i) { if (joined) s.emit('emote', i); },
+    tradeRequest(target) { if (joined) s.emit('tradeRequest', { target }); },
+    tradeRespond(requestId, accept) { if (joined) s.emit('tradeRespond', { requestId, accept }); },
+    tradeOffer(tradeId, items, plot) { if (joined) s.emit('tradeOffer', { tradeId, items, plot }); },
+    tradeConfirm(tradeId, plot) { if (joined) s.emit('tradeConfirm', { tradeId, plot }); },
+    tradeCancel(tradeId) { if (joined) s.emit('tradeCancel', { tradeId }); },
     leave() { last = null; joined = false; s.emit('leave'); },
     get connected() { return joined; },
   };

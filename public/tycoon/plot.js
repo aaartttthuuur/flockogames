@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import { Perso, Car, makeToilet } from './chars.js';
+import { makeFlockoPet } from './chars.js';
 import { makeLabel, setLabel, tileTex, stripeTex, nameTag, rnd } from './kit.js';
 import * as D from './data.js';
 
-/* Une base (« plot ») : terrain, clôture, 8 toilettes avec leur Flocko, 3 distributeurs de packs, caisse et statue de renaissance.
-   Les mêmes éléments servent à notre base (avec la logique, dans main.js) et à celle des autres joueurs (RemotePlot, décor seul). */
+/* Une base (« plot ») : terrain, clôture, lignes de production, capsules, quai d’expédition et statue de renaissance.
+   Les mêmes éléments servent à notre base et à celle des autres joueurs. */
 
 export const PX = 14.5, PZ = 11, SZ = -8, SX = (k) => -12.6 + k * 3.6;
 export const RING = 60;                                                  // rayon du cercle des bases autour de la place centrale
@@ -64,42 +64,69 @@ export function plotShell(parent, portrait) {
   return g;
 }
 
-/* ---------- le mangeur d'une toilette : toujours Flocko (le perso), dans la variante tirée dans les packs ---------- */
-export function makeEater(A, v, shadow = true) {
-  const L = D.VARIANTS[v].look, ss = D.stationScale(v), inner = (L.scale || 1) / ss;
-  let obj, upd;
-  if (L.car) { obj = new Car(A, { shadow, gold: L.gold, rainbow: L.rainbow, tint: L.tint || 0, scale: inner }); upd = (dt, tm, m) => obj.update(dt, tm, { move: 0, eat: m.eat, chewing: m.chewing, wiggle: m.wiggle }); }
-  else {
-    obj = new Perso(A, { gold: L.gold, rainbow: L.rainbow, tint: L.tint || 0, glow: L.glow || 0, scale: inner, shadow });
-    upd = (dt, tm, m) => obj.update(dt, tm, { move: 0, eat: m.eat, chewing: m.chewing, belly: m.belly, wiggle: m.wiggle, squash: m.squash });
-  }
-  const [px, pz] = L.car ? [1.72, -0.18] : [0.92, 0.1];
-  obj.group.position.set(px, 0, pz); obj.group.rotation.y = FACE_YAW;
-  return { obj, group: obj.group, upd };
-}
-
-const ghostMat = () => mat('ghost', () => new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.22, depthWrite: false }));
+/* ---------- ligne de production : un compagnon Flocko pilote une vraie chaîne industrielle ---------- */
+const ghostMat = () => new THREE.MeshStandardMaterial({ color: 0x9aa8b8, transparent: true, opacity: 0.16, depthWrite: false, metalness: 0.2 });
 export class Station {
   constructor(A, parent, k, { shadow = true } = {}) {
-    this.A = A; this.k = k; this.shadow = shadow; this.v = -3; this.eater = null; this.toilet = null; this.goldToilet = null;
+    this.A = A; this.k = k; this.shadow = shadow; this.v = -3; this.worker = null; this.progress = 0;
     this.g = new THREE.Group(); this.g.position.set(SX(k), 0, SZ); parent.add(this.g);
-    this.tube = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 3, 10, 1, true), new THREE.MeshStandardMaterial({ color: 0xb9c4cf, metalness: 0.4, roughness: 0.4, side: THREE.DoubleSide }));
-    this.tube.position.set(0, 3.0, 0.08); this.g.add(this.tube);
-    this.ghost = makeToilet(false); this.ghost.traverse((o) => { if (o.isMesh) { o.material = ghostMat(); o.castShadow = false; o.receiveShadow = false; } }); this.g.add(this.ghost);
+    const metal = new THREE.MeshStandardMaterial({ color: 0x35485d, metalness: 0.72, roughness: 0.32 });
+    const dark = new THREE.MeshStandardMaterial({ color: 0x182634, metalness: 0.48, roughness: 0.4 });
+    const beltMat = new THREE.MeshStandardMaterial({ color: 0x273b4d, roughness: 0.78 });
+    const gold = new THREE.MeshStandardMaterial({ color: 0xffc83a, metalness: 0.78, roughness: 0.25, emissive: 0x6d4200, emissiveIntensity: 0.25 });
+    const box = (geo, mat, pos, scale, parentGroup = this.g) => {
+      const m = new THREE.Mesh(geo, mat); m.position.set(pos[0],pos[1],pos[2]); m.scale.set(scale[0],scale[1],scale[2]);
+      m.castShadow = shadow; m.receiveShadow = true; parentGroup.add(m); return m;
+    };
+    box(new THREE.BoxGeometry(3.1,0.82,2.25), metal, [0,0.42,0], [1,1,1]);
+    box(new THREE.BoxGeometry(2.5,0.18,0.88), beltMat, [0.16,0.94,0.24], [1,1,1]);
+    this.rollers = [];
+    for (let i=0;i<5;i++) {
+      const roller = box(new THREE.CylinderGeometry(0.12,0.12,0.96,16), dark, [-0.82+i*0.49,0.95,0.24], [1,1,1]);
+      roller.rotation.x = Math.PI/2; this.rollers.push(roller);
+    }
+    box(new THREE.BoxGeometry(0.16,0.72,1.3), dark, [-1.25,1.3,0], [1,1,1]);
+    box(new THREE.BoxGeometry(0.16,0.72,1.3), dark, [1.25,1.3,0], [1,1,1]);
+    box(new THREE.BoxGeometry(0.72,0.48,0.08), dark, [0.48,1.46,-0.73], [1,1,1]);
+    this.lamp = new THREE.Mesh(new THREE.SphereGeometry(0.13,14,10), new THREE.MeshStandardMaterial({ color:0x9aa8b8, emissive:0x152330, emissiveIntensity:0.3 }));
+    this.lamp.position.set(1.18,1.55,-0.69); this.g.add(this.lamp);
+    this.crate = new THREE.Group(); this.crate.position.set(1.38,1.1,0.23); this.g.add(this.crate);
+    const crateMat = new THREE.MeshStandardMaterial({ color:0xc58a4d, roughness:0.75 });
+    box(new THREE.BoxGeometry(0.66,0.52,0.62), crateMat, [0,0,0], [1,1,1], this.crate);
+    box(new THREE.BoxGeometry(0.7,0.08,0.66), gold, [0,0.3,0], [1,1,1], this.crate);
+    this.ghost = new THREE.Mesh(new THREE.BoxGeometry(0.9,0.62,0.9), ghostMat());
+    this.ghost.position.set(0,1.28,0.15); this.ghost.castShadow = false; this.g.add(this.ghost);
+    this.label = makeLabel(2.4,1.05); this.label.position.set(0,2.7,-0.3); this.g.add(this.label);
+    this.g.userData.rollers = this.rollers;
   }
-  /** v : -2 = toilette verrouillée, -1 = débloquée mais vide, >= 0 = variante de Flocko placée. Ne reconstruit que si ça change. */
   setVariant(v) {
     if (v === this.v) return;
-    const prev = this.v; this.v = v;
-    if (this.eater) { this.g.remove(this.eater.group); this.eater = null; }
-    const owned = v >= -1;
-    this.ghost.visible = !owned; this.tube.visible = owned;
-    const gold = v >= 0 && D.VARIANTS[v].rar >= 3, prevGold = prev >= 0 && D.VARIANTS[prev].rar >= 3;
-    if (!owned || gold !== prevGold || (owned && !this.toilet)) { if (this.toilet) { this.g.remove(this.toilet); this.toilet = null; } if (owned) { this.toilet = makeToilet(gold); this.toilet.traverse((o) => { if (o.isMesh) o.castShadow = this.shadow; }); this.g.add(this.toilet); } }
-    this.g.scale.setScalar(v >= 0 ? D.stationScale(v) : 1);
-    if (v >= 0) { this.eater = makeEater(this.A, v, this.shadow); this.g.add(this.eater.group); }
+    this.v = v;
+    if (this.worker) { this.g.remove(this.worker.group); this.worker = null; }
+    const active = v >= 0 && v < D.NV;
+    this.ghost.visible = !active;
+    this.lamp.material.color.set(active ? D.RARITIES[D.VARIANTS[v].rar].color : 0x9aa8b8);
+    this.lamp.material.emissive.set(active ? D.RARITIES[D.VARIANTS[v].rar].color : 0x152330);
+    if (active) {
+      this.worker = makeFlockoPet(this.A,v,{scale:0.58,shadow:this.shadow});
+      this.worker.group.position.set(-0.88,0,0.44); this.worker.group.rotation.y = -0.25; this.g.add(this.worker.group);
+      setLabel(this.label, D.VARIANTS[v].name, 'Ligne ' + (this.k+1), D.RARITIES[D.VARIANTS[v].rar].color);
+    } else {
+      setLabel(this.label, 'Ligne ' + (this.k+1), 'À équiper', '#c5d0dc');
+    }
   }
-  setShadow(on) { this.shadow = on; this.g.traverse((o) => { if (o.isMesh && o !== this.tube && !this.ghost.children.includes(o)) o.castShadow = on; }); }
+  update(dt,t,progress=0) {
+    this.progress = Math.max(0,Math.min(1,progress));
+    for (const r of this.rollers) r.rotation.x += dt * (2 + this.progress * 10);
+    this.crate.position.y = 1.1 + Math.sin(t*3 + this.k)*0.035 + this.progress*0.18;
+    this.crate.rotation.y = Math.sin(t*2 + this.k)*0.08;
+    this.lamp.material.emissiveIntensity = 0.22 + this.progress*1.25;
+    if (this.worker) this.worker.update(dt,t,{move:0.08 + this.progress*0.3,wiggle:0.25 + this.progress*0.4});
+  }
+  setShadow(on) {
+    this.shadow = on;
+    this.g.traverse((o)=>{ if(o.isMesh && o !== this.ghost) o.castShadow = on; });
+  }
 }
 
 /* ---------- distributeurs de packs (un par pack) ---------- */
@@ -136,7 +163,7 @@ export function rebirthVisual(parent) {
   return { g, trophy };
 }
 
-/* ---------- la base d'un autre joueur : même décor, sans la logique (on y voit ses toilettes, ses mangeurs et ses usines) ---------- */
+/* ---------- la base d'un autre joueur : même décor, avec ses lignes et ses compagnons ---------- */
 export class RemotePlot {
   constructor(A, scene, slot, portrait, { shadow = true } = {}) {
     this.A = A; this.slot = slot; this.xf = slotXf(slot); this.base = new THREE.Group(); this.base.position.set(this.xf.x, 0, this.xf.z); this.base.rotation.y = this.xf.th; scene.add(this.base);
@@ -152,8 +179,8 @@ export class RemotePlot {
     this.name = name; this.data = p;
     this.stations.forEach((st, k) => st.setVariant(p.st[k] >= 0 && p.st[k] < D.NV ? p.st[k] : -1));
     D.PACKS.forEach((pk, i) => setMachineLabel(this.machines[i], pk, true));
-    setLabel(this.reg.label, 'Caisse', '$$$', '#ffd54a');
-    setLabel(this.sign, `${name}${p.r ? ' ⭐' + p.r : ''}`, `${p.c || 0}/${D.NV} Flockos · $${D.fmt(p.e)}`, '#b6ffb0');
+    setLabel(this.reg.label, 'Quai', 'Expédition', '#ffd54a');
+    setLabel(this.sign, `${name}${p.r ? ' ⭐' + p.r : ''}`, `${p.c || 0}/${D.NV} pets · $${D.fmt(p.e)}`, '#b6ffb0');
   }
   setShadow(on) { for (const s of this.stations) s.setShadow(on); }
   update(dt, t, animate) {
@@ -162,10 +189,9 @@ export class RemotePlot {
     this.reg.coin.rotation.z += dt * 2;
     if (!animate) return;
     this.stations.forEach((st, k) => {
-      if (!st.eater) return;
-      const cycle = Math.max(2.2, D.stationCycle({ up: { toiletSpeed: 0 } }, st.v)), ph = ((t + this.ph + k * 0.7) % cycle) / cycle;
-      const eating = ph > 0.55 ? Math.sin(((ph - 0.55) / 0.45) * Math.PI) : 0;
-      st.eater.upd(dt, t, { eat: Math.min(1, eating * 1.6), chewing: eating > 0.3, belly: 0.1, wiggle: 0 });
+      const cycle = st.v >= 0 ? D.productionCycle({ up: { toiletSpeed: 0 } }, st.v) : 8;
+      const ph = ((t + this.ph + k * 0.7) % cycle) / cycle;
+      st.update(dt,t,st.v >= 0 ? ph : 0);
     });
   }
   dispose() { this.scene.remove(this.base); }

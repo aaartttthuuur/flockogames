@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { clock, loadAssets, loadSoldier, Soldier, Dog, makePoop, makePortrait, makeVariantShots, TINTS } from './chars.js';
+import { clock, loadAssets, loadSoldier, Soldier, makeFlockoPet, makePortrait, makeVariantShots, TINTS } from './chars.js';
 import * as D from './data.js';
 import { fetchBoard, submitScore, createLobby } from './net.js';
 import { makeLabel, setLabel, nameTag, emoteSprite, clamp, rnd } from './kit.js';
@@ -96,9 +96,9 @@ const base = new THREE.Group(); scene.add(base);
 let XF = slotXf(0);
 const applyXf = () => { base.position.set(XF.x, 0, XF.z); base.rotation.y = XF.th; };
 const colliders = [], boxes = [];                         // repère de la base : cercles { x, z, r }, boîtes { x0, x1, z0, z1 }
-const pads = [], machines = [], dropPool = [];
+const pads = [], machines = [];
 let shots = [];                                           // images des variantes (data URL), une par variante
-const stVar = (k) => (k >= S.slots ? -2 : S.stations[k]);   // état d'une toilette : -2 verrouillée, -1 vide, >= 0 variante
+const stVar = (k) => (k >= S.slots ? -2 : S.stations[k]);   // état d'une ligne : -2 verrouillée, -1 vide, >= 0 compagnon affecté
 let localStations = null, regV, rebV;
 
 function makePad(id, x, z, size = 1.0) {
@@ -112,66 +112,58 @@ function makePad(id, x, z, size = 1.0) {
 function padColor(pad, ok, special) { pad.disc.material.color.set(special || (ok ? 0x41d36b : 0xe5484d)); pad.disc.material.emissive.set(special ? 0x3a2a00 : ok ? 0x0a3a14 : 0x3a0a0a); }
 const wpos = (x, y, z) => base.localToWorld(new THREE.Vector3(x, y, z));
 
-/* ---- stations : une toilette = un emplacement pour un Flocko (variante tirée dans les packs) ---- */
+/* ---- lignes de production : chaque pet fabrique des colis automatiquement ---- */
 function buildStations() {
   localStations = [];
   for (let k = 0; k < D.NS; k++) {
     const st = new Station(A, base, k, { shadow: Q.level !== 'low' });
-    const L = { k, st, state: 'wait', timer: rnd(0, 1.5), poop: null, vy: 0, eatT: 0, bites: 0, manual: false, lead: 0, chewing: false, belly: 0, joy: 0, petCd: 0, squash: 0 };
-    colliders.push({ x: SX(k), z: SZ - 0.1, r: 0.8 });
+    const L = { k, st, timer: rnd(0, 3), petCd: 0, localBoostUntil: 0 };
+    colliders.push({ x: SX(k), z: SZ - 0.1, r: 0.9 });
     const pad = makePad('st' + k, SX(k), SZ + 3.4, 0.95); L.pad = pad;
     pad.enter = () => {
-      if (k !== S.slots) return; const c = D.SLOT_COST[k];
-      if (S.cash >= c) { S.cash -= c; S.slots = k + 1; D.autoEquip(S); sfx.buy(); popAt(wpos(SX(k), 2.4, SZ), '🚽 Nouvelle toilette !', 'big'); mark(); refreshAll(); renderColl(); } else if (!pad.inside) sfx.nope();
+      if (k !== S.slots) return;
+      const cost = D.SLOT_COST[k];
+      if (S.cash >= cost) {
+        S.cash -= cost; S.slots = k + 1; D.autoEquip(S); sfx.buy();
+        popAt(wpos(SX(k), 2.4, SZ), '🏭 Nouvelle ligne !', 'big');
+        mark(); refreshAll(); renderColl(); sendPlot(true);
+      } else if (!pad.inside) sfx.nope();
     };
     pad.refresh = () => {
       if (k !== S.slots) { pad.g.visible = false; return; }
-      const c = D.SLOT_COST[k]; setLabel(pad.label, `🚽 Toilette n°${k + 1}`, '$' + D.fmt(c), S.cash >= c ? '#b6ffb0' : '#ff9c9c'); padColor(pad, S.cash >= c); pad.g.visible = true;
+      const cost = D.SLOT_COST[k];
+      setLabel(pad.label, '🏭 Ligne n°' + (k + 1), '$' + D.fmt(cost), S.cash >= cost ? '#b6ffb0' : '#ff9c9c');
+      padColor(pad, S.cash >= cost); pad.g.visible = true;
     };
     localStations.push(L);
   }
 }
-function syncStation(L) { const v = stVar(L.k), was = L.st.v; L.st.setVariant(v); if (was !== v && L.poop) { L.st.g.remove(L.poop); L.poop = null; L.state = 'wait'; L.timer = 0; L.chewing = false; L.lead = 0; } }
+function syncStation(L) {
+  const v = stVar(L.k), was = L.st.v;
+  L.st.setVariant(v);
+  if (was !== v) L.timer = 0;
+}
 function stationUpdate(L, dt, t) {
-  const tier = S.stations[L.k]; if (L.k >= S.slots || tier < 0 || !L.st.eater) return;
-  const eatTime = D.eatTime(tier);
-  L.belly = Math.max(0, L.belly - dt * 0.08); L.joy = Math.max(0, L.joy - dt); L.petCd = Math.max(0, L.petCd - dt); L.squash = Math.max(0, L.squash - dt * 1.5);
-  if (L.state === 'wait') {
-    L.timer += dt;
-    if (L.timer >= Math.max(0.1, D.stationCycle(S, tier) - 0.55 - eatTime)) dropPoop(L, false);
-  } else if (L.state === 'fall') {
-    L.vy -= 11 * dt; L.poop.position.y += L.vy * dt; L.poop.rotation.y += dt * 3;
-    if (L.poop.position.y < 1.5) L.lead = 1;
-    if (L.poop.position.y <= 0.26) { L.poop.position.y = 0.26; L.state = 'eat'; L.eatT = 0; L.bites = 0; sfx.plop(); splash(L); }
-  } else if (L.state === 'eat') {
-    L.eatT += dt; L.chewing = true; L.lead = 1;
-    const bite = Math.floor((L.eatT / eatTime) * 3);
-    if (bite > L.bites) { L.bites = bite; sfx.munch(); }
-    L.poop.scale.setScalar(Math.max(0.05, 1.3 * (1 - (L.eatT / eatTime) * 0.9)));
-    if (L.eatT >= eatTime) { sfx.gulp(); eaten(L, tier); L.st.g.remove(L.poop); L.poop = null; L.state = 'wait'; L.timer = 0; L.chewing = false; L.lead = 0; }
+  const petIndex = S.stations[L.k], now = Date.now();
+  const active = L.k < S.slots && petIndex >= 0;
+  if (!active) { L.timer = 0; L.st.update(dt, t, 0); return; }
+  const cycle = D.productionCycle(S, petIndex);
+  const multiplier = now < S.boostUntil ? 2 : now < L.localBoostUntil ? 1.65 : 1;
+  if (!S.up.magnet && S.register >= D.registerCap(S)) {
+    L.st.update(dt, t, 0.98); return;
   }
-  L.st.eater.upd(dt, t, { eat: L.state === 'fall' && L.poop.position.y > 1.5 ? 0 : L.lead, chewing: L.chewing, belly: L.belly, wiggle: L.joy > 0 ? 0.7 : 0, squash: L.squash });
-}
-function dropPoop(L, manual) {
-  const gold = Math.random() < 0.04;
-  L.poop = makePoop(gold, 1.3); L.poop.userData = { gold }; L.poop.position.set(0, 3.5, 0.08); L.st.g.add(L.poop);
-  L.state = 'fall'; L.vy = 0; L.manual = manual; L.timer = 0;
-  if (manual) tone({ f: 90, f2: 150, t: 0.2, type: 'sawtooth', v: 0.06 });
-}
-function eaten(L, tier) {
-  const gold = L.poop.userData.gold; let v = D.poopValue(S, tier) * (gold ? 10 : 1);
-  if (L.manual) v *= D.manualMult(S);
-  if (L.joy > 0) v *= 1.5;
-  v = Math.max(1, Math.round(v)); L.belly = Math.min(1, L.belly + 0.28);
-  S.stats.eaten++; if (gold) S.stats.golden++;
-  if (L.manual || S.up.magnet) addCash(v); else addRegister(v);
-  popAt(wpos(SX(L.k) + 0.6, 2.2, SZ + 0.2), '+' + D.fmt(v) + (L.manual ? ' ⚡' : L.joy > 0 ? ' 💖' : ''), gold ? 'big' : 'coin');
-  if (gold) sfx.fanfare(); else sfx.coin();
-  questEvent('eat', 1); mark();
-}
-function splash(L) {
-  let n = 0; const s = D.stationScale(S.stations[L.k]);
-  for (const d of dropPool) if (d.life <= 0 && n < 8) { n++; d.life = rnd(0.5, 0.9); d.m.visible = true; d.m.position.copy(wpos(SX(L.k), 0.26 * s, SZ + 0.08 * s)); d.m.position.x += rnd(-0.08, 0.08); d.v.set(rnd(-0.7, 0.7), rnd(1.4, 2.5), rnd(-0.7, 0.7)); }
+  L.timer = Math.min(cycle, L.timer + dt * multiplier);
+  L.st.update(dt, t, L.timer / cycle);
+  if (L.timer < cycle) return;
+  L.timer = 0;
+  const jackpot = Math.random() < 0.012;
+  const value = Math.max(1, Math.round(D.productValue(S, petIndex) * (jackpot ? 5 : 1)));
+  if (S.up.magnet) addCash(value); else addRegister(value);
+  S.stats.produced++;
+  if (jackpot) { S.stats.golden++; sfx.fanfare(); }
+  else sfx.coin();
+  popAt(wpos(SX(L.k) + 0.65, 2.15, SZ + 0.3), '+' + D.fmt(value) + ' $', jackpot ? 'big' : 'coin');
+  questEvent('produce', 1); mark();
 }
 
 /* ---- caisse, usines, renaissance ---- */
@@ -180,7 +172,7 @@ function buildRegister() {
   regV = registerVisual(base); boxes.push(regV.box);
   regPad = makePad('reg', REG.x, REG.z - 2.5, 1.0);
   regPad.enter = () => { if (S.register >= 1) { const v = S.register; S.register = 0; addCash(v); sfx.cash(); popAt(wpos(REG.x, 3, REG.z), '+$' + D.fmt(v), 'big'); mark(); } };
-  regPad.refresh = () => { const cap = D.registerCap(S); setLabel(regPad.label, '🧾 Encaisser', '$' + D.fmt(S.register), '#b6ffb0'); padColor(regPad, true, 0x3aa0ff); setLabel(regV.label, 'Caisse', `${D.fmt(S.register)} / ${D.fmt(cap)}`, S.register >= cap ? '#ff9c9c' : '#ffd54a', clamp(S.register / cap, 0, 1)); };
+  regPad.refresh = () => { const cap = D.registerCap(S); setLabel(regPad.label, '🚚 Livrer le stock', '$' + D.fmt(S.register), '#b6ffb0'); padColor(regPad, true, 0x3aa0ff); setLabel(regV.label, 'Entrepôt', `${D.fmt(S.register)} / ${D.fmt(cap)}`, S.register >= cap ? '#ff9c9c' : '#ffd54a', clamp(S.register / cap, 0, 1)); };
 }
 function buildPacks() {
   D.PACKS.forEach((pack, i) => {
@@ -198,7 +190,7 @@ function buildRebirth() {
     const c = D.rebirthCost(S.rebirths);
     if (S.cash < c) { if (!rebPad.inside) sfx.nope(); return; }
     if (rebPad.busy) return; rebPad.busy = true;
-    const ok = confirm(`Renaissance : tu perds ton argent, tes toilettes débloquées et tes améliorations, mais tu gardes tous tes Flockos et tu gagnes un bonus permanent de +50 % (×${(1 + 0.5 * (S.rebirths + 1)).toFixed(1)}). Continuer ?`);
+    const ok = confirm(`Renaissance : tu repars avec un atelier neuf et tu perds ton argent et tes améliorations, mais tu gardes tous tes pets et tu gagnes +50 % de production permanente (×${(1 + 0.5 * (S.rebirths + 1)).toFixed(1)}). Continuer ?`);
     rebPad.busy = false; if (!ok) { rebPad.inside = true; return; }
     doRebirth();
   };
@@ -207,13 +199,13 @@ function buildRebirth() {
 function doRebirth() {
   S = D.rebirth(S); ensureQuests(); save();
   sfx.fanfare(); toast(`⭐ Renaissance n°${S.rebirths} ! Tous tes gains sont ×${(1 + 0.5 * S.rebirths).toFixed(1)}`);
-  for (const L of localStations) { if (L.poop) { L.st.g.remove(L.poop); L.poop = null; } L.state = 'wait'; L.timer = 0; L.chewing = false; L.lead = 0; }
+  for (const L of localStations) { L.timer = 0; L.petCd = 0; L.localBoostUntil = 0; }
   refreshAll(); renderUpgrades(); renderQuests(); renderColl(); renderPacks(); pushScore(true); sendPlot(true);
 }
 
 /* ============ économie ============ */
 function addCash(v) { S.cash += v; S.runEarned += v; S.lifetime += v; questEvent('earn', v); }
-function addRegister(v) { S.register = Math.min(D.registerCap(S), S.register + v); }
+function addRegister(v) { const before = S.register; S.register = Math.min(D.registerCap(S), S.register + v); return S.register - before; }
 function questEvent(type, amount) {
   const done = D.progressQuests(S, type, amount);
   for (const r of done) { addCash(r); sfx.fanfare(); toast('📜 Quête terminée : +$' + D.fmt(r)); }
@@ -224,12 +216,18 @@ function questEvent(type, amount) {
 const player = { x: 0, z: 0, heading: 0, mv: 0, soldier: null, g: null, tag: null, emo: null, emoT: 0 };
 const pet = { obj: null, x: 0, z: 0 };
 const cam = { yaw: 0, pitch: 0.5, dist: 8.5, tx: 0, tz: 0 };
+function bestOwnedPet() {
+  let best = -1;
+  for (let i = 0; i < D.NV; i++) if (S.inv[i] > 0 && (best < 0 || D.VARIANTS[i].mult > D.VARIANTS[best].mult)) best = i;
+  return best;
+}
 function buildPlayer() {
   if (player.g) scene.remove(player.g);
   player.soldier = new Soldier(SD, S.look, { shadow: true }); player.g = player.soldier.group; scene.add(player.g);
   player.tag = nameTag(S.name || 'Moi', '#ffe27a'); player.tag.position.y = 2.35; player.g.add(player.tag);
   if (pet.obj) { scene.remove(pet.obj.group); pet.obj = null; }
-  if (S.up.pet) { pet.obj = new Dog(A, { scale: 0.7, tongues: 9, shadow: true }); scene.add(pet.obj.group); pet.x = player.x + 1.5; pet.z = player.z + 1; }
+  const best = bestOwnedPet();
+  if (best >= 0) { pet.obj = makeFlockoPet(A, best, { scale: 0.56, shadow: Q.level !== 'low' }); scene.add(pet.obj.group); pet.x = player.x + 1.5; pet.z = player.z + 1; }
 }
 function spawnPlayer() {
   [player.x, player.z] = toWorld(XF, 0, 8.2); player.heading = XF.th + Math.PI; cam.yaw = XF.th; cam.tx = player.x; cam.tz = player.z;
@@ -240,7 +238,7 @@ addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT') return;
   const k = e.key.toLowerCase(); keys.add(k);
   if (e.repeat) return;
-  if (k === 'e') interact('poop'); else if (k === 'f') interact('pet');
+  if (k === 'e') interact('boost'); else if (k === 'f') interact('pet');
   else if (/^[1-8]$/.test(k)) emote(+k - 1);
   if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
 });
@@ -267,7 +265,7 @@ if (touchUI) {
   const rel = (e) => { if (e.pointerId === sid) { sid = null; joy.x = joy.y = 0; knob.style.transform = ''; } };
   stick.addEventListener('pointerup', rel); stick.addEventListener('pointercancel', rel);
 }
-$('actBtn').addEventListener('pointerdown', (e) => { e.preventDefault(); interact('poop'); });
+$('actBtn').addEventListener('pointerdown', (e) => { e.preventDefault(); interact('boost'); });
 $('petBtn').addEventListener('pointerdown', (e) => { e.preventDefault(); interact('pet'); });
 
 /* ---------- collisions : ta base (meubles + clôture), clôtures des autres, statue ---------- */
@@ -295,23 +293,36 @@ function collide(r) {
   const m = RING + 38; if (d > m) { player.x *= m / d; player.z *= m / d; }
 }
 
-/* ---------- interactions : E pousse un caca, F câline le perso ou une unité ---------- */
+/* ---------- interactions : E active le boost, F câline un Flocko ---------- */
 const localPos = () => toLocal(XF, player.x, player.z);
-function nearestStation() { const [lx, lz] = localPos(); let best = null, bd = 3; for (const L of localStations) { if (L.k >= S.slots || S.stations[L.k] < 0) continue; const d = Math.hypot(SX(L.k) + 0.5 - lx, SZ + 0.8 - lz); if (d < bd) { bd = d; best = L; } } return best; }
+function nearestStation() {
+  const [lx,lz] = localPos(); let best=null, bd=3.2;
+  for (const L of localStations) {
+    if (L.k >= S.slots || S.stations[L.k] < 0) continue;
+    const dist = Math.hypot(SX(L.k)+0.4-lx, SZ+0.65-lz);
+    if (dist < bd) { bd=dist; best=L; }
+  }
+  return best;
+}
 function interact(kind) {
-  ac(); if (!$('nameModal').hidden || !$('gateModal').hidden || !$('reveal').hidden || !localStations) return;
-  if (kind === 'poop') {
-    const L = nearestStation();
-    if (L && L.state === 'wait') { dropPoop(L, true); return; }
-    return interact('pet');
+  ac();
+  if (!$('nameModal').hidden || !$('gateModal').hidden || !$('reveal').hidden || !localStations) return;
+  const now = Date.now(), L = nearestStation();
+  if (kind === 'boost') {
+    if (now < S.boostReadyAt) { toast('⏳ Boost disponible dans ' + fmtTime(S.boostReadyAt-now)); sfx.nope(); return; }
+    S.boostUntil = now + 12000; S.boostReadyAt = now + 60000;
+    for (const line of localStations) if (line.k < S.slots && S.stations[line.k] >= 0) line.localBoostUntil = 0;
+    sfx.fanfare(); mark(); toast('⚡ SURCADENCE ! Toute l’usine produit 2× plus vite pendant 12 s.');
+    popAt(wpos(0,3,SZ), '⚡ SURCADENCE ×2', 'big'); return;
   }
-  const L = nearestStation();
-  if (L && L.petCd <= 0) {
-    L.petCd = 5; L.joy = 20; L.squash = 1;
-    const tip = Math.max(1, Math.round(D.poopValue(S, S.stations[L.k]) * 3 * (1 + 0.5 * S.up.hands))); addCash(tip); S.stats.pets++; mark();
-    popAt(wpos(SX(L.k) + 0.4, 2.6, SZ + 0.4), '💖 +' + D.fmt(tip), 'heart'); sfx.happy(); questEvent('pet', 1); return;
+  if (kind === 'pet') {
+    if (!L) { toast('Approche-toi d’un Flocko affecté à une ligne.'); sfx.nope(); return; }
+    if (L.petCd > 0) { toast('💖 Ce Flocko a besoin de quelques secondes.'); sfx.nope(); return; }
+    L.petCd = 18; L.localBoostUntil = now + 7000 + S.up.hands * 1200;
+    S.stats.pets++; questEvent('pet',1); mark(); sfx.happy();
+    popAt(wpos(SX(L.k),2.6,SZ+0.4),'💖 BONHEUR !','heart');
+    toast('💖 Ton Flocko est heureux : sa ligne accélère !');
   }
-  sfx.nope();
 }
 
 /* ============ effets 2D ============ */
@@ -326,6 +337,86 @@ let toastT = 0;
 function toast(t) { const el = $('toast'); el.textContent = t; el.hidden = false; toastT = 3.4; }
 
 /* ============ multijoueur ============ */
+
+/* ============ échanges entre joueurs : inventaires vérifiés par le serveur ============ */
+let pendingTradeRequest = null, activeTrade = null;
+let tradeMine = [], tradeTheirs = [], tradeMineConfirmed = false, tradeTheirsConfirmed = false;
+function compactOffer(list) { return (Array.isArray(list) ? list : []).filter(x => x && Number.isInteger(x.id) && Number.isInteger(x.qty) && x.id >= 0 && x.id < D.NV && x.qty > 0).map(x => ({ id:x.id, qty:x.qty })); }
+function tradeOfferText(list) {
+  const items = compactOffer(list);
+  return items.length ? items.map(x => D.VARIANTS[x.id].icon + ' ' + D.VARIANTS[x.id].name + ' ×' + x.qty).join(' · ') : 'Aucun pet proposé';
+}
+function renderTrades() {
+  const info=$('tradeInfo'), list=$('tradePlayers'), panel=$('tradePanel');
+  if(!info||!list||!panel) return;
+  list.innerHTML='';
+  if(!room.online) {
+    info.textContent='Connecte-toi à un salon en ligne pour échanger tes pets.';
+    panel.hidden=true;
+    return;
+  }
+  if(activeTrade) {
+    info.textContent='Échange en cours avec '+activeTrade.partner.name;
+    panel.hidden=false; list.hidden=true;
+    $('tradePartnerTitle').textContent='🤝 Échange avec '+activeTrade.partner.name;
+    $('tradeMine').textContent='Ton offre : '+tradeOfferText(tradeMine);
+    $('tradeTheirs').textContent='Son offre : '+tradeOfferText(tradeTheirs);
+    $('tradeConfirm').textContent=tradeMineConfirmed?'✓ Tu as confirmé':'Confirmer mon offre';
+    $('tradeConfirm').disabled=tradeMineConfirmed;
+    $('tradeStatus').textContent=tradeTheirsConfirmed?'Ton partenaire a confirmé.':'En attente de la confirmation du partenaire.';
+    const grid=$('tradeInventory'); grid.innerHTML='';
+    for(let i=0;i<D.NV;i++) {
+      const available=Math.max(0,S.inv[i]-D.placedCount(S,i));
+      if(available<=0) continue;
+      const amount=tradeMine.find(x=>x.id===i)?.qty||0;
+      const card=document.createElement('div'); card.className='trade-item';
+      const name=document.createElement('b'); name.textContent=D.VARIANTS[i].icon+' '+D.VARIANTS[i].name;
+      const count=document.createElement('small'); count.textContent='Disponible : '+available+' · Offre : '+amount;
+      const actions=document.createElement('div'); actions.className='trade-actions';
+      const less=document.createElement('button'); less.type='button'; less.textContent='−'; less.disabled=amount<=0;
+      less.addEventListener('click',()=>setTradeAmount(i,amount-1));
+      const more=document.createElement('button'); more.type='button'; more.textContent='+'; more.disabled=amount>=available;
+      more.addEventListener('click',()=>setTradeAmount(i,amount+1));
+      actions.append(less,more); card.append(name,count,actions); grid.appendChild(card);
+    }
+    return;
+  }
+  panel.hidden=true; list.hidden=false;
+  info.textContent='Choisis un joueur présent dans ton salon pour lui proposer un échange.';
+  for(const remote of remotes.values()) {
+    const li=document.createElement('li'); li.className='live';
+    const name=document.createElement('span'); name.textContent=remote.name;
+    const count=document.createElement('small'); count.textContent=(remote.plot.c||0)+' pets';
+    const btn=document.createElement('button'); btn.type='button'; btn.className='trade-request'; btn.textContent='Proposer un échange';
+    btn.addEventListener('click',()=>lobby.tradeRequest(remote.id));
+    li.append(name,count,btn); list.appendChild(li);
+  }
+  if(!remotes.size) info.textContent='Aucun autre joueur dans ce salon pour le moment.';
+}
+function setTradeAmount(id,qty) {
+  if(!activeTrade||tradeMineConfirmed) return;
+  const available=Math.max(0,S.inv[id]-D.placedCount(S,id));
+  const amount=Math.max(0,Math.min(available,qty));
+  tradeMine=tradeMine.filter(x=>x.id!==id);
+  if(amount) tradeMine.push({id,qty:amount});
+  tradeMine=compactOffer(tradeMine);
+  tradeMineConfirmed=false; lobby.tradeOffer(activeTrade.id,tradeMine,summary()); renderTrades();
+}
+$('tradeConfirm').addEventListener('click',()=>{
+  if(!activeTrade||tradeMineConfirmed) return;
+  if(!tradeMine.length&&!tradeTheirs.length){toast('Ajoute au moins un pet à l’échange.');return;}
+  lobby.tradeConfirm(activeTrade.id,summary()); tradeMineConfirmed=true; renderTrades();
+});
+$('tradeCancel').addEventListener('click',()=>{if(activeTrade)lobby.tradeCancel(activeTrade.id);});
+$('tradeAccept').addEventListener('click',()=>{
+  if(!pendingTradeRequest)return;
+  lobby.tradeRespond(pendingTradeRequest.requestId,true); $('tradeInviteModal').hidden=true; pendingTradeRequest=null;
+});
+$('tradeDecline').addEventListener('click',()=>{
+  if(!pendingTradeRequest)return;
+  lobby.tradeRespond(pendingTradeRequest.requestId,false); $('tradeInviteModal').hidden=true; pendingTradeRequest=null;
+});
+
 const remotes = new Map();                                     // id -> { id, name, slot, plot, rp: RemotePlot, av: RemoteAvatar }
 const room = { online: false, code: '', id: '', max: 12 };
 class RemoteAvatar {
@@ -359,7 +450,7 @@ function updateRemotePlot(r, name, plot) {
 }
 function removeRemote(id) { const r = remotes.get(id); if (!r) return; r.rp.dispose(); r.av.dispose(); remotes.delete(id); renderRoom(); }
 function setSlot(slot) { XF = slotXf(slot); applyXf(); spawnPlayer(); }
-function summary() { return { st: S.stations.map((v, k) => (k >= S.slots ? -2 : v)), c: D.collectionCount(S), e: Math.floor(S.lifetime), r: S.rebirths, pet: S.up.pet ? 1 : 0, k: S.look }; }
+function summary() { return { st: S.stations.map((v, k) => (k >= S.slots ? -2 : v)), inv: S.inv.slice(), c: D.collectionCount(S), e: Math.floor(S.lifetime), r: S.rebirths, pet: S.up.pet ? 1 : 0, k: S.look }; }
 let lastSum = '';
 function sendPlot(force) { if (!lobby.connected) return; const s = JSON.stringify([S.name, summary()]); if (!force && s === lastSum) return; lastSum = s; lobby.plot(S.name, summary()); }
 const lobby = createLobby({
@@ -372,11 +463,36 @@ const lobby = createLobby({
     toast(`🌍 Salon ${d.code} · ${d.players.length}/${d.max} joueurs`);
     try { history.replaceState(null, '', '/tycoon/?salon=' + d.code); } catch { /* ignore */ }
   },
-  onJoin(p) { addRemote(p); toast('👋 ' + p.name + ' arrive !'); sfx.pop(); updateRoomBtn(); },
-  onLeft(id) { const r = remotes.get(id); if (r) toast('🚪 ' + r.name + ' est parti'); removeRemote(id); updateRoomBtn(); },
+  onJoin(p) { addRemote(p); toast('👋 ' + p.name + ' arrive !'); sfx.pop(); updateRoomBtn(); if(tab==='trade')renderTrades(); },
+  onLeft(id) { const r = remotes.get(id); if (r) toast('🚪 ' + r.name + ' est parti'); removeRemote(id); updateRoomBtn(); if(tab==='trade')renderTrades(); },
   onPos(a) { const r = remotes.get(a[0]); if (r) { r.av.tx = a[1]; r.av.tz = a[2]; r.av.th = a[3]; r.av.mv = a[4]; } },
   onPlot(p) { const r = remotes.get(p.id); if (r) updateRemotePlot(r, p.name, p.plot); else if (p.id !== room.id) addRemote(p); },
   onEmote(id, e) { const r = remotes.get(id); if (r) { r.av.say(e); sfx.pop(); } },
+  onTradeRequest(d) {
+    pendingTradeRequest=d; $('tradeInviteText').textContent=d.from.name+' veut échanger des pets avec toi.';
+    $('tradeInviteModal').hidden=false;
+  },
+  onTradeRequestSent(d) { toast('🤝 Demande envoyée à '+(d?.to||'ton ami')+'.'); },
+  onTradeStarted(d) {
+    activeTrade={id:d.tradeId,partner:d.partner}; tradeMine=[]; tradeTheirs=[];
+    tradeMineConfirmed=false; tradeTheirsConfirmed=false; $('tradeInviteModal').hidden=true;
+    setDrawer(true); openTab('trade'); renderTrades(); toast('🤝 Échange commencé avec '+d.partner.name);
+  },
+  onTradeUpdated(d) {
+    if(!activeTrade||d.tradeId!==activeTrade.id)return;
+    tradeMine=compactOffer(d.mine); tradeTheirs=compactOffer(d.theirs);
+    tradeMineConfirmed=!!d.mineConfirmed; tradeTheirsConfirmed=!!d.theirsConfirmed; renderTrades();
+  },
+  onTradeCompleted(d) {
+    for(const x of compactOffer(d.given)) S.inv[x.id]=Math.max(0,S.inv[x.id]-x.qty);
+    for(const x of compactOffer(d.received)) S.inv[x.id]=Math.min(9999,S.inv[x.id]+x.qty);
+    activeTrade=null; tradeMine=[]; tradeTheirs=[]; tradeMineConfirmed=tradeTheirsConfirmed=false;
+    mark(); buildPlayer(); renderColl(); renderTrades(); refreshAll(); sendPlot(true);
+    toast('✅ Échange terminé : pets reçus ajoutés à ta collection.');
+  },
+  onTradeCancelled(d) { activeTrade=null; pendingTradeRequest=null; $('tradeInviteModal').hidden=true; tradeMine=[]; tradeTheirs=[]; tradeMineConfirmed=tradeTheirsConfirmed=false; renderTrades(); toast(d?.message||'Échange annulé.'); },
+  onTradeDeclined(d) { toast((d?.name||'Le joueur')+' a refusé l’échange.'); },
+  onTradeError(message) { toast(String(message)); },
   onError(m) { if (/accès/i.test(m)) { accessKey = ''; try { localStorage.removeItem(ACCESS_KEY); } catch { /* ignore */ } showGate('Le code d’accès a changé : entre-le à nouveau.'); return; } $('modalErr').textContent = m; if ($('nameModal').hidden && !room.online) { $('nameModal').hidden = false; } else toast(m); },
   onState(s) { if (s === 'offline' && room.online) toast('📡 Connexion perdue, reconnexion…'); if (s === 'online' && room.online) toast('✅ Reconnecté'); },
 });
@@ -387,7 +503,7 @@ const hc = {}; const setText = (id, v) => { if (hc[id] !== v) { hc[id] = v; $(id
 function updateHud() {
   setText('cash', D.fmt(S.cash)); setText('rate', D.fmt(D.incomePerSec(S)) + ' $/s');
   const cap = D.registerCap(S), full = S.register >= cap && !S.up.magnet;
-  const r = $('regTxt'); const txt = S.up.magnet ? '🧲 Aimant actif' : `Caisse ${D.fmt(S.register)}${full ? ' PLEINE' : ''}`; if (hc.reg !== txt) { hc.reg = txt; r.textContent = txt; r.className = full ? 'full' : ''; }
+  const r = $('regTxt'); const txt = S.up.magnet ? '🚚 Vente auto' : `Entrepôt ${D.fmt(S.register)}${full ? ' PLEIN' : ''}`; if (hc.reg !== txt) { hc.reg = txt; r.textContent = txt; r.className = full ? 'full' : ''; }
 }
 function updateRoomBtn() {
   const b = $('roomTxt'); if (!room.online) { b.hidden = true; return; }
@@ -411,8 +527,16 @@ function buyUpgrade(u) {
   const lvl = S.up[u.id], c = D.upgradeCost(u, lvl);
   if (lvl >= u.max || S.cash < c) { sfx.nope(); return; }
   S.cash -= c; S.up[u.id]++; sfx.buy(); mark();
-  if (u.id === 'pet') { buildPlayer(); toast('🐕 Ton chien fou te suit partout !'); }
+  if (u.id === 'pet') { toast('🧑‍🏭 Ton chef Flocko augmente toute la production !'); }
   refreshAll(); renderUpgrades();
+}
+function updateDailyReward() {
+  const b = $('dailyBtn'), info = $('dailyInfo');
+  if (!b || !info) return;
+  const ready = D.dailyReady(S), ms = D.dailyRemaining(S);
+  b.disabled = !ready;
+  b.textContent = ready ? '🎁 Récupérer la récompense du jour' : '⏳ Prochaine récompense dans ' + fmtTime(ms);
+  info.textContent = 'Série actuelle : ' + (S.dailyStreak || 0) + ' jour(s). Tous les 3 jours, un pet bonus est offert.';
 }
 function renderQuests() {
   const ul = $('questList'); ul.innerHTML = '';
@@ -422,7 +546,16 @@ function renderQuests() {
     d.querySelector('.nm').textContent = D.questText(q); d.querySelector('.pr').textContent = '+$' + D.fmt(q.reward);
     d.querySelector('i').style.width = Math.min(100, (q.p / q.target) * 100) + '%'; li.appendChild(d); ul.appendChild(li);
   }
+  updateDailyReward();
 }
+$('dailyBtn').addEventListener('click', () => {
+  const reward = D.claimDailyReward(S);
+  if (!reward) { sfx.nope(); updateDailyReward(); return; }
+  addCash(reward.cash); mark(); sfx.fanfare();
+  if (reward.pet >= 0) toast('🎉 ' + D.VARIANTS[reward.pet].name + ' offert pour ta série !');
+  else toast('🎁 Jour ' + reward.streak + ' : +$' + D.fmt(reward.cash));
+  buildPlayer(); renderColl(); refreshAll(); renderQuests(); sendPlot(true);
+});
 function renderOpts() { $('nameInput').value = S.name; }
 function renderRoom() {
   const ul = $('roomList'); if (!ul) return; ul.innerHTML = '';
@@ -435,7 +568,7 @@ function renderRoom() {
   });
   $('roomInfo').textContent = room.online ? `Salon ${room.code} · ${ppl.length}/${room.max} joueurs` : 'Tu joues solo.';
   $('inviteBtn').hidden = !room.online; $('leaveBtn').hidden = !room.online;
-  $('roomNote').textContent = room.online ? 'Partage le lien : jusqu’à 12 amis dans le même salon, chacun avec sa base autour de la statue.' : 'Relance le jeu et choisis « Jouer en ligne » pour retrouver d’autres joueurs.';
+  $('roomNote').textContent = room.online ? 'Partage le lien : jusqu’à 12 amis dans le même salon, chacun avec son usine et ses compagnons.' : 'Relance le jeu et choisis « Jouer en ligne » pour retrouver d’autres joueurs.';
 }
 
 /* ============ packs, collection et ouverture ============ */
@@ -460,12 +593,12 @@ function renderPacks() {
     b.addEventListener('click', () => buyPack(pack, free)); li.appendChild(b); ul.appendChild(li);
   };
   mk(D.PACKS[0], true); for (const p of D.PACKS) mk(p, false);
-  $('packNote').textContent = `Un pack gratuit toutes les 4 minutes. Ouvre des packs pour trouver des Flockos de toutes les couleurs : plus ils sont rares, plus ils rapportent. Packs ouverts : ${S.stats.opened}.`;
+  $('packNote').textContent = `Une capsule gratuite toutes les 4 minutes. Les compagnons rares font fabriquer des colis beaucoup plus précieux. Capsules ouvertes : ${S.stats.opened}.`;
 }
 function renderColl() {
   const grid = $('collGrid'); if (!grid) return; grid.innerHTML = '';
   const n = D.collectionCount(S);
-  $('collInfo').textContent = `Collection ${n}/${D.NV} · bonus +${Math.round(n * 4)} % de gains`;
+  $('collInfo').textContent = `Collection de pets : ${n}/${D.NV} · bonus +${Math.round(n * 4)} % de production`;
   D.VARIANTS.forEach((v, i) => {
     const R = D.RARITIES[v.rar], have = S.inv[i] > 0, placed = D.placedCount(S, i), sell = D.sellable(S, i);
     const c = document.createElement('div'); c.className = 'cc' + (have ? '' : ' lock'); c.style.setProperty('--rc', R.color);
@@ -477,7 +610,7 @@ function renderColl() {
     if (have) {
       const cnt = document.createElement('span'); cnt.className = 'ct'; cnt.textContent = '×' + S.inv[i] + (placed ? ' · 🚽' + placed : ''); c.appendChild(cnt);
       const row = document.createElement('div'); row.className = 'rw';
-      const pb = document.createElement('button'); pb.type = 'button'; pb.textContent = 'Placer'; pb.disabled = S.inv[i] <= placed; pb.addEventListener('click', () => placeVariant(i)); row.appendChild(pb);
+      const pb = document.createElement('button'); pb.type = 'button'; pb.textContent = 'Équiper'; pb.disabled = S.inv[i] <= placed; pb.addEventListener('click', () => placeVariant(i)); row.appendChild(pb);
       if (sell > 0) { const sb = document.createElement('button'); sb.type = 'button'; sb.className = 'sl'; sb.textContent = `Vendre +$${D.fmt(sell * D.sellValue(i))}`; sb.title = `Vendre ${sell} doublon${sell > 1 ? 's' : ''}`; sb.addEventListener('click', () => sellVariant(i)); row.appendChild(sb); }
       c.appendChild(row);
     }
@@ -487,11 +620,11 @@ function renderColl() {
 function placeVariant(i) {
   const k = D.equip(S, i);
   if (k < 0) { sfx.nope(); toast('Toutes tes toilettes ont déjà de meilleurs Flockos.'); return; }
-  sfx.buy(); mark(); refreshAll(); renderColl(); sendPlot(true); toast(`${D.VARIANTS[i].icon} ${D.VARIANTS[i].name} placé sur la toilette n°${k + 1}`);
+  sfx.buy(); mark(); refreshAll(); renderColl(); sendPlot(true); toast(`${D.VARIANTS[i].icon} ${D.VARIANTS[i].name} affecté à la ligne n°${k + 1}`);
 }
 function sellVariant(i) {
   const n = D.sellable(S, i); if (n <= 0) return; const v = n * D.sellValue(i);
-  S.inv[i] -= n; addCash(v); sfx.cash(); mark(); refreshAll(); renderColl(); toast(`💰 ${n} doublon${n > 1 ? 's' : ''} vendu${n > 1 ? 's' : ''} : +$${D.fmt(v)}`);
+  S.inv[i] -= n; addCash(v); sfx.cash(); mark(); refreshAll(); renderColl(); buildPlayer(); sendPlot(true); toast(`💰 ${n} doublon${n > 1 ? 's' : ''} vendu${n > 1 ? 's' : ''} : +$${D.fmt(v)}`);
 }
 $('autoEquip').addEventListener('click', () => { D.autoEquip(S); sfx.buy(); mark(); refreshAll(); renderColl(); sendPlot(true); toast('🚽 Tes meilleurs Flockos sont en place !'); });
 
@@ -503,7 +636,7 @@ function buyPack(pack, free) {
   if (free) S.freeAt = Date.now() + D.FREE_EVERY;
   const placed = D.equip(S, res.v); mark(); questEvent('open', 1);
   revLast = { pack, free: false };
-  showReveal(pack, res, placed); refreshAll(); renderColl(); renderPacks(); sendPlot(true);
+  showReveal(pack, res, placed); refreshAll(); renderColl(); renderPacks(); buildPlayer(); sendPlot(true);
 }
 function showReveal(pack, res, placed) {
   const v = D.VARIANTS[res.v], R = D.RARITIES[v.rar], el = $('reveal'), card = $('revCard'), pk = $('revPack');
@@ -517,7 +650,7 @@ function showReveal(pack, res, placed) {
     const rn = $('revRar'); rn.textContent = R.name.toUpperCase(); rn.style.color = R.color;
     $('revName').textContent = v.name; $('revMult').textContent = `×${D.fmt(v.mult)} de gains par caca`;
     $('revNew').hidden = !res.isNew;
-    $('revPlaced').textContent = placed >= 0 ? `🚽 Placé sur la toilette n°${placed + 1}` : (D.placedCount(S, res.v) < S.inv[res.v] ? 'Toutes tes toilettes ont de meilleurs Flockos : vends-le ou garde-le.' : '');
+    $('revPlaced').textContent = placed >= 0 ? `🏭 Affecté à la ligne n°${placed + 1}` : (D.placedCount(S, res.v) < S.inv[res.v] ? 'Aucune ligne libre : équipe-le plus tard ou échange-le.' : '');
     $('revAgain').hidden = false; $('revAgain').disabled = S.cash < pack.cost; $('revAgain').textContent = `Encore · $${D.fmt(pack.cost)}`;
     $('revCard').dataset.rar = String(v.rar);
     revLast = { pack, v: res.v };
@@ -533,7 +666,7 @@ $('revAgain').addEventListener('click', () => { const p = revLast?.pack; $('reve
 function openTab(t) {
   tab = t; for (const b of document.querySelectorAll('.tabs [role=tab]')) b.setAttribute('aria-selected', String(b.dataset.tab === t));
   for (const s of document.querySelectorAll('.drawer section')) s.hidden = s.dataset.pane !== t;
-  if (t === 'packs') renderPacks(); if (t === 'coll') renderColl(); if (t === 'up') renderUpgrades(); if (t === 'quests') renderQuests(); if (t === 'opts') renderOpts(); if (t === 'board') loadBoard(); if (t === 'room') renderRoom();
+  if (t === 'packs') renderPacks(); if (t === 'coll') renderColl(); if (t === 'up') renderUpgrades(); if (t === 'quests') renderQuests(); if (t === 'trade') renderTrades(); if (t === 'opts') renderOpts(); if (t === 'board') loadBoard(); if (t === 'room') renderRoom();
 }
 function setDrawer(open) { $('drawer').hidden = !open; $('menuBtn').setAttribute('aria-expanded', String(open)); if (open) openTab(tab); }
 $('menuBtn').addEventListener('click', () => setDrawer($('drawer').hidden));
@@ -622,18 +755,26 @@ function refreshAll() {
   if (!localStations) return;
   for (const L of localStations) { syncStation(L); L.pad.refresh(); }
   for (const mc of machines) mc.pad.refresh();
-  regPad.refresh(); rebPad.refresh(); updateHud(); refreshShop(); updateGift();
+  regPad.refresh(); rebPad.refresh(); updateHud(); refreshShop(); updateGift(); updateDailyReward();
 }
 function refreshShop() {
   if (!$('drawer').hidden && tab === 'packs') [...document.querySelectorAll('#packList button')].forEach((b, i) => { const free = i === 0, pack = free ? D.PACKS[0] : D.PACKS[i - 1], ready = free ? D.freePackReady(S) : S.cash >= pack.cost; b.disabled = !ready; if (free) b.querySelector('.pr').textContent = ready ? 'GRATUIT' : fmtTime(D.freePackIn(S)); });
   if (!$('drawer').hidden && tab === 'up') for (const [i, b] of [...document.querySelectorAll('#upList button')].entries()) { const u = D.UPGRADES[i], lvl = S.up[u.id]; b.disabled = lvl >= u.max || S.cash < D.upgradeCost(u, lvl); } }
 
-/* ============ caca doré ============ */
-let goldPoop = null, goldT = rnd(40, 70);
-function spawnGolden() {
-  const g = makePoop(true, 3.2); g.position.set(rnd(-4, 9), 0.4, rnd(-2, 8)); const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.5, 16, 10, 1, true), new THREE.MeshBasicMaterial({ color: 0xffe27a, transparent: true, opacity: 0.3, depthWrite: false })); beam.position.y = 8; g.add(beam); beam.scale.setScalar(1 / 3.2);
-  base.add(g); goldPoop = { g, life: 40 }; toast('✨ Un caca doré est apparu dans ta base !');
+/* ============ caisses surprises ============ */
+let bonusCrate = null, bonusT = rnd(55, 85);
+function spawnBonusCrate() {
+  const g = new THREE.Group();
+  const bodyMat = new THREE.MeshStandardMaterial({ color:0xffc83a, metalness:0.72, roughness:0.24, emissive:0x805000, emissiveIntensity:0.45 });
+  const trimMat = new THREE.MeshStandardMaterial({ color:0xfff0a8, metalness:0.8, roughness:0.18 });
+  const body = new THREE.Mesh(new THREE.BoxGeometry(1.05,0.72,0.86),bodyMat); body.position.y=0.45; body.castShadow=true; g.add(body);
+  const lid = new THREE.Mesh(new THREE.BoxGeometry(1.13,0.18,0.94),trimMat); lid.position.y=0.9; lid.castShadow=true; g.add(lid);
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.08,0.38,7,12,1,true),new THREE.MeshBasicMaterial({color:0xffe27a,transparent:true,opacity:0.22,depthWrite:false})); beam.position.y=3.9; g.add(beam);
+  g.position.set(rnd(-6,8),0,rnd(-5,5)); base.add(g);
+  bonusCrate = { g, life:35 }; toast('🎁 Une caisse surprise est apparue dans ta base !');
 }
+
+/* ============ boucle ============ */
 
 /* ============ boucle ============ */
 let hudT = 0, refT = 0, ctxT = 0, posT = 0, plotT = 0, lastPosSent = '';
@@ -674,17 +815,22 @@ function frame(now) {
     pad.inside = inside; pad.disc.position.y = 0.07 - (inside ? 0.03 : 0);
   }
 
-  // ta base : stations et distributeurs de packs
+  // ta base : lignes et distributeurs de packs
   for (const L of localStations) stationUpdate(L, dt, t);
   for (const mc of machines) { mc.v.gift.rotation.y += dt * 1.3; mc.v.gift.position.y = 2.2 + Math.sin(t * 2 + mc.i) * 0.08; }
   regV.coin.rotation.z += dt * 2; rebV.trophy.rotation.y += dt * 1.5;
 
-  if (goldPoop) {
-    goldPoop.life -= dt; goldPoop.g.rotation.y += dt * 2; goldPoop.g.position.y = 0.4 + Math.sin(t * 3) * 0.15;
-    if (Math.hypot(goldPoop.g.position.x - lx, goldPoop.g.position.z - lz) < 1.3) { const v = Math.max(200, Math.round(D.incomePerSec(S) * 90)); addCash(v); S.stats.golden++; sfx.fanfare(); popAt(wpos(goldPoop.g.position.x, 2, goldPoop.g.position.z), '+$' + D.fmt(v), 'big'); base.remove(goldPoop.g); goldPoop = null; mark(); }
-    else if (goldPoop.life <= 0) { base.remove(goldPoop.g); goldPoop = null; }
-  } else { goldT -= dt; if (goldT <= 0) { spawnGolden(); goldT = rnd(60, 100); } }
-  for (const d of dropPool) if (d.life > 0) { d.life -= dt; d.v.y -= 9 * dt; d.m.position.addScaledVector(d.v, dt); if (d.life <= 0 || d.m.position.y < 0.2) { d.life = 0; d.m.visible = false; } }
+  if (bonusCrate) {
+    bonusCrate.life -= dt; bonusCrate.g.rotation.y += dt*1.1; bonusCrate.g.position.y = Math.sin(t*3)*0.12;
+    const target = new THREE.Vector3(); base.localToWorld(target.copy(bonusCrate.g.position));
+    if (Math.hypot(target.x-player.x,target.z-player.z) < 1.55) {
+      const reward = Math.max(250,Math.round(D.incomePerSec(S)*28));
+      addCash(reward); S.stats.golden++; base.remove(bonusCrate.g); bonusCrate=null;
+      sfx.fanfare(); popAt(wpos(0,2,0),'🎁 +$'+D.fmt(reward),'big'); mark();
+    } else if (bonusCrate.life <= 0) { base.remove(bonusCrate.g); bonusCrate=null; }
+  } else { bonusT -= dt; if (bonusT <= 0) { spawnBonusCrate(); bonusT = rnd(80,125); } }
+
+
 
   // le monde : place centrale, bases et joueurs des autres
   hubObj.update(dt, t, player.x, player.z);
@@ -715,8 +861,8 @@ function frame(now) {
   if (refT > 0.4) { refT = 0; for (const L of localStations) L.pad.refresh(); for (const mc of machines) mc.pad.refresh(); rebPad.refresh(); refreshShop(); updateGift(); if (!$('drawer').hidden && tab === 'room') renderRoom(); }
   if (ctxT > 0.12) {
     ctxT = 0; const L = nearestStation(), c = $('ctx'), parts = [];
-    if (L && L.state === 'wait') parts.push((touchUI ? '' : 'E · ') + 'Pousser un caca ⚡');
-    if (L && L.petCd <= 0) parts.push((touchUI ? '' : 'F · ') + 'Câliner Flocko 💖');
+    if (L && Date.now() >= S.boostReadyAt) parts.push((touchUI ? '' : 'E · ') + 'Surcadence ×2 ⚡');
+    if (L && L.petCd <= 0) parts.push((touchUI ? '' : 'F · ') + 'Câliner le Flocko 💖');
     const txt = parts.join('   ');
     if (txt) { if (c.textContent !== txt) c.textContent = txt; c.hidden = false; } else c.hidden = true;
   }
@@ -741,17 +887,16 @@ addEventListener('resize', resize);
   try { [A, SD] = await Promise.all([loadAssets(), loadSoldier()]); } catch (e) { $('loading').querySelector('p').textContent = 'Impossible de charger les personnages. Recharge la page.'; console.error(e); return; }
   applyQuality(Q.pref === 'low' ? 'low' : 'high'); resize();
   try { portrait = makePortrait(renderer, A); } catch (e) { console.warn('portrait', e); portrait = A.collage; }
-  const dg = new THREE.SphereGeometry(0.03, 8, 6), dm = new THREE.MeshStandardMaterial({ color: 0x9fdcf2, roughness: 0.1, transparent: true, opacity: 0.85 });
-  for (let i = 0; i < 30; i++) { const m = new THREE.Mesh(dg, dm); m.visible = false; scene.add(m); dropPool.push({ m, v: new THREE.Vector3(), life: 0 }); }
+  // Les effets de fabrication sont désormais portés par les lignes 3D et les caisses bonus.
   hubObj = buildHub(scene, A, portrait, { shadow: Q.level !== 'low' });
   applyXf(); plotShell(base, portrait);
   buildStations(); buildRegister(); buildPacks(); buildRebirth();
-  { const l = makeLabel(8, 2.6); l.position.set(0, 6.4, -PZ - 0.6); base.add(l); setLabel(l, '📦 TA BASE', 'Flocko Packs', '#ffd54a'); }
+  { const l = makeLabel(8, 2.6); l.position.set(0, 6.4, -PZ - 0.6); base.add(l); setLabel(l, '🏭 FLOCKO FACTORY', 'Ton atelier', '#ffd54a'); }
   try { shots = makeVariantShots(renderer, A, D.VARIANTS); } catch (e) { console.warn('shots', e); shots = []; }
   ensureQuests(); buildPlayer(); spawnPlayer(); refreshAll(); renderUpgrades(); renderQuests(); renderRoom(); renderPacks(); renderColl(); updateGift(); qualBtnText(); $('muteBtn').textContent = S.mute ? '🔇' : '🔊';
   const away = Math.min(7200, (Date.now() - S.lastSeen) / 1000);
   if (away > 90) { const g = Math.floor(D.incomePerSec(S) * away * 0.5); if (g > 0) { if (S.up.magnet) addCash(g); else addRegister(g); toast(`💤 Pendant ton absence : +$${D.fmt(g)}${S.up.magnet ? '' : ' dans la caisse'}`); } }
-  for (const L of localStations) L.timer = rnd(0, 1.5);
+  for (const L of localStations) L.timer = rnd(0, 3);
   // écran d'entrée : code d'accès d'abord, puis pseudo (un lien ?salon=CODE rejoint directement le salon d'un ami)
   const invited = (new URLSearchParams(location.search).get('salon') || '').toUpperCase();
   $('nameFirst').value = S.name || 'Joueur' + Math.floor(rnd(1000, 9999));
@@ -760,5 +905,5 @@ addEventListener('resize', resize);
   if (!accessKey) showGate(); else { $('nameModal').hidden = false; if (S.name && /^[A-Z0-9]{4,6}$/.test(invited)) start('code', invited); else pushScore(true); }
   $('loading').classList.add('done'); setTimeout(() => $('loading').remove(), 600);
   last = performance.now(); requestAnimationFrame(frame);
-  if (location.search.includes('debug')) window.__t = { get S() { return S; }, D, player, cam, remotes, room, get stations() { return localStations; }, pads, give(n) { addCash(n); refreshAll(); }, tp(x, z) { player.x = x; player.z = z; }, interact, openTab, setDrawer, buyUpgrade, buyPack, refreshAll, doRebirth, scene, camera, spawnGolden, XF: () => XF, start, lobby, emote, Q, applyQuality };
+  if (location.search.includes('debug')) window.__t = { get S() { return S; }, D, player, cam, remotes, room, get lignes() { return localStations; }, pads, give(n) { addCash(n); refreshAll(); }, tp(x, z) { player.x = x; player.z = z; }, interact, openTab, setDrawer, buyUpgrade, buyPack, refreshAll, doRebirth, scene, camera, spawnBonusCrate, XF: () => XF, start, lobby, emote, Q, applyQuality };
 }());
