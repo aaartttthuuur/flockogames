@@ -951,6 +951,75 @@ function spawnBonusCrate() {
   bonusCrate = { g, life:35 }; toast('🎁 Une caisse surprise est apparue dans ta base !');
 }
 
+function beginParkourRun() {
+  if (!obby || parkourRun.active) return;
+  const maxCheckpoint = Math.max(0, obby.finishIndex - 1);
+  const index = clamp(S.parkourCheckpoint || 0, 0, maxCheckpoint);
+  const pos = obby.moveToPlatform(obby.checkpoint(index));
+  player.x = pos.x; player.y = pos.y; player.z = pos.z; player.vy = 0; player.grounded = true;
+  parkourRun.active = true; parkourRun.startedAt = performance.now(); parkourRun.checkpoint = index; parkourRun.fallLock = 1.0;
+  cam.tx = player.x; cam.tz = player.z;
+  toast(index ? '🏁 Reprise au checkpoint ' + (index + 1) + ' · termine le Sky Run !' : '🏁 FLOCKO SKY RUN lancé · atteins le sommet !');
+}
+function respawnParkour(message) {
+  const pos = obby.moveToPlatform(obby.checkpoint(parkourRun.checkpoint));
+  player.x = pos.x; player.y = pos.y; player.z = pos.z; player.vy = 0; player.grounded = true;
+  parkourRun.fallLock = 1.0; cam.tx = player.x; cam.tz = player.z;
+  if (message) toast(message);
+}
+function completeParkourRun() {
+  const elapsed = Math.max(1, Math.floor(performance.now() - parkourRun.startedAt));
+  const isRecord = !S.parkourBestMs || elapsed < S.parkourBestMs;
+  const timeBonus = Math.max(0, Math.round((180000 - elapsed) / 15000)) * 450;
+  const reward = 18000 + timeBonus;
+  const points = Math.max(50, Math.round(600 - elapsed / 1000));
+  S.parkourWins = (S.parkourWins || 0) + 1;
+  if (isRecord) S.parkourBestMs = elapsed;
+  S.seasonPoints = (S.seasonPoints || 0) + points;
+  S.parkourCheckpoint = 0;
+  parkourRun.active = false; parkourRun.checkpoint = 0;
+  addCash(reward); mark(); save(); pushScore(true); updateObbyStats();
+  toast('🏆 SKY RUN TERMINÉ ! +' + D.fmt(reward) + ' $ · +' + points + ' points' + (isRecord ? ' · NOUVEAU RECORD !' : ''));
+  sfx.fanfare();
+  if (tab === 'obby') loadObbyBoard();
+}
+function updateParkour(dt, time, previousY) {
+  if (!obby) return;
+  obby.update(dt, time);
+  if (!parkourRun.active && player.grounded && Math.hypot(player.x - obby.start.x, player.z - obby.start.z) < 4.4) beginParkourRun();
+  if (!parkourRun.active) return;
+  parkourRun.fallLock = Math.max(0, parkourRun.fallLock - dt);
+
+  // Quitter le bord d'une plateforme fait tomber le joueur, même sans saut.
+  if (player.grounded) {
+    const support = obby.platforms.some(p =>
+      Math.abs(player.x - p.group.position.x) < p.w * 0.5 - 0.22 &&
+      Math.abs(player.z - p.group.position.z) < p.d * 0.5 - 0.22 &&
+      Math.abs(player.y - p.topY) < 0.16
+    );
+    if (!support) { player.grounded = false; player.vy = 0; }
+  }
+
+  const landed = obby.landing(player.x, player.z, previousY, player.y, player.vy);
+  if (landed) {
+    player.y = landed.topY; player.vy = 0; player.grounded = true;
+    if (landed.checkpoint && landed.index > parkourRun.checkpoint) {
+      parkourRun.checkpoint = landed.index; S.parkourCheckpoint = landed.index; mark(); save();
+      toast('💚 CHECKPOINT ' + (landed.index + 1) + ' sauvegardé');
+    }
+    if (landed.finish) completeParkourRun();
+    return;
+  }
+  if (parkourRun.fallLock <= 0 && obby.hazardHit(player.x, player.y, player.z)) {
+    respawnParkour('💥 Barre rotative ! Retour au dernier checkpoint.');
+    return;
+  }
+  if (player.y <= 0.02 && previousY > 0.02 && !player.grounded) {
+    respawnParkour('↩️ Raté ! Tu repars du checkpoint.');
+  }
+}
+$('obbyTeleport').addEventListener('click', () => { beginParkourRun(); setDrawer(false); });
+
 /* ============ boucle ============ */
 
 /* ============ boucle ============ */
