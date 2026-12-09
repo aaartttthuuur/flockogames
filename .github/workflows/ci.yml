@@ -28,5 +28,9 @@ jobs:
           node --check public/tycoon/data.js
           node --check public/tycoon/net.js
           node --check public/tycoon/plot.js
+          node --check public/tycoon/account.js
+          node --check public/tycoon/obby.js
+          node --check lib/tycoon-accounts.js
+          node --check server.js
       - name: Run test suite
         run: npm test
