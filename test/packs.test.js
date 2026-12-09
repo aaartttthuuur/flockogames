@@ -34,7 +34,7 @@ test('Flocko Factory : affecter les pets, vendre les doublons et produire des co
   const gold = D.VARIANTS.findIndex((v) => v.id === 'dore'), blue = D.VARIANTS.findIndex((v) => v.id === 'bleu');
   assert.equal(D.equip(S, gold), -1, 'pas possédé');
   S.inv[blue] = 2; S.inv[gold] = 1;
-  assert.equal(D.equip(S, blue), 1);                       // toilette n°2 libre
+  assert.equal(D.equip(S, blue), 1);                       // ligne n°2 libre
   assert.equal(D.equip(S, gold), 0 + (D.VARIANTS[0].mult < D.VARIANTS[blue].mult ? 0 : 1));   // remplace le moins rentable (Flocko ×1)
   assert.equal(D.equip(S, blue), -1, 'deux exemplaires, tous les emplacements ont mieux ou égal');
   assert.equal(D.sellable(S, blue), 1); assert.ok(D.sellValue(blue) > 0);

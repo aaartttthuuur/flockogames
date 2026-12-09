@@ -4,8 +4,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import * as D from './data.js';
 
-/* Personnages de Toilettes Tycoon : le perso (mesh animé par shader), le chien fou
-   aux langues partout, la voiture-perso, plus les toilettes et les cacas. */
+/* Personnages de Flocko Factory : le modèle Flocko, ses variantes et ses compagnons 3D. */
 
 export const clock = { t: { value: 0 } };        // temps partagé par les shaders de langues
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -202,7 +201,7 @@ export class Dog {
   }
 }
 
-/* ---------- la voiture-perso : le perso lui-même au volant d'un kart à sa gueule, qui mange comme les autres ---------- */
+/* ---------- la voiture-perso : une variante du même Flocko, intégrée à la ligne de fabrication ---------- */
 export class Car {
   constructor(A, { scale = 1, shadow = false, gold = false, rainbow = false, tint = 0, glow = 0, crown = false, wings = 0, horns = 0, halo = 0, scarf = 0, mask = 0, aura = 0 } = {}) {
     this.rainbow = rainbow;
@@ -236,38 +235,7 @@ export class Car {
   }
 }
 
-/* ---------- toilettes et cacas ---------- */
-const porcelain = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.12 });
-const goldMat = new THREE.MeshStandardMaterial({ color: 0xffc83a, roughness: 0.22, metalness: 0.9 });
-const seatMat = new THREE.MeshStandardMaterial({ color: 0xff6fa5, roughness: 0.35 });
-const prof = [[0, 0], [0.16, 0], [0.19, 0.08], [0.26, 0.2], [0.31, 0.34], [0.325, 0.42], [0.285, 0.43], [0.27, 0.36], [0.2, 0.22], [0.1, 0.16], [0, 0.15]].map((p) => new THREE.Vector2(p[0], p[1]));
-const bowlGeo = new THREE.LatheGeometry(prof, 28);
-const waterMat = new THREE.MeshStandardMaterial({ color: 0x78c7e6, roughness: 0.05, transparent: true, opacity: 0.85 });
-export function makeToilet(gold = false) {
-  const g = new THREE.Group(), pm = gold ? goldMat : porcelain, parts = [];
-  const add = (geo, x, y, z, sx = 1, sy = 1, sz = 1, mat = pm) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.castShadow = m.receiveShadow = true; g.add(m); parts.push(m); return m; };
-  add(bowlGeo, 0, 0, 0, 1, 1, 1.28);
-  add(new THREE.CylinderGeometry(0.15, 0.2, 0.28, 16), 0, 0.14, -0.28, 1, 1, 1.1);
-  add(new THREE.BoxGeometry(0.62, 0.5, 0.2), 0, 0.72, -0.56);
-  const seat = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.032, 8, 28), seatMat); seat.rotation.x = Math.PI / 2; seat.scale.set(1, 1.28, 1); seat.position.y = 0.435; g.add(seat);
-  const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.035, 24), seatMat); lid.scale.set(1, 1, 1.25); lid.position.set(0, 0.73, -0.31); lid.rotation.x = -Math.PI / 2 + 0.2; g.add(lid);
-  const water = new THREE.Mesh(new THREE.CircleGeometry(0.2, 24), waterMat); water.rotation.x = -Math.PI / 2; water.scale.set(1, 1.28, 1); water.position.y = 0.2; g.add(water);
-  return g;
-}
-const poopMat = new THREE.MeshStandardMaterial({ color: 0x7a4a22, roughness: 0.35, metalness: 0.05 });
-const poopGold = new THREE.MeshStandardMaterial({ color: 0xffcf3a, roughness: 0.2, metalness: 1, emissive: 0x6a4a00, emissiveIntensity: 0.6 });
-const sphG = new THREE.SphereGeometry(1, 14, 10), coneG = new THREE.ConeGeometry(1, 1, 10);
-const white = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.2 }), black = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.2 });
-export function makePoop(gold, size = 1) {
-  const g = new THREE.Group(), mt = gold ? poopGold : poopMat;
-  [[0.11, 0.055, 0.045], [0.085, 0.05, 0.1], [0.06, 0.045, 0.15]].forEach(([r, h, y]) => { const m = new THREE.Mesh(sphG, mt); m.scale.set(r, h, r); m.position.y = y; m.castShadow = true; g.add(m); });
-  const tip = new THREE.Mesh(coneG, mt); tip.scale.set(0.035, 0.08, 0.035); tip.position.set(0.012, 0.225, 0); tip.rotation.z = -0.35; g.add(tip);
-  for (const sx of [-1, 1]) {
-    const e = new THREE.Mesh(sphG, white); e.scale.setScalar(0.026); e.position.set(sx * 0.033, 0.105, 0.07); g.add(e);
-    const p = new THREE.Mesh(sphG, black); p.scale.setScalar(0.012); p.position.set(sx * 0.033, 0.105, 0.093); g.add(p);
-  }
-  g.scale.setScalar(size); return g;
-}
+/* Les anciens objets de toilette et de caca ont été retirés : l’économie passe désormais par les chaînes de production. */
 
 /* ---------- le soldat d'Infection : le personnage du joueur (modèle Mixamo, animations repos / marche / course) ---------- */
 export const TINTS = [[1, 1, 1], [0.62, 0.8, 0.55], [0.6, 0.72, 0.95], [0.95, 0.6, 0.5], [1, 0.85, 0.4], [0.8, 0.6, 1]];

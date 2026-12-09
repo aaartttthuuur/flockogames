@@ -81,7 +81,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#87c9ee;color:var(--cr
 .act.pet{width:62px;height:62px;font-size:1.5rem;right:calc(max(22px,env(safe-area-inset-right)) + 96px);bottom:max(40px,env(safe-area-inset-bottom))}
 .board li.live{grid-template-columns:30px 1fr auto}
 
-/* ---- Flocko Packs : cadeau gratuit, collection, ouverture de pack ---- */
+/* ---- Flocko Factory : capsules, collection et ouverture ---- */
 .tabs{overflow-x:auto;scrollbar-width:none}
 .tabs::-webkit-scrollbar{display:none}
 .tabs button[role=tab]{flex:0 0 auto;padding:8px 10px;white-space:nowrap}

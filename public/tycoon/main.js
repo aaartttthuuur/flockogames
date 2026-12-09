@@ -608,7 +608,7 @@ function renderColl() {
     const sub = document.createElement('small'); sub.textContent = have ? `${R.name} · ×${D.fmt(v.mult)}` : R.name;
     c.append(img, nm, sub);
     if (have) {
-      const cnt = document.createElement('span'); cnt.className = 'ct'; cnt.textContent = '×' + S.inv[i] + (placed ? ' · 🚽' + placed : ''); c.appendChild(cnt);
+      const cnt = document.createElement('span'); cnt.className = 'ct'; cnt.textContent = '×' + S.inv[i] + (placed ? ' · 🏭' + placed : ''); c.appendChild(cnt);
       const row = document.createElement('div'); row.className = 'rw';
       const pb = document.createElement('button'); pb.type = 'button'; pb.textContent = 'Équiper'; pb.disabled = S.inv[i] <= placed; pb.addEventListener('click', () => placeVariant(i)); row.appendChild(pb);
       if (sell > 0) { const sb = document.createElement('button'); sb.type = 'button'; sb.className = 'sl'; sb.textContent = `Vendre +$${D.fmt(sell * D.sellValue(i))}`; sb.title = `Vendre ${sell} doublon${sell > 1 ? 's' : ''}`; sb.addEventListener('click', () => sellVariant(i)); row.appendChild(sb); }
@@ -619,14 +619,14 @@ function renderColl() {
 }
 function placeVariant(i) {
   const k = D.equip(S, i);
-  if (k < 0) { sfx.nope(); toast('Toutes tes toilettes ont déjà de meilleurs Flockos.'); return; }
+  if (k < 0) { sfx.nope(); toast('Toutes tes lignes sont déjà équipées de meilleurs compagnons.'); return; }
   sfx.buy(); mark(); refreshAll(); renderColl(); sendPlot(true); toast(`${D.VARIANTS[i].icon} ${D.VARIANTS[i].name} affecté à la ligne n°${k + 1}`);
 }
 function sellVariant(i) {
   const n = D.sellable(S, i); if (n <= 0) return; const v = n * D.sellValue(i);
   S.inv[i] -= n; addCash(v); sfx.cash(); mark(); refreshAll(); renderColl(); buildPlayer(); sendPlot(true); toast(`💰 ${n} doublon${n > 1 ? 's' : ''} vendu${n > 1 ? 's' : ''} : +$${D.fmt(v)}`);
 }
-$('autoEquip').addEventListener('click', () => { D.autoEquip(S); sfx.buy(); mark(); refreshAll(); renderColl(); sendPlot(true); toast('🚽 Tes meilleurs Flockos sont en place !'); });
+$('autoEquip').addEventListener('click', () => { D.autoEquip(S); sfx.buy(); mark(); refreshAll(); renderColl(); sendPlot(true); toast('🏭 Tes meilleurs Flockos sont affectés à tes lignes !'); });
 
 let revT = 0, revLast = null;
 function buyPack(pack, free) {
@@ -648,7 +648,7 @@ function showReveal(pack, res, placed) {
     clearTimeout(revT); pk.hidden = true; card.hidden = false;
     $('revImg').src = shots[res.v] || ''; $('revImg').hidden = !shots[res.v]; $('revIco').textContent = shots[res.v] ? '' : v.icon;
     const rn = $('revRar'); rn.textContent = R.name.toUpperCase(); rn.style.color = R.color;
-    $('revName').textContent = v.name; $('revMult').textContent = `×${D.fmt(v.mult)} de gains par caca`;
+    $('revName').textContent = v.name; $('revMult').textContent = `×${D.fmt(v.mult)} de valeur par colis`;
     $('revNew').hidden = !res.isNew;
     $('revPlaced').textContent = placed >= 0 ? `🏭 Affecté à la ligne n°${placed + 1}` : (D.placedCount(S, res.v) < S.inv[res.v] ? 'Aucune ligne libre : équipe-le plus tard ou échange-le.' : '');
     $('revAgain').hidden = false; $('revAgain').disabled = S.cash < pack.cost; $('revAgain').textContent = `Encore · $${D.fmt(pack.cost)}`;
