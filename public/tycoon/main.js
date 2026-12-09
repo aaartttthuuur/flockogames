@@ -204,6 +204,7 @@ $('taxSpin').addEventListener('click', spinUrssafWheel); $('taxClose').addEventL
 function refreshFloor2() {
   const unlocked = S.slots > 8;
   if (baseShell?.userData?.floor2) baseShell.userData.floor2.visible = unlocked;
+  for (const line of localStations || []) if (line.k >= 8) line.st.g.visible = unlocked;
   if (liftLowerPad) liftLowerPad.g.visible = unlocked && player.y < FLOOR2_Y * 0.5;
   if (liftUpperPad) liftUpperPad.g.visible = unlocked && player.y >= FLOOR2_Y * 0.5;
 }
@@ -211,6 +212,7 @@ function buildStations() {
   localStations = [];
   for (let k = 0; k < D.NS; k++) {
     const st = new Station(A, base, k, { shadow: Q.level !== 'low' });
+    st.g.visible = k < 8 || S.slots > 8;
     const L = { k, st, timer: rnd(0, 3), petCd: 0, localBoostUntil: 0 };
     if (k < 8) colliders.push({ x: SX(k), z: SZ - 0.1, r: 0.9 });
     const level = k >= 9 ? 1 : 0;
