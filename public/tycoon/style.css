@@ -142,3 +142,17 @@ html,body{margin:0;height:100%;overflow:hidden;background:#87c9ee;color:var(--cr
 #tradePlayers li{grid-template-columns:1fr auto auto}
 #tradePanel[hidden],#tradePlayers[hidden]{display:none}
 @media(max-width:420px){.trade-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.trade-item{padding:7px}}
+
+
+/* Flocko Sky Run : contrôles de saut, classement et compte joueur */
+.act.jump{width:72px;height:72px;right:max(28px,env(safe-area-inset-right));bottom:max(132px,calc(env(safe-area-inset-bottom) + 132px));background:linear-gradient(180deg,#8de7ff,#369de8);color:#082c4c;box-shadow:0 6px 0 #1a5d91;font-size:1.75rem}
+.act.jump:active{box-shadow:0 2px 0 #1a5d91}
+.section-title{font-size:.92rem;color:var(--gold);margin:18px 2px 8px}
+#accountModal .card{width:min(390px,92vw)}
+#accountModal .card .note{line-height:1.4}
+#accountModal .card input{user-select:text;-webkit-user-select:text}
+#obbyBoard li{grid-template-columns:34px minmax(0,1fr) auto}
+#obbyBoard li span:last-child{white-space:nowrap;color:#b6ffb0;font-size:.8rem}
+@media (max-width:640px){
+  .act.jump{width:64px;height:64px;right:max(30px,env(safe-area-inset-right));bottom:max(126px,calc(env(safe-area-inset-bottom) + 126px))}
+}
