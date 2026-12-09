@@ -969,10 +969,21 @@ function beginParkourRun() {
   const pos = obby.moveToPlatform(obby.checkpoint(index));
   player.x = pos.x; player.y = pos.y; player.z = pos.z; player.vy = 0; player.grounded = true;
   parkourRun.active = true; parkourRun.startedAt = performance.now(); parkourRun.checkpoint = index; parkourRun.fallLock = 1.0;
+  if ($('runControls')) $('runControls').hidden = false;
   obby.resetCrystals();
   cam.tx = player.x; cam.tz = player.z;
   toast(index ? '🏁 Reprise au checkpoint ' + (index + 1) + ' · termine le Sky Run !' : '🏁 FLOCKO SKY RUN lancé · atteins le sommet !');
 }
+function exitParkour(showMessage = true) {
+  if (!parkourRun.active) return;
+  parkourRun.active = false;
+  player.y = 0; player.vy = 0; player.grounded = true;
+  spawnPlayer();
+  if ($('runControls')) $('runControls').hidden = true;
+  if (showMessage) toast('🏭 Retour à ton usine. Ton checkpoint est conservé.');
+}
+$('obbyExit').addEventListener('click', () => exitParkour(true));
+
 function respawnParkour(message) {
   const pos = obby.moveToPlatform(obby.checkpoint(parkourRun.checkpoint));
   player.x = pos.x; player.y = pos.y; player.z = pos.z; player.vy = 0; player.grounded = true;
@@ -990,19 +1001,16 @@ function completeParkourRun() {
   S.seasonPoints = (S.seasonPoints || 0) + points;
   S.parkourCheckpoint = 0;
   parkourRun.active = false; parkourRun.checkpoint = 0;
+  if ($('runControls')) $('runControls').hidden = true;
+  setTimeout(() => { if (!parkourRun.active) { player.y = 0; player.vy = 0; player.grounded = true; spawnPlayer(); } }, 1200);
   addCash(reward); mark(); save(); pushScore(true); updateObbyStats();
   toast('🏆 SKY RUN TERMINÉ ! +' + D.fmt(reward) + ' $ · +' + points + ' points' + (isRecord ? ' · NOUVEAU RECORD !' : ''));
   sfx.fanfare();
   if (tab === 'obby') loadObbyBoard();
 }
-function updateParkour(dt, time, previousY) {
+function updateParkour(dt, time, previousY, previousX, previousZ) {
   if (!obby) return;
   obby.update(dt, time, player);
-  if (!parkourRun.active && player.grounded &&
-      Math.hypot(player.x - obby.start.x, player.z - obby.start.z) < 4.4) {
-    beginParkourRun();
-  }
-
   // Quitter le bord d'une plateforme fait tomber le joueur, même sans saut.
   if (player.grounded && player.y > 0.02) {
     const support = obby.platforms.some((p) =>
@@ -1027,7 +1035,7 @@ function updateParkour(dt, time, previousY) {
     toast('💎 Cristal du ciel : +$' + D.fmt(shardCash));
   }
 
-  const landed = obby.landing(player.x, player.z, previousY, player.y, player.vy);
+  const landed = obby.landing(player.x, player.z, previousY, player.y, player.vy, previousX, previousZ);
   if (landed) {
     player.y = landed.topY;
     player.vy = 0;
@@ -1063,7 +1071,7 @@ function frame(now) {
   const rawDt = (now - last) / 1000, dt = Math.min(rawDt, 0.05); last = now; const t = now / 1000; clock.t.value = t;
 
   // Déplacement, saut et parkour : le personnage reste un Flocko 3D.
-  const previousY = player.y;
+  const previousY = player.y, previousX = player.x, previousZ = player.z;
   if (jumpBuffer > 0 && player.grounded) {
     player.vy = 11.2; player.grounded = false; jumpBuffer = 0;
   } else jumpBuffer = Math.max(0, jumpBuffer - dt);
@@ -1080,7 +1088,7 @@ function frame(now) {
     let d = th - player.heading; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; player.heading += d * Math.min(1, dt * 14);
   }
   collide(0.45);
-  updateParkour(dt, t, previousY);
+  updateParkour(dt, t, previousY, previousX, previousZ);
   if (!parkourRun.active && player.y <= 0) { player.y = 0; player.vy = 0; player.grounded = true; }
   player.mv = mv > 0.05 ? (run ? 2 : 1) : 0;
   player.g.position.set(player.x, player.y, player.z); player.g.rotation.y = player.heading;
