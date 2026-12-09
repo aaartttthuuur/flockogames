@@ -122,7 +122,7 @@ export function createObby(scene) {
         Math.abs(rider.y - moving.topY) < 0.16 &&
         Math.abs(rider.x - previousX) < moving.w * 0.5 - 0.22 &&
         Math.abs(rider.z - moving.group.position.z) < moving.d * 0.5 - 0.22;
-      moving.movingOffset = Math.sin(time * 1.25) * 1.25;
+      moving.movingOffset = Math.sin(time * 1.25) * 0.75;
       moving.group.position.x = moving.baseX + moving.movingOffset;
       if (riding) rider.x += moving.group.position.x - previousX;
     }
