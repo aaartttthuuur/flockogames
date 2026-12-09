@@ -6,6 +6,7 @@ export function createObby(scene) {
   const root = new THREE.Group();
   root.name = 'Flocko Obby';
   scene.add(root);
+  root.visible = false; // Le Sky Run n'apparaît que pendant une manche ou un départ volontaire.
 
   const mats = {
     start: new THREE.MeshStandardMaterial({ color: 0xffc83a, metalness: 0.55, roughness: 0.28, emissive: 0x684000, emissiveIntensity: 0.25 }),
@@ -160,6 +161,7 @@ export function createObby(scene) {
   }
 
   return {
+    group: root,
     platforms,
     update,
     landing,
