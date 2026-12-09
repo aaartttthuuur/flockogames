@@ -205,8 +205,9 @@ export class RemotePlot {
   }
   apply(name, p) {
     this.name = name; this.data = p;
-    this.stations.forEach((st, k) => st.setVariant(p.st[k] >= 0 && p.st[k] < D.NV ? p.st[k] : -1));
-    if (this.base.userData.floor2) this.base.userData.floor2.visible = Array.isArray(p.st) && p.st.slice(8).some(v => v !== -2);
+    const floor2Unlocked = Array.isArray(p.st) && p.st.slice(8).some(v => v !== -2);
+    this.stations.forEach((st, k) => { st.setVariant(p.st[k] >= 0 && p.st[k] < D.NV ? p.st[k] : -1); st.g.visible = k < 8 || floor2Unlocked; });
+    if (this.base.userData.floor2) this.base.userData.floor2.visible = floor2Unlocked;
     D.PACKS.forEach((pk, i) => setMachineLabel(this.machines[i], pk, true));
     setLabel(this.reg.label, 'Quai', 'Expédition', '#ffd54a');
     setLabel(this.sign, `${name}${p.r ? ' ⭐' + p.r : ''}`, `${p.c || 0}/${D.NV} pets · $${D.fmt(p.e)}`, '#b6ffb0');
