@@ -1045,6 +1045,7 @@ addEventListener('resize', resize);
   try { portrait = makePortrait(renderer, A); } catch (e) { console.warn('portrait', e); portrait = A.collage; }
   // Les effets de fabrication sont désormais portés par les lignes 3D et les caisses bonus.
   hubObj = buildHub(scene, A, portrait, { shadow: Q.level !== 'low' });
+  obby = createObby(scene);
   applyXf(); plotShell(base, portrait);
   buildStations(); buildRegister(); buildPacks(); buildRebirth();
   { const l = makeLabel(8, 2.6); l.position.set(0, 6.4, -PZ - 0.6); base.add(l); setLabel(l, '🏭 FLOCKO FACTORY', 'Ton atelier', '#ffd54a'); }
@@ -1054,13 +1055,18 @@ addEventListener('resize', resize);
   const away = Math.min(7200, (Date.now() - S.lastSeen) / 1000);
   if (away > 90) { const g = Math.floor(D.incomePerSec(S) * away * 0.5); if (g > 0) { if (S.up.magnet) addCash(g); else addRegister(g); toast(`💤 Pendant ton absence : +$${D.fmt(g)}${S.up.magnet ? '' : ' dans la caisse'}`); } }
   for (const L of localStations) L.timer = rnd(0, 3);
-  // écran d'entrée : code d'accès d'abord, puis pseudo (un lien ?salon=CODE rejoint directement le salon d'un ami)
-  const invited = (new URLSearchParams(location.search).get('salon') || '').toUpperCase();
-  $('nameFirst').value = S.name || 'Joueur' + Math.floor(rnd(1000, 9999));
-  if (/^[A-Z0-9]{4,6}$/.test(invited)) $('codeIn').value = invited;
-  // La clé enregistrée sera vérifiée par le serveur au moment du join.
-  // Une API lente ne doit pas retenir l'écran de chargement après la création du monde.
-  if (!accessKey) showGate(); else { $('nameModal').hidden = false; if (S.name && /^[A-Z0-9]{4,6}$/.test(invited)) start('code', invited); else pushScore(true); }
+  // Connexion : compte cloud si disponible, sinon création/connexion ou mode invité.
+  if (!accessKey) showGate();
+  else {
+    const restored = await restoreAccount();
+    if (restored) {
+      buildPlayer(); refreshAll(); renderUpgrades(); renderQuests(); renderColl(); renderPacks();
+      showNameModal();
+      const invited = (new URLSearchParams(location.search).get('salon') || '').toUpperCase();
+      if (S.name && /^[A-Z0-9]{4,6}$/.test(invited)) start('code', invited);
+      else pushScore(true);
+    } else openAccountModal(true);
+  }
   $('loading').classList.add('done'); setTimeout(() => $('loading').remove(), 600);
   last = performance.now(); requestAnimationFrame(frame); startCollectionShots();
   if (location.search.includes('debug')) window.__t = { get S() { return S; }, D, player, cam, remotes, room, get lignes() { return localStations; }, pads, give(n) { addCash(n); refreshAll(); }, tp(x, z) { player.x = x; player.z = z; }, interact, openTab, setDrawer, buyUpgrade, buyPack, refreshAll, doRebirth, scene, camera, spawnBonusCrate, XF: () => XF, start, lobby, emote, Q, applyQuality };
