@@ -32,8 +32,32 @@ test('cleanSave bounds player values and keeps a coherent collection', () => {
   assert.equal(clean.parkourCheckpoint, 11);
   assert.equal(clean.stations[0], -1);
   assert.equal(clean.stations[1], -1);
-  assert.equal(clean.stations.length, 8);
-  assert.equal(clean.inv.length, 28);
+  assert.equal(clean.stations.length, 16);
+  assert.equal(clean.inv.length, 36);
+});
+
+test('season reset clears every cloud progression once but preserves accounts and sessions', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flocko-reset-'));
+  const file = path.join(dir, 'accounts.json');
+  const sessionKey = 'a'.repeat(64);
+  fs.writeFileSync(file, JSON.stringify({
+    progressionResetVersion: 'factory-season-2026-12-09',
+    users: { user1: { id: 'user1', username: 'FlockoTest', passwordHash: 'KEEP_HASH', save: fixtureSave(), updatedAt: 123 } },
+    sessions: { [sessionKey]: { userId: 'user1', expiresAt: Date.now() + 60000 } },
+  }));
+  createAccounts({ file });
+  const reset = JSON.parse(fs.readFileSync(file, 'utf8'));
+  assert.equal(reset.users.user1.save, null);
+  assert.equal(reset.users.user1.username, 'FlockoTest');
+  assert.equal(reset.users.user1.passwordHash, 'KEEP_HASH');
+  assert.equal(reset.sessions[sessionKey].userId, 'user1');
+  assert.equal(reset.progressionResetVersion, 'factory-world-reset-2026-12-09-urssaf');
+  reset.users.user1.save = fixtureSave();
+  fs.writeFileSync(file, JSON.stringify(reset));
+  createAccounts({ file });
+  const stable = JSON.parse(fs.readFileSync(file, 'utf8'));
+  assert.equal(stable.users.user1.save.cash, 400);
+  fs.rmSync(dir, { recursive: true, force: true });
 });
 
 test('account, session and cloud save survive a service restart', async (t) => {
