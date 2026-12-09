@@ -47,7 +47,7 @@
       <section data-pane="packs"><ul id="packList" class="list"></ul><p id="packNote" class="note"></p></section>
       <section data-pane="coll" hidden><p id="collInfo" class="me"></p><button id="autoEquip" class="btn" type="button">🏭 Affecter mes meilleurs pets aux lignes</button><div id="collGrid" class="coll"></div><p class="note">Chaque pet est un modèle Flocko 3D avec ses propres couleurs et accessoires. Les doublons non affectés peuvent être vendus ou échangés. Chaque nouveau pet augmente ta production.</p></section>
       <section data-pane="up" hidden><ul id="upList" class="list"></ul></section>
-      <section data-pane="quests" hidden><div class="daily-card"><button id="dailyBtn" class="btn" type="button">🎁 Récompense quotidienne</button><p id="dailyInfo" class="note"></p></div><ul id="questList" class="list"></ul><p class="note">Termine les contrats, récupère ta récompense quotidienne et améliore tes lignes.</p></section>
+      <section data-pane="quests" hidden><div class="daily-card"><button id="dailyBtn" class="btn" type="button">🎁 Récompense quotidienne</button><p id="dailyInfo" class="note"></p></div><div class="mini-card side-quest"><p class="me">🧭 Missions des PNJ</p><p id="sideQuestInfo" class="note">Cherche les personnages qui se promènent sur la place.</p></div><ul id="questList" class="list"></ul><p class="note">Termine les contrats, récupère ta récompense quotidienne et améliore tes lignes.</p></section>
       <section data-pane="obby" hidden>
         <p id="obbyInfo" class="me">FLOCKO SKY RUN · Parcours extrême en 12 plateformes</p>
         <p id="obbyStats" class="note">Atteins le portail au sommet pour gagner de l’argent et des points de saison.</p>
@@ -75,17 +75,14 @@
         <h3 class="section-title">🎲 La rotation des défis</h3>
         <ol class="mini-list">
           <li>🏁 Sky Run — parcours vertical avec obstacles et tourniquet.</li>
-          <li>💎 Crystal Rush — récupère 5 cristaux avant les autres.</li>
-          <li>🚩 Checkpoint Race — passe les 5 portiques dans l’ordre.</li>
-          <li>🚦 Feu rouge / feu vert — avance uniquement au feu vert.</li>
-          <li>📦 Livraison Express — prends 3 colis et livre-les à temps.</li>
-          <li>☄️ Meteor Dodge — évite les météores et atteins la zone sûre.</li>
-          <li>🪙 Coin Rush — ramasse six pièces avant les autres.</li>
-          <li>🗝️ Chasse au trésor — découvre cinq coffres cachés.</li>
-          <li>⭕ Ring Sprint — traverse six anneaux dans l’ordre.</li>
-          <li>🌋 Lava Escape — évite les couloirs de lave et rejoins le bunker.</li>
+          <li>🚦 Feu rouge / feu vert — avance quand le feu passe au vert, arrête-toi net au rouge.</li>
+          <li>📦 Livraison Express — transporte des colis entre plusieurs dépôts sous pression.</li>
+          <li>☄️ Meteor Dodge — esquive les impacts et tiens jusqu’à la fin du round.</li>
+          <li>💣 Bomb Tag — passe la bombe avant l’explosion ; ne reste jamais le porteur.</li>
+          <li>🏭 Factory Survival — évite les presses et les bras mécaniques pendant toute la manche.</li>
+          <li>👑 King of the Hill — tiens la zone centrale pour marquer des points chaque seconde.</li>
         </ol>
-        <p class="note">Le premier joueur à terminer remporte le coffre du champion. Chaque défi est limité dans le temps.</p>
+        <p class="note">Les manches durent jusqu’à 75 secondes. Certains défis se jouent à l’élimination ou au score : survivre et bien se placer compte autant que courir vite.</p>
       </section>
       <section data-pane="more" hidden>
         <p class="me">Autres fonctions</p>
@@ -250,9 +247,11 @@
       <div class="emoji">🧾</div>
       <h1>Contrôle URSSAF</h1>
       <p id="taxDialogue">Un inspecteur arrive…</p>
-      <div id="taxWheel" class="tax-wheel" role="img" aria-label="Roulette des prélèvements">
-        <b class="tax-label tl-1">5%</b><b class="tax-label tl-2">10%</b><b class="tax-label tl-3">15%</b><b class="tax-label tl-4">20%</b>
-        <b class="tax-label tl-5">25%</b><b class="tax-label tl-6">30%</b><b class="tax-label tl-7">40%</b><b class="tax-label tl-8">50%</b><span>€</span>
+      <div class="tax-wheel-wrap"><span class="tax-pointer" aria-hidden="true">▼</span>
+        <div id="taxWheel" class="tax-wheel" role="img" aria-label="Roulette des prélèvements">
+          <b class="tax-label tl-1">5%</b><b class="tax-label tl-2">8%</b><b class="tax-label tl-3">12%</b><b class="tax-label tl-4">15%</b>
+          <b class="tax-label tl-5">18%</b><b class="tax-label tl-6">22%</b><b class="tax-label tl-7">28%</b><b class="tax-label tl-8">35%</b><span>€</span>
+        </div>
       </div>
       <p id="taxResult" class="tax-result">La roulette n’a pas encore parlé…</p>
       <button id="taxSpin" class="btn" type="button">🎰 Lancer la roulette</button>
