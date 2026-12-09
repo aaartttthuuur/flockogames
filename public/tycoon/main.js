@@ -943,7 +943,9 @@ addEventListener('resize', resize);
   applyXf(); plotShell(base, portrait);
   buildStations(); buildRegister(); buildPacks(); buildRebirth();
   { const l = makeLabel(8, 2.6); l.position.set(0, 6.4, -PZ - 0.6); base.add(l); setLabel(l, '🏭 FLOCKO FACTORY', 'Ton atelier', '#ffd54a'); }
-  // Les 28 aperçus 3D étaient rendus en série pendant le démarrage et pouvaient figer les appareils modestes.\n  // La collection utilise les icônes de secours ; les modèles 3D restent visibles dans l'usine.\n  shots = [];
+  // Les aperçus de collection sont volontairement omis au démarrage.
+  // Leur rendu synchrone bloquait les appareils moins puissants.
+  shots = [];
   ensureQuests(); buildPlayer(); spawnPlayer(); refreshAll(); renderUpgrades(); renderQuests(); renderRoom(); renderPacks(); renderColl(); updateGift(); qualBtnText(); $('muteBtn').textContent = S.mute ? '🔇' : '🔊';
   const away = Math.min(7200, (Date.now() - S.lastSeen) / 1000);
   if (away > 90) { const g = Math.floor(D.incomePerSec(S) * away * 0.5); if (g > 0) { if (S.up.magnet) addCash(g); else addRegister(g); toast(`💤 Pendant ton absence : +$${D.fmt(g)}${S.up.magnet ? '' : ' dans la caisse'}`); } }
