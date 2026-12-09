@@ -19,18 +19,18 @@ export function createObby(scene) {
   };
 
   const defs = [
-    { x: -41, z: -10, y: 0.25, w: 5.2, d: 5.2, name: 'Départ', checkpoint: true, start: true },
-    { x: -33, z: -10, y: 1.35, w: 3.2, d: 3.2 },
-    { x: -26, z: -16, y: 2.55, w: 3.0, d: 3.0 },
-    { x: -19, z: -9, y: 3.8, w: 3.0, d: 3.0, checkpoint: true },
-    { x: -12, z: -16, y: 5.05, w: 2.9, d: 2.9 },
-    { x: -5, z: -9, y: 6.3, w: 2.7, d: 2.7, moving: true },
-    { x: 2, z: -16, y: 7.55, w: 3.0, d: 3.0, checkpoint: true },
-    { x: 9, z: -9, y: 8.8, w: 3.1, d: 3.1, spinner: true },
-    { x: 16, z: -16, y: 10.05, w: 2.8, d: 2.8 },
-    { x: 23, z: -9, y: 11.3, w: 3.0, d: 3.0, checkpoint: true },
-    { x: 30, z: -16, y: 12.55, w: 2.9, d: 2.9 },
-    { x: 37, z: -9, y: 13.8, w: 5.6, d: 5.6, checkpoint: true, finish: true },
+    { x: -41, z: -10, y: 0.25, w: 5.4, d: 5.4, name: 'Départ', checkpoint: true, start: true },
+    { x: -34, z: -10, y: 1.2, w: 4.3, d: 4.3 },
+    { x: -27, z: -14, y: 2.15, w: 4.3, d: 4.3 },
+    { x: -20, z: -10, y: 3.1, w: 4.3, d: 4.3, checkpoint: true },
+    { x: -13, z: -14, y: 4.05, w: 4.3, d: 4.3 },
+    { x: -6, z: -10, y: 5.0, w: 4.5, d: 4.5, moving: true },
+    { x: 1, z: -14, y: 5.95, w: 4.3, d: 4.3, checkpoint: true },
+    { x: 8, z: -10, y: 6.9, w: 5.8, d: 5.8, spinner: true },
+    { x: 15, z: -14, y: 7.85, w: 4.3, d: 4.3 },
+    { x: 22, z: -10, y: 8.8, w: 4.3, d: 4.3, checkpoint: true },
+    { x: 29, z: -14, y: 9.75, w: 4.3, d: 4.3 },
+    { x: 36, z: -10, y: 10.7, w: 6.0, d: 6.0, checkpoint: true, finish: true },
   ];
 
   const platforms = defs.map((p, index) => {
@@ -76,12 +76,12 @@ export function createObby(scene) {
   // Barre qui tourne au-dessus de la plateforme rouge : il faut sauter par-dessus.
   const spinnerDef = platforms.find(p => p.spinner);
   const spinner = new THREE.Group();
-  spinner.position.set(spinnerDef.x, spinnerDef.y + 1.1, spinnerDef.z);
+  spinner.position.set(spinnerDef.x, spinnerDef.y + 0.55, spinnerDef.z);
   const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.45, 0.5, 14), mats.hazard); hub.castShadow = true; spinner.add(hub);
-  const arm = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.28, 0.42), mats.hazard);
+  const arm = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.24, 0.38), mats.hazard);
   arm.position.y = 0.15; arm.castShadow = true; spinner.add(arm);
   const tip = new THREE.Mesh(new THREE.SphereGeometry(0.42, 12, 10), mats.finish);
-  tip.position.set(3.55, 0.15, 0); spinner.add(tip); root.add(spinner);
+  tip.position.set(2.28, 0.15, 0); spinner.add(tip); root.add(spinner);
 
   // Cristaux flottants à récupérer sur le parcours pour de petites récompenses bonus.
   const crystalMat = new THREE.MeshStandardMaterial({ color: 0x8ffaff, metalness: 0.72, roughness: 0.16, emissive: 0x0b9ab2, emissiveIntensity: 1.1 });
@@ -122,34 +122,41 @@ export function createObby(scene) {
         Math.abs(rider.y - moving.topY) < 0.16 &&
         Math.abs(rider.x - previousX) < moving.w * 0.5 - 0.22 &&
         Math.abs(rider.z - moving.group.position.z) < moving.d * 0.5 - 0.22;
-      moving.movingOffset = Math.sin(time * 1.25) * 0.75;
+      moving.movingOffset = Math.sin(time * 1.25) * 0.42;
       moving.group.position.x = moving.baseX + moving.movingOffset;
       if (riding) rider.x += moving.group.position.x - previousX;
     }
-    spinner.rotation.y = time * 2.7;
+    spinner.rotation.y = time * 1.65;
     for (const p of platforms) if (p.orb) p.orb.rotation.y += dt * 1.3;
     for (const c of crystals) { c.group.rotation.y += dt * 1.6; c.group.position.y = c.baseY + Math.sin(time * 2.2 + c.phase) * 0.18; }
     trophy.rotation.y += dt * 0.65;
     halo.rotation.z += dt * 0.45;
   }
 
-  function landing(x, z, prevY, nextY, vy) {
-    if (vy > 0) return null;
+  function landing(x, z, prevY, nextY, vy, prevX = x, prevZ = z) {
+    if (vy > 0 || nextY >= prevY) return null;
+    const dy = nextY - prevY;
     for (const p of platforms) {
       const px = p.group.position.x, pz = p.group.position.z, top = p.topY;
-      if (prevY >= top && nextY <= top &&
-          Math.abs(x - px) <= p.w * 0.5 - 0.25 && Math.abs(z - pz) <= p.d * 0.5 - 0.25) return p;
+      if (prevY < top - 0.03 || nextY > top + 0.03) continue;
+      const t = THREE.MathUtils.clamp((top - prevY) / dy, 0, 1);
+      const crossX = prevX + (x - prevX) * t;
+      const crossZ = prevZ + (z - prevZ) * t;
+      // Collision sur la trajectoire complète du joueur, pas uniquement sa position finale.
+      if (Math.abs(crossX - px) <= p.w * 0.5 - 0.12 &&
+          Math.abs(crossZ - pz) <= p.d * 0.5 - 0.12) return p;
     }
     return null;
   }
 
   function hazardHit(x, y, z) {
-    const cx = spinner.position.x, cz = spinner.position.z, cy = spinner.position.y;
-    if (Math.abs(y - cy) > 1.15) return false;
+    const cx = spinner.position.x, cz = spinner.position.z, cy = spinner.position.y + 0.15;
+    // Hauteur mesurée au torse : sauter au-dessus de la barre évite le contact.
+    if (Math.abs((y + 0.9) - cy) > 0.62) return false;
     const dx = x - cx, dz = z - cz, a = -spinner.rotation.y;
     const along = dx * Math.cos(a) + dz * Math.sin(a);
     const across = -dx * Math.sin(a) + dz * Math.cos(a);
-    return Math.abs(along) < 3.9 && Math.abs(across) < 0.62;
+    return Math.abs(along) < 2.55 && Math.abs(across) < 0.5;
   }
 
   return {
