@@ -903,8 +903,14 @@ function durationText(ms) {
   return minutes + ':' + String(seconds).padStart(2, '0') + '.' + String(centis).padStart(2, '0');
 }
 function updateObbyStats() {
-  const wins = S.parkourWins || 0, best = S.parkourBestMs || 0;
-  $('obbyStats').textContent = 'Victoires : ' + wins + ' · Record : ' + durationText(best) + ' · Points de championnat : ' + (S.seasonPoints || 0) + (accountUser ? ' · Compte synchronisé' : ' · Connecte-toi pour apparaître dans le classement mondial');
+  const wins = S.parkourWins || 0, best = S.parkourBestMs || 0, points = S.seasonPoints || 0;
+  const rank = points >= 100000 ? '👑 Maître Flocko' :
+    points >= 40000 ? '💎 Diamant' :
+    points >= 15000 ? '🏆 Or' :
+    points >= 5000 ? '🥈 Argent' :
+    points >= 1000 ? '🥉 Bronze' : '🌱 Débutant';
+  $('obbyStats').textContent = rank + ' · ' + points + ' pts · ' + wins + ' victoire(s) · Record : ' + durationText(best) +
+    (accountUser ? ' · Compte synchronisé' : ' · Connecte-toi pour apparaître dans le classement mondial');
 }
 let obbyBoardBusy = false;
 async function loadObbyBoard() {
