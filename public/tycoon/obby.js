@@ -114,11 +114,17 @@ export function createObby(scene) {
   const label = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(labelCanvas), transparent: false, side: THREE.DoubleSide }));
   label.position.set(defs[0].x, 4.8, defs[0].z - 3.35); label.rotation.y = Math.PI; root.add(label);
 
-  function update(dt, time) {
+  function update(dt, time, rider = null) {
     const moving = platforms.find(p => p.moving);
     if (moving) {
+      const previousX = moving.group.position.x;
+      const riding = rider && rider.grounded &&
+        Math.abs(rider.y - moving.topY) < 0.16 &&
+        Math.abs(rider.x - previousX) < moving.w * 0.5 - 0.22 &&
+        Math.abs(rider.z - moving.group.position.z) < moving.d * 0.5 - 0.22;
       moving.movingOffset = Math.sin(time * 1.25) * 1.25;
       moving.group.position.x = moving.baseX + moving.movingOffset;
+      if (riding) rider.x += moving.group.position.x - previousX;
     }
     spinner.rotation.y = time * 2.7;
     for (const p of platforms) if (p.orb) p.orb.rotation.y += dt * 1.3;
