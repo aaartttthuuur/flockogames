@@ -33,6 +33,7 @@ export function createLobby(h) {
   s.on('em', (d) => h.onEmote?.(d.id, d.e));
   s.on('tradeRequest', (d) => h.onTradeRequest?.(d));
   s.on('tradeRequestSent', (d) => h.onTradeRequestSent?.(d));
+  s.on('tradeRequestEnded', (d) => h.onTradeRequestEnded?.(d));
   s.on('tradeStarted', (d) => h.onTradeStarted?.(d));
   s.on('tradeUpdated', (d) => h.onTradeUpdated?.(d));
   s.on('tradeCompleted', (d) => h.onTradeCompleted?.(d));

@@ -388,7 +388,7 @@ function renderTrades() {
     const name=document.createElement('span'); name.textContent=remote.name;
     const count=document.createElement('small'); count.textContent=(remote.plot.c||0)+' pets';
     const btn=document.createElement('button'); btn.type='button'; btn.className='trade-request'; btn.textContent='Proposer un échange';
-    btn.addEventListener('click',()=>lobby.tradeRequest(remote.id));
+    btn.addEventListener('click',()=>{lobby.plot(S.name,summary());lobby.tradeRequest(remote.id);});
     li.append(name,count,btn); list.appendChild(li);
   }
   if(!remotes.size) info.textContent='Aucun autre joueur dans ce salon pour le moment.';
@@ -400,17 +400,17 @@ function setTradeAmount(id,qty) {
   tradeMine=tradeMine.filter(x=>x.id!==id);
   if(amount) tradeMine.push({id,qty:amount});
   tradeMine=compactOffer(tradeMine);
-  tradeMineConfirmed=false; lobby.tradeOffer(activeTrade.id,tradeMine,summary()); renderTrades();
+  tradeMineConfirmed=false; lobby.tradeOffer(activeTrade.id,tradeMine); renderTrades();
 }
 $('tradeConfirm').addEventListener('click',()=>{
   if(!activeTrade||tradeMineConfirmed) return;
   if(!tradeMine.length&&!tradeTheirs.length){toast('Ajoute au moins un pet à l’échange.');return;}
-  lobby.tradeConfirm(activeTrade.id,summary()); tradeMineConfirmed=true; renderTrades();
+  lobby.tradeConfirm(activeTrade.id); tradeMineConfirmed=true; renderTrades();
 });
 $('tradeCancel').addEventListener('click',()=>{if(activeTrade)lobby.tradeCancel(activeTrade.id);});
 $('tradeAccept').addEventListener('click',()=>{
   if(!pendingTradeRequest)return;
-  lobby.tradeRespond(pendingTradeRequest.requestId,true); $('tradeInviteModal').hidden=true; pendingTradeRequest=null;
+  lobby.plot(S.name,summary()); lobby.tradeRespond(pendingTradeRequest.requestId,true); $('tradeInviteModal').hidden=true; pendingTradeRequest=null;
 });
 $('tradeDecline').addEventListener('click',()=>{
   if(!pendingTradeRequest)return;
@@ -469,12 +469,19 @@ const lobby = createLobby({
   onPlot(p) { const r = remotes.get(p.id); if (r) updateRemotePlot(r, p.name, p.plot); else if (p.id !== room.id) addRemote(p); },
   onEmote(id, e) { const r = remotes.get(id); if (r) { r.av.say(e); sfx.pop(); } },
   onTradeRequest(d) {
+    if (activeTrade || pendingTradeRequest) { lobby.tradeRespond(d.requestId,false); return; }
     pendingTradeRequest=d; $('tradeInviteText').textContent=d.from.name+' veut échanger des pets avec toi.';
     $('tradeInviteModal').hidden=false;
   },
+  onTradeRequestEnded(d) {
+    if (pendingTradeRequest?.requestId === d.requestId) {
+      pendingTradeRequest=null; $('tradeInviteModal').hidden=true;
+    }
+    if (d.message) toast(d.message);
+  },
   onTradeRequestSent(d) { toast('🤝 Demande envoyée à '+(d?.to||'ton ami')+'.'); },
   onTradeStarted(d) {
-    activeTrade={id:d.tradeId,partner:d.partner}; tradeMine=[]; tradeTheirs=[];
+    activeTrade={id:d.tradeId,partner:d.partner}; pendingTradeRequest=null; tradeMine=[]; tradeTheirs=[];
     tradeMineConfirmed=false; tradeTheirsConfirmed=false; $('tradeInviteModal').hidden=true;
     setDrawer(true); openTab('trade'); renderTrades(); toast('🤝 Échange commencé avec '+d.partner.name);
   },
@@ -490,7 +497,7 @@ const lobby = createLobby({
     mark(); buildPlayer(); renderColl(); renderTrades(); refreshAll(); sendPlot(true);
     toast('✅ Échange terminé : pets reçus ajoutés à ta collection.');
   },
-  onTradeCancelled(d) { activeTrade=null; pendingTradeRequest=null; $('tradeInviteModal').hidden=true; tradeMine=[]; tradeTheirs=[]; tradeMineConfirmed=tradeTheirsConfirmed=false; renderTrades(); toast(d?.message||'Échange annulé.'); },
+  onTradeCancelled(d) { activeTrade=null; tradeMine=[]; tradeTheirs=[]; tradeMineConfirmed=tradeTheirsConfirmed=false; renderTrades(); toast(d?.message||'Échange annulé.'); },
   onTradeDeclined(d) { toast((d?.name||'Le joueur')+' a refusé l’échange.'); },
   onTradeError(message) { toast(String(message)); },
   onError(m) { if (/accès/i.test(m)) { accessKey = ''; try { localStorage.removeItem(ACCESS_KEY); } catch { /* ignore */ } showGate('Le code d’accès a changé : entre-le à nouveau.'); return; } $('modalErr').textContent = m; if ($('nameModal').hidden && !room.online) { $('nameModal').hidden = false; } else toast(m); },
