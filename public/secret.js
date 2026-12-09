@@ -1,35 +1,54 @@
 (() => {
-  const sequence = ['ArrowUp','ArrowUp','ArrowDown','ArrowDown','ArrowLeft','ArrowRight','ArrowLeft','ArrowRight','b','a'];
+  const sequence = ['ArrowUp','ArrowUp','ArrowDown','ArrowDown','ArrowLeft','ArrowRight','ArrowLeft','ArrowRight','KeyB','KeyA'];
   let position = 0;
   let opened = false;
-  function showSecret() {
-    if (opened) return;
-    opened = true;
+
+  function closeSecret() {
     const modal = document.getElementById('flocko-secret');
-    if (!modal) return;
+    if (modal) modal.hidden = true;
+    document.body.classList.remove('secret-open');
+    opened = false;
+  }
+
+  function showSecret() {
+    const modal = document.getElementById('flocko-secret');
+    if (!modal) {
+      console.error('[Flocko secret] Modal introuvable');
+      return;
+    }
+    opened = true;
     modal.hidden = false;
     document.body.classList.add('secret-open');
     modal.querySelector('[data-secret-close]')?.focus();
   }
-  document.addEventListener('keydown', (event) => {
+
+  // Capture les touches avant les gestionnaires de la page et utilise event.code
+  // pour que la combinaison fonctionne même avec un clavier AZERTY.
+  window.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && opened) {
-      const modal = document.getElementById('flocko-secret');
-      if (modal) modal.hidden = true;
-      document.body.classList.remove('secret-open');
-      opened = false;
+      closeSecret();
       position = 0;
       return;
     }
-    const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
-    position = key === sequence[position] ? position + 1 : (key === sequence[0] ? 1 : 0);
-    if (position === sequence.length) { position = 0; showSecret(); }
-  });
+    if (event.repeat || event.ctrlKey || event.altKey || event.metaKey) return;
+
+    const key = event.code;
+    if (key === sequence[position]) {
+      position += 1;
+    } else {
+      position = key === sequence[0] ? 1 : 0;
+    }
+
+    if (position === sequence.length) {
+      position = 0;
+      showSecret();
+    }
+  }, true);
+
   document.addEventListener('click', (event) => {
-    if (event.target.closest('[data-secret-close]') || event.target.id === 'flocko-secret') {
-      const modal = document.getElementById('flocko-secret');
-      if (modal) modal.hidden = true;
-      document.body.classList.remove('secret-open');
-      opened = false;
+    if (event.target instanceof Element &&
+        (event.target.closest('[data-secret-close]') || event.target.id === 'flocko-secret')) {
+      closeSecret();
     }
   });
 })();
