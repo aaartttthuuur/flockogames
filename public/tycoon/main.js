@@ -549,6 +549,7 @@ function renderQuests() {
   updateDailyReward();
 }
 $('dailyBtn').addEventListener('click', () => {
+  if (activeTrade) { toast('Termine ou annule ton échange avant de modifier ta collection.'); return; }
   const reward = D.claimDailyReward(S);
   if (!reward) { sfx.nope(); updateDailyReward(); return; }
   addCash(reward.cash); mark(); sfx.fanfare();
@@ -618,18 +619,21 @@ function renderColl() {
   });
 }
 function placeVariant(i) {
+  if (activeTrade) { toast('Termine ou annule ton échange avant de modifier ta collection.'); return; }
   const k = D.equip(S, i);
   if (k < 0) { sfx.nope(); toast('Toutes tes lignes sont déjà équipées de meilleurs compagnons.'); return; }
   sfx.buy(); mark(); refreshAll(); renderColl(); sendPlot(true); toast(`${D.VARIANTS[i].icon} ${D.VARIANTS[i].name} affecté à la ligne n°${k + 1}`);
 }
 function sellVariant(i) {
+  if (activeTrade) { toast('Termine ou annule ton échange avant de modifier ta collection.'); return; }
   const n = D.sellable(S, i); if (n <= 0) return; const v = n * D.sellValue(i);
   S.inv[i] -= n; addCash(v); sfx.cash(); mark(); refreshAll(); renderColl(); buildPlayer(); sendPlot(true); toast(`💰 ${n} doublon${n > 1 ? 's' : ''} vendu${n > 1 ? 's' : ''} : +$${D.fmt(v)}`);
 }
-$('autoEquip').addEventListener('click', () => { D.autoEquip(S); sfx.buy(); mark(); refreshAll(); renderColl(); sendPlot(true); toast('🏭 Tes meilleurs Flockos sont affectés à tes lignes !'); });
+$('autoEquip').addEventListener('click', () => { if (activeTrade) { toast('Termine ou annule ton échange avant de modifier ta collection.'); return; } D.autoEquip(S); sfx.buy(); mark(); refreshAll(); renderColl(); sendPlot(true); toast('🏭 Tes meilleurs Flockos sont affectés à tes lignes !'); });
 
 let revT = 0, revLast = null;
 function buyPack(pack, free) {
+  if (activeTrade) { toast('Termine ou annule ton échange avant d’ouvrir une capsule.'); return; }
   ac(); if (!$('nameModal').hidden || !$('gateModal').hidden || !$('reveal').hidden) return;
   if (free && !D.freePackReady(S)) { sfx.nope(); return; }
   const res = D.openPack(S, pack, { free }); if (!res) { sfx.nope(); toast(`Pas assez d’argent pour le ${pack.name}.`); return; }
