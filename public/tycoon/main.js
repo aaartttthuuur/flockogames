@@ -556,6 +556,8 @@ const lobby = createLobby({
       player.vy = 0; player.grounded = true; player.heading = Math.PI;
       cam.yaw = Math.PI; cam.tx = player.x; cam.tz = player.z;
     }
+    $('runControls').querySelector('span').textContent = '🎮 ' + (miniGameState.title || 'Mini-jeu') + ' en cours';
+    $('runControls').hidden = false;
     setDrawer(false);
     toast('🏁 Tu participes à ' + (miniGameState.title || 'un mini-jeu') + ' !');
     renderMiniGame();
