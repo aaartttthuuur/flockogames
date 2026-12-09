@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { clock, loadAssets, loadSoldier, Soldier, makeFlockoPet, makePortrait, makeVariantShot, TINTS } from './chars.js';
 import * as Account from './account.js';
 import { createObby } from './obby.js';
+import { createMiniGames } from './minigames.js';
 import * as D from './data.js';
 import { fetchBoard, submitScore, createLobby } from './net.js';
 import { makeLabel, setLabel, nameTag, emoteSprite, clamp, rnd } from './kit.js';
@@ -111,7 +112,10 @@ function applyQuality(level) {
 function qualBtnText() { $('qualBtn').textContent = '⚙️ Qualité : ' + ({ auto: 'auto' + (Q.level === 'low' ? ' (basse)' : ''), high: 'haute', low: 'basse' }[Q.pref]); }
 
 /* ============ le monde : place centrale, ta base, bases des autres ============ */
-let A, SD = null, portrait, obby;
+let A, SD = null, portrait, obby, miniArena;
+const miniRun = { active: false, pending: false, id: null, mode: null, progress: -1, nextCheckpoint: 0, carrying: false, disqualified: false, startedAt: 0, lastActionAt: 0 };
+let miniGameState = null, miniGameScheduleAt = 0, miniGameProgress = [], miniGameUiTimer = 0;
+const rewardedMiniGames = new Set();
 let hubObj;
 const base = new THREE.Group(); scene.add(base);
 let XF = slotXf(0);
@@ -504,6 +508,97 @@ const lobby = createLobby({
   onPos(a) { const r = remotes.get(a[0]); if (r) { r.av.tx = a[1]; r.av.tz = a[2]; r.av.th = a[3]; r.av.mv = a[4]; } },
   onPlot(p) { const r = remotes.get(p.id); if (r) updateRemotePlot(r, p.name, p.plot); else if (p.id !== room.id) addRemote(p); },
   onEmote(id, e) { const r = remotes.get(id); if (r) { r.av.say(e); sfx.pop(); } },
+  onMiniGameSchedule(d) {
+    miniGameScheduleAt = d?.nextAt || 0;
+    renderMiniGame();
+  },
+  onMiniGameStart(d) {
+    const alreadyJoined = miniRun.active && miniRun.id === d.id;
+    miniGameState = d; miniGameProgress = [];
+    if (!alreadyJoined) { miniRun.pending = false; miniRun.active = false; }
+    $('miniGameNotice').hidden = false;
+    $('miniGameNoticeText').textContent = '🎮 ' + d.title + ' commence bientôt !';
+    renderMiniGame();
+    toast('🎮 Nouveau défi : ' + d.title + ' · 8 secondes avant le départ !');
+  },
+  onMiniGameUpdate(d) {
+    if (!miniGameState || d.id !== miniGameState.id) return;
+    miniGameState.players = d.players;
+    miniGameProgress = d.progress || [];
+    renderMiniGame();
+  },
+  onMiniGamePhase(d) {
+    if (!miniGameState || d.id !== miniGameState.id) return;
+    miniGameState.phase = d.phase;
+    renderMiniGame();
+    if (d.phase === 'red') toast('🛑 FEU ROUGE ! Arrête-toi !');
+    else toast('🟢 FEU VERT ! Fonce !');
+  },
+  onMiniGameJoined(d) {
+    if (!miniGameState || d.id !== miniGameState.id) return;
+    miniRun.pending = false; miniRun.active = true; miniRun.id = d.id;
+    miniRun.mode = d.mode; miniRun.progress = d.progress ?? -1;
+    miniRun.nextCheckpoint = d.mode === 'checkpoint-race' ? 0 : 0;
+    miniRun.carrying = false; miniRun.disqualified = false;
+    miniRun.startedAt = performance.now(); miniRun.lastActionAt = 0;
+    if (d.mode === 'sky-run') {
+      miniArena?.deactivate();
+      beginParkourRun(true);
+    } else {
+      parkourRun.active = false;
+      if ($('runControls')) $('runControls').hidden = true;
+      miniArena?.activate(d.mode);
+      const pos = miniArena?.startPosition(d.mode) || { x: 0, y: 0, z: 20 };
+      player.x = pos.x; player.y = 0; player.z = pos.z;
+      player.vy = 0; player.grounded = true; player.heading = Math.PI;
+      cam.yaw = Math.PI; cam.tx = player.x; cam.tz = player.z;
+    }
+    setDrawer(false);
+    toast('🏁 Tu participes à ' + (miniGameState.title || 'un mini-jeu') + ' !');
+    renderMiniGame();
+  },
+  onMiniGameLeft(d) {
+    if (d.id === miniRun.id && miniRun.active) leaveMiniGame(false);
+  },
+  onMiniGameCargo(d) {
+    if (d.id !== miniRun.id) return;
+    miniRun.carrying = !!d.carrying;
+    if (!miniRun.carrying) miniArena?.resetParcels();
+    renderMiniGame();
+  },
+  onMiniGameWinner(d) {
+    if (d.playerId !== room.id || rewardedMiniGames.has(d.id)) return;
+    rewardedMiniGames.add(d.id);
+    addCash(d.rewardCash || 25000);
+    const prize = D.openPack(S, D.PACKS[0], { free: true });
+    const placed = prize ? D.equip(S, prize.v) : -1;
+    mark(); save(); refreshAll(); renderColl(); renderPacks(); buildPlayer(); sendPlot(true);
+    toast('🏆 PREMIER ! +' + D.fmt(d.rewardCash || 25000) + ' $ et un coffre Flocko !');
+    sfx.fanfare();
+    if (prize) showReveal(D.PACKS[0], prize, placed);
+  },
+  onMiniGameEnded(d) {
+    const wasPlaying = miniRun.active && miniRun.id === d.id;
+    if (wasPlaying) {
+      const mode = miniRun.mode;
+      miniRun.active = false; miniRun.pending = false; miniRun.id = null; miniRun.mode = null;
+      miniArena?.deactivate();
+      if (mode === 'sky-run' && parkourRun.active) exitParkour(false);
+      else { player.y = 0; player.vy = 0; player.grounded = true; spawnPlayer(); }
+    }
+    miniGameState = null; miniGameProgress = [];
+    $('miniGameNotice').hidden = true;
+    if (d.winnerName) toast('🏁 Manche terminée : ' + d.winnerName + ' remporte le coffre !');
+    else toast('⏱️ Manche terminée sans gagnant. Le prochain défi arrive bientôt.');
+    renderMiniGame();
+  },
+  onMiniGameDisqualified(d) {
+    if (d.id !== miniRun.id) return;
+    miniRun.disqualified = true;
+    toast(d.message || 'Éliminé de cette manche.');
+    renderMiniGame();
+  },
+  onMiniGameError(message) { toast(String(message)); },
   onTradeRequest(d) {
     if (activeTrade || pendingTradeRequest) { lobby.tradeRespond(d.requestId,false); return; }
     pendingTradeRequest=d; $('tradeInviteText').textContent=d.from.name+' veut échanger des pets avec toi.';
