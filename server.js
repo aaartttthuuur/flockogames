@@ -31,6 +31,14 @@ const presidentRooms = new Map();
 const ops = attachOps(io);
 const melee = attachMelee(io);
 
+// Ancienne URL Render : redirection permanente vers le domaine principal.
+app.use((req, res, next) => {
+  if (req.hostname === 'flockogames.onrender.com') {
+    return res.redirect(308, `https://flocko-games.fr${req.originalUrl}`);
+  }
+  next();
+});
+
 // ---------- Sécurité et HTTP ----------
 app.use((req, res, next) => {
   res.set({
