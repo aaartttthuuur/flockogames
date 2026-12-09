@@ -320,7 +320,7 @@ function setFree(on) {
   } else fw.back = true;   // il rentre tout seul à sa place
   $('freeBtn').setAttribute('aria-pressed', String(on)); $('fBtn').setAttribute('aria-pressed', String(on));
   document.body.classList.toggle('free', on); knob.style.transform = '';
-  $('hint').textContent = on ? (matchMedia('(pointer: coarse)').matches ? '🐾 Joystick pour avancer · glisse l’écran pour tourner la vue' : '🐾 ZQSD / flèches · Maj pour courir · glisse pour tourner la vue · F pour revenir') : '✋ Caresse-le avec ton doigt ou ta souris · F pour te balader';
+  $('hint').textContent = on ? (document.body.classList.contains('touch') ? '🐾 Joystick pour avancer · glisse l’écran pour tourner la vue' : '🐾 ZQSD / flèches · Maj pour courir · glisse pour tourner la vue · F pour revenir') : '✋ Caresse-le avec ton doigt ou ta souris · F pour te balader';
 }
 function moveFree(dt) {
   let ix = 0, iz = 0; const k = fw.keys;
@@ -467,6 +467,10 @@ function joyEnd(e) { if (fw.stick?.id !== e.pointerId) return; fw.stick = null; 
 joyEl.addEventListener('pointerdown', (e) => { e.preventDefault(); ac(); joyEl.setPointerCapture?.(e.pointerId); fw.stick = { id: e.pointerId, dx: 0, dy: 0 }; joyEl.classList.add('on'); joyMove(e); });
 joyEl.addEventListener('pointermove', joyMove);
 for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) joyEl.addEventListener(ev, joyEnd);
+// tactile : détection large (pointer:coarse peu fiable selon les navigateurs)
+const isTouch = () => matchMedia('(pointer: coarse), (hover: none)').matches || navigator.maxTouchPoints > 0 || 'ontouchstart' in window;
+if (isTouch()) document.body.classList.add('touch');
+addEventListener('touchstart', () => document.body.classList.add('touch'), { once: true, passive: true });
 $('fBtn').addEventListener('click', () => { ac(); setFree(!fw.on); });
 for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(ev, endFree);
 const endStroke = () => { stroking = false; lastPtr = null; canvas.classList.remove('stroking'); };
