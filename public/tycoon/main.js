@@ -516,6 +516,7 @@ const lobby = createLobby({
     const alreadyJoined = miniRun.active && miniRun.id === d.id;
     miniGameState = d; miniGameProgress = [];
     if (!alreadyJoined) { miniRun.pending = false; miniRun.active = false; }
+    if (d.mode === 'sky-run') miniArena?.deactivate(); else miniArena?.activate(d.mode);
     $('miniGameNotice').hidden = false;
     $('miniGameNoticeText').textContent = '🎮 ' + d.title + ' commence bientôt !';
     renderMiniGame();
@@ -556,6 +557,7 @@ const lobby = createLobby({
       player.vy = 0; player.grounded = true; player.heading = Math.PI;
       cam.yaw = Math.PI; cam.tx = player.x; cam.tz = player.z;
     }
+    $('miniGameNotice').hidden = true;
     $('runControls').querySelector('span').textContent = '🎮 ' + (miniGameState.title || 'Mini-jeu') + ' en cours';
     $('runControls').hidden = false;
     setDrawer(false);
@@ -590,11 +592,11 @@ const lobby = createLobby({
       const mode = miniRun.mode;
       miniRun.active = false; miniRun.pending = false; miniRun.id = null; miniRun.mode = null;
       if ($('runControls')) $('runControls').hidden = true;
-      miniArena?.deactivate();
       if (mode === 'sky-run' && parkourRun.active) exitParkour(false);
       else { player.y = 0; player.vy = 0; player.grounded = true; spawnPlayer(); }
     }
     miniGameState = null; miniGameProgress = [];
+    miniArena?.deactivate();
     $('miniGameNotice').hidden = true;
     if (d.winnerName) toast('🏁 Manche terminée : ' + d.winnerName + ' remporte le coffre !');
     else toast('⏱️ Manche terminée sans gagnant. Le prochain défi arrive bientôt.');
@@ -847,6 +849,10 @@ function renderMiniGame() {
   const title = $('miniGameTitle'), info = $('miniGameInfo'), status = $('miniGameStatus');
   const join = $('miniGameJoin'), leave = $('miniGameLeave'), progress = $('miniGameProgress');
   if (!title || !info || !status || !join || !leave || !progress) return;
+  if (miniGameState && !miniRun.active && !miniRun.pending) {
+    $('miniGameNotice').hidden = false;
+    $('miniGameNoticeText').textContent = (miniGameState.startsAt > Date.now() ? '🎮 ' + miniGameState.title + ' commence bientôt !' : '🏁 Défi en cours : ' + miniGameState.title);
+  } else if (miniRun.active || !miniGameState) $('miniGameNotice').hidden = true;
   if (!miniGameState) {
     title.textContent = 'Prochain défi Flocko';
     info.textContent = room.online
@@ -889,9 +895,9 @@ function leaveMiniGame(showMessage = true) {
   miniRun.active = false; miniRun.pending = false; miniRun.id = null; miniRun.mode = null;
   miniRun.carrying = false; miniRun.disqualified = false;
   if (id) lobby.miniLeave(id);
-  miniArena?.deactivate();
   if (parkourRun.active) exitParkour(false);
   else { player.y = 0; player.vy = 0; player.grounded = true; spawnPlayer(); }
+  $('miniGameNotice').hidden = !miniGameState;
   if (showMessage) toast('🏭 Tu as quitté le mini-jeu. Ta progression d’usine est intacte.');
   renderMiniGame();
 }
@@ -915,7 +921,7 @@ $('inviteBtn').addEventListener('click', async () => {
   const url = location.origin + '/tycoon/?salon=' + room.code;
   try { await navigator.clipboard.writeText(url); toast('🔗 Lien copié : envoie-le à tes amis !'); } catch { prompt('Copie ce lien :', url); }
 });
-$('leaveBtn').addEventListener('click', () => { if (miniRun.active || miniRun.pending) leaveMiniGame(false); miniGameState = null; $('miniGameNotice').hidden = true; lobby.leave(); room.online = false; for (const r of [...remotes.values()]) removeRemote(r.id); setSlot(0); updateRoomBtn(); renderRoom(); try { history.replaceState(null, '', '/tycoon/'); } catch { /* ignore */ } toast('Tu joues maintenant solo.'); });
+$('leaveBtn').addEventListener('click', () => { if (miniRun.active || miniRun.pending) leaveMiniGame(false); miniGameState = null; miniArena?.deactivate(); $('miniGameNotice').hidden = true; lobby.leave(); room.online = false; for (const r of [...remotes.values()]) removeRemote(r.id); setSlot(0); updateRoomBtn(); renderRoom(); try { history.replaceState(null, '', '/tycoon/'); } catch { /* ignore */ } toast('Tu joues maintenant solo.'); });
 // emotes
 { const bar = $('emoBar'); EMOTES.forEach((e, i) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = e; b.setAttribute('aria-label', 'Emote ' + (i + 1)); b.addEventListener('click', () => { emote(i); bar.hidden = true; $('emoBtn').setAttribute('aria-expanded', 'false'); }); bar.appendChild(b); });
   $('emoBtn').addEventListener('click', () => { bar.hidden = !bar.hidden; $('emoBtn').setAttribute('aria-expanded', String(!bar.hidden)); }); }
