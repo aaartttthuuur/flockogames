@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+
+Disallow: /health
+Disallow: /bourse-api/
+
+Sitemap: https://flocko-games.fr/sitemap.xml
