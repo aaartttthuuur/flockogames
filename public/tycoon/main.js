@@ -573,12 +573,14 @@ const lobby = createLobby({
     addCash(d.rewardCash || 25000);
     const prize = D.openPack(S, D.PACKS[0], { free: true });
     const placed = prize ? D.equip(S, prize.v) : -1;
+    if (prize) questEvent('open', 1);
     mark(); save(); refreshAll(); renderColl(); renderPacks(); buildPlayer(); sendPlot(true);
     toast('🏆 PREMIER ! +' + D.fmt(d.rewardCash || 25000) + ' $ et un coffre Flocko !');
     sfx.fanfare();
     if (prize) showReveal(D.PACKS[0], prize, placed);
   },
   onMiniGameEnded(d) {
+    miniGameScheduleAt = d.nextAt || miniGameScheduleAt;
     const wasPlaying = miniRun.active && miniRun.id === d.id;
     if (wasPlaying) {
       const mode = miniRun.mode;
@@ -633,7 +635,7 @@ const lobby = createLobby({
   onTradeDeclined(d) { toast((d?.name||'Le joueur')+' a refusé l’échange.'); },
   onTradeError(message) { toast(String(message)); },
   onError(m) { if (/accès/i.test(m)) { accessKey = ''; try { localStorage.removeItem(ACCESS_KEY); } catch { /* ignore */ } showGate('Le code d’accès a changé : entre-le à nouveau.'); return; } $('modalErr').textContent = m; if ($('nameModal').hidden && !room.online) { $('nameModal').hidden = false; } else toast(m); },
-  onState(s) { if (s === 'offline' && room.online) toast('📡 Connexion perdue, reconnexion…'); if (s === 'online' && room.online) toast('✅ Reconnecté'); },
+  onState(s) { if (s === 'offline' && room.online) { toast('📡 Connexion perdue, reconnexion…'); if (miniRun.active || miniRun.pending) leaveMiniGame(false); } if (s === 'online' && room.online) toast('✅ Reconnecté'); },
 });
 function emote(i) { player.emo && player.g.remove(player.emo); player.emo = emoteSprite(EMOTES[i]); player.emo.position.y = 2.95; player.g.add(player.emo); player.emoT = 3; sfx.pop(); lobby.emote(i); }
 
@@ -908,7 +910,7 @@ $('inviteBtn').addEventListener('click', async () => {
   const url = location.origin + '/tycoon/?salon=' + room.code;
   try { await navigator.clipboard.writeText(url); toast('🔗 Lien copié : envoie-le à tes amis !'); } catch { prompt('Copie ce lien :', url); }
 });
-$('leaveBtn').addEventListener('click', () => { lobby.leave(); room.online = false; for (const r of [...remotes.values()]) removeRemote(r.id); setSlot(0); updateRoomBtn(); renderRoom(); try { history.replaceState(null, '', '/tycoon/'); } catch { /* ignore */ } toast('Tu joues maintenant solo.'); });
+$('leaveBtn').addEventListener('click', () => { if (miniRun.active || miniRun.pending) leaveMiniGame(false); miniGameState = null; $('miniGameNotice').hidden = true; lobby.leave(); room.online = false; for (const r of [...remotes.values()]) removeRemote(r.id); setSlot(0); updateRoomBtn(); renderRoom(); try { history.replaceState(null, '', '/tycoon/'); } catch { /* ignore */ } toast('Tu joues maintenant solo.'); });
 // emotes
 { const bar = $('emoBar'); EMOTES.forEach((e, i) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = e; b.setAttribute('aria-label', 'Emote ' + (i + 1)); b.addEventListener('click', () => { emote(i); bar.hidden = true; $('emoBtn').setAttribute('aria-expanded', 'false'); }); bar.appendChild(b); });
   $('emoBtn').addEventListener('click', () => { bar.hidden = !bar.hidden; $('emoBtn').setAttribute('aria-expanded', String(!bar.hidden)); }); }
