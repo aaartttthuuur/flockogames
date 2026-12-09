@@ -145,6 +145,32 @@
     </div>
   </div>
   <div id="loading" class="loading"><div class="spin">📦</div><p>Construction de l’usine…</p></div>
+  <script>
+    // Affiche les erreurs du module de démarrage au lieu de laisser l'écran de chargement tourner sans explication.
+    (() => {
+      const explain = (message) => {
+        const panel = document.getElementById('loading');
+        if (!panel || panel.classList.contains('done') || panel.dataset.error) return;
+        panel.dataset.error = '1';
+        const p = panel.querySelector('p');
+        if (p) p.textContent = 'Démarrage impossible : ' + String(message || 'erreur inconnue').slice(0, 180);
+        const retry = document.createElement('button');
+        retry.type = 'button';
+        retry.textContent = 'Réessayer';
+        retry.style.cssText = 'border:0;border-radius:12px;padding:12px 22px;background:#ffd54a;color:#3a2308;font:800 16px system-ui;cursor:pointer;margin-top:12px';
+        retry.addEventListener('click', () => location.reload());
+        panel.appendChild(retry);
+      };
+      window.addEventListener('error', (event) => explain(event.message || 'Erreur JavaScript'));
+      window.addEventListener('unhandledrejection', (event) => explain(event.reason?.message || event.reason || 'Erreur de chargement'));
+      setTimeout(() => {
+        const panel = document.getElementById('loading');
+        if (panel && !panel.classList.contains('done') && !panel.dataset.error) {
+          explain('Le jeu ne répond pas après 25 secondes. Recharge la page ; vérifie aussi que WebGL est activé dans ton navigateur.');
+        }
+      }, 25000);
+    })();
+  </script>
   <script src="/socket.io/socket.io.js"></script>
   <script type="module" src="/tycoon/main.js"></script>
 </body>
