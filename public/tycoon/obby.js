@@ -94,7 +94,7 @@ export function createObby(scene) {
     const ring = new THREE.Mesh(new THREE.TorusGeometry(0.64, 0.045, 8, 24), mats.white);
     ring.rotation.x = Math.PI / 2; g.add(ring);
     root.add(g);
-    return { group: g, collected: false, value: 1500 };
+    return { group: g, baseY: g.position.y, phase: i * 1.7, collected: false, value: 1500 };
   });
 
   // Décor du sommet : colonnes, trophée et halo.
@@ -128,7 +128,7 @@ export function createObby(scene) {
     }
     spinner.rotation.y = time * 2.7;
     for (const p of platforms) if (p.orb) p.orb.rotation.y += dt * 1.3;
-    for (const c of crystals) { c.group.rotation.y += dt * 1.6; c.group.position.y += Math.sin(time * 2.2 + c.value) * 0.0015; }
+    for (const c of crystals) { c.group.rotation.y += dt * 1.6; c.group.position.y = c.baseY + Math.sin(time * 2.2 + c.phase) * 0.18; }
     trophy.rotation.y += dt * 0.65;
     halo.rotation.z += dt * 0.45;
   }
