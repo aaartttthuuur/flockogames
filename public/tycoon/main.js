@@ -753,7 +753,7 @@ $('leaveBtn').addEventListener('click', () => { lobby.leave(); room.online = fal
 function cleanName(n) { return String(n || '').replace(/[\u0000-\u001f<>&"'`\\]/g, '').trim().slice(0, 16); }
 function setName(n) { n = cleanName(n); if (n.length < 2) { toast('Pseudo trop court (2 caractères minimum).'); return false; } S.name = n; mark(); save(); pushScore(true); if (player.g) buildPlayer(); renderRoom(); return true; }
 $('nameSave').addEventListener('click', () => { if (setName($('nameInput').value)) { toast('Pseudo enregistré ✓'); sendPlot(true); } });
-$('obbyTeleport').addEventListener('click', () => { beginParkourRun(true); setDrawer(false); });
+
 let accessKey = ''; try { accessKey = localStorage.getItem(ACCESS_KEY) || ''; } catch { /* ignore */ }
 let accountReturnToName = false;
 function updateAccountUI() {
@@ -854,7 +854,8 @@ $('gateForm').addEventListener('submit', async (e) => {
   accessKey = r.key; try { localStorage.setItem(ACCESS_KEY, accessKey); } catch { /* ignore */ }
   $('gateModal').hidden = true; sfx.fanfare();
   const restored = await restoreAccount();
-  if (restored) showNameModal(); else openAccountModal(true);
+  if (restored) { buildPlayer(); refreshAll(); renderUpgrades(); renderQuests(); renderColl(); renderPacks(); showNameModal(); }
+  else openAccountModal(true);
 });
 function start(mode, code) {
   if (!accessKey) { showGate('Entre le code pour jouer.'); return; }
