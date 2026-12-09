@@ -988,31 +988,51 @@ function completeParkourRun() {
 function updateParkour(dt, time, previousY) {
   if (!obby) return;
   obby.update(dt, time, player);
-  if (!parkourRun.active && player.grounded && Math.hypot(player.x - obby.start.x, player.z - obby.start.z) < 4.4) beginParkourRun();
+  if (!parkourRun.active && player.grounded &&
+      Math.hypot(player.x - obby.start.x, player.z - obby.start.z) < 4.4) {
+    beginParkourRun();
+  }
 
   // Quitter le bord d'une plateforme fait tomber le joueur, même sans saut.
   if (player.grounded && player.y > 0.02) {
-    const support = obby.platforms.some(p =>
+    const support = obby.platforms.some((p) =>
       Math.abs(player.x - p.group.position.x) < p.w * 0.5 - 0.22 &&
       Math.abs(player.z - p.group.position.z) < p.d * 0.5 - 0.22 &&
       Math.abs(player.y - p.topY) < 0.16
     );
-    if (!support) { player.grounded = false; player.vy = 0; }
+    if (!support) {
+      player.grounded = false;
+      player.vy = 0;
+    }
   }
   if (!parkourRun.active) return;
+
   parkourRun.fallLock = Math.max(0, parkourRun.fallLock - dt);
 
+  // Les cristaux sont des bonus optionnels, distincts de la récompense d'arrivée.
   const shardCash = obby.collect(player.x, player.y, player.z);
-  if (shardCash > 0) { addCash(shardCash); mark(); toast('💎 Cristal du ciel : +
+  if (shardCash > 0) {
+    addCash(shardCash);
+    mark();
+    toast('💎 Cristal du ciel : +$' + D.fmt(shardCash));
+  }
+
+  const landed = obby.landing(player.x, player.z, previousY, player.y, player.vy);
   if (landed) {
-    player.y = landed.topY; player.vy = 0; player.grounded = true;
+    player.y = landed.topY;
+    player.vy = 0;
+    player.grounded = true;
     if (landed.checkpoint && landed.index > parkourRun.checkpoint) {
-      parkourRun.checkpoint = landed.index; S.parkourCheckpoint = landed.index; mark(); save();
+      parkourRun.checkpoint = landed.index;
+      S.parkourCheckpoint = landed.index;
+      mark();
+      save();
       toast('💚 CHECKPOINT ' + (landed.index + 1) + ' sauvegardé');
     }
     if (landed.finish) completeParkourRun();
     return;
   }
+
   if (parkourRun.fallLock <= 0 && obby.hazardHit(player.x, player.y, player.z)) {
     respawnParkour('💥 Barre rotative ! Retour au dernier checkpoint.');
     return;
