@@ -192,3 +192,51 @@ test('échange : le serveur refuse les offres sur des pets équipés ou non poss
   assert.match(cancelA.message, /annulé/);
   assert.match(cancelB.message, /annulé/);
 });
+
+
+test('échange : un instantané client ne peut pas remplacer les pets verrouillés', async (t) => {
+  const runtime = await infectionReady;
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const url = 'http://127.0.0.1:' + server.address().port + '/tycoon';
+  const sockets = [];
+  t.after(() => {
+    sockets.forEach((socket) => socket.close());
+    for (const room of rooms.values()) room.destroy();
+    runtime.close(); io.close(); server.close();
+  });
+  const mk = () => {
+    const socket = connect(url, { transports: ['websocket'], forceNew: true });
+    sockets.push(socket);
+    return socket;
+  };
+  const a = mk(), b = mk();
+  a.emit('join', { key: KEY, name: 'Alice', mode: 'auto', plot: { st: [0], inv: [1, 2] } });
+  const ja = await once(a, 'joined');
+  b.emit('join', { key: KEY, name: 'Bob', mode: 'auto', plot: { inv: [0, 0, 0, 1] } });
+  const jb = await once(b, 'joined');
+  assert.equal(ja.code, jb.code);
+
+  const incoming = once(b, 'tradeRequest');
+  a.emit('tradeRequest', { target: b.id });
+  const request = await incoming;
+  const startedA = once(a, 'tradeStarted'), startedB = once(b, 'tradeStarted');
+  b.emit('tradeRespond', { requestId: request.requestId, accept: true });
+  const [tradeA, tradeB] = await Promise.all([startedA, startedB]);
+
+  const plotUpdate = once(b, 'pl');
+  a.emit('plot', { name: 'Alice', plot: { st: [], inv: [0, 0, 999, 999] } });
+  const publicPlot = await plotUpdate;
+  assert.equal(publicPlot.plot.inv[1], 2);
+  assert.equal(publicPlot.plot.st[0], 0);
+
+  const updateA = once(a, 'tradeUpdated'), updateB = once(b, 'tradeUpdated');
+  a.emit('tradeOffer', {
+    tradeId: tradeA.tradeId,
+    items: [{ id: 1, qty: 2 }],
+    plot: { st: [], inv: [0, 0, 999, 999] },
+  });
+  const [offerA, offerB] = await Promise.all([updateA, updateB]);
+  assert.deepEqual(offerA.mine, [{ id: 1, qty: 2 }]);
+  assert.deepEqual(offerB.theirs, [{ id: 1, qty: 2 }]);
+  assert.equal(tradeB.tradeId, tradeA.tradeId);
+});
