@@ -1,0 +1,191 @@
+import * as THREE from 'three';
+
+const CRYSTAL_POS = [
+  [-14, 22], [-7, 28], [0, 34], [7, 40],
+  [14, 46], [14, 28], [-14, 40], [0, 46],
+];
+const CHECKPOINT_POS = [[-14, 22], [-7, 28], [0, 34], [7, 40], [14, 46]];
+const PARCEL_POS = [[-12, 23], [12, 23], [-12, 42], [12, 42]];
+
+function box(parent, size, pos, material, cast = true) {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), material);
+  mesh.position.set(...pos); mesh.castShadow = cast; mesh.receiveShadow = true; parent.add(mesh);
+  return mesh;
+}
+function makeArch(parent, x, z, material, label = false) {
+  const g = new THREE.Group(); g.position.set(x, 0, z); parent.add(g);
+  box(g, [0.28, 4.1, 0.32], [-1.4, 2.05, 0], material);
+  box(g, [0.28, 4.1, 0.32], [1.4, 2.05, 0], material);
+  box(g, [3.05, 0.3, 0.36], [0, 4.0, 0], material);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(1.05, 0.07, 8, 28), material);
+  ring.position.set(0, 2.25, 0.22); g.add(ring);
+  if (label) {
+    const light = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 10), material);
+    light.position.set(0, 4.5, 0); g.add(light);
+  }
+  return g;
+}
+
+/* Six mini-jeux 3D partagent une arène, sans dépendance au navigateur ou au stockage local. */
+export function createMiniGames(scene) {
+  const root = new THREE.Group(); root.name = 'Flocko Mini-Games'; scene.add(root);
+  const mats = {
+    floor: new THREE.MeshStandardMaterial({ color: 0x243449, metalness: 0.25, roughness: 0.72 }),
+    edge: new THREE.MeshStandardMaterial({ color: 0xffc83a, metalness: 0.7, roughness: 0.24, emissive: 0x604000, emissiveIntensity: 0.3 }),
+    blue: new THREE.MeshStandardMaterial({ color: 0x59d3ff, metalness: 0.55, roughness: 0.2, emissive: 0x087aa4, emissiveIntensity: 0.45 }),
+    pink: new THREE.MeshStandardMaterial({ color: 0xff8ad1, metalness: 0.5, roughness: 0.25, emissive: 0x7d1a52, emissiveIntensity: 0.4 }),
+    green: new THREE.MeshStandardMaterial({ color: 0x64ffb7, metalness: 0.45, roughness: 0.2, emissive: 0x0b7048, emissiveIntensity: 0.4 }),
+    red: new THREE.MeshStandardMaterial({ color: 0xff4b57, metalness: 0.3, roughness: 0.22, emissive: 0x980b1c, emissiveIntensity: 0.8 }),
+    gold: new THREE.MeshStandardMaterial({ color: 0xffd75a, metalness: 0.78, roughness: 0.18, emissive: 0x805600, emissiveIntensity: 0.55 }),
+    parcel: new THREE.MeshStandardMaterial({ color: 0xc98b50, roughness: 0.68 }),
+    white: new THREE.MeshStandardMaterial({ color: 0xf6f7ff, roughness: 0.45 }),
+  };
+  const groups = {};
+  for (const id of ['crystal-rush', 'checkpoint-race', 'red-light', 'delivery-dash', 'meteor-dodge']) {
+    groups[id] = new THREE.Group(); groups[id].visible = false; root.add(groups[id]);
+  }
+
+  // CRYSTAL RUSH — cristaux flottants répartis sur une piste en zigzag.
+  const crystalItems = CRYSTAL_POS.map(([x, z], i) => {
+    const g = new THREE.Group(); g.position.set(x, 1.15, z); groups['crystal-rush'].add(g);
+    const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.52, 1), i % 2 ? mats.pink : mats.blue);
+    gem.castShadow = true; g.add(gem);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.78, 0.045, 8, 28), mats.white);
+    ring.rotation.x = Math.PI / 2; g.add(ring);
+    return { group: g, collected: false, phase: i * 0.8 };
+  });
+  const crystalFloor = box(groups['crystal-rush'], [34, 0.18, 34], [0, -0.18, 34], mats.floor, false);
+  const crystalStripe = box(groups['crystal-rush'], [2, 0.04, 30], [0, -0.07, 34], mats.edge, false);
+
+  // CHECKPOINT RACE — cinq arches visibles à travers l'arène.
+  const checkpointItems = CHECKPOINT_POS.map(([x, z], i) => makeArch(groups['checkpoint-race'], x, z, i === 4 ? mats.gold : mats.blue, true));
+  box(groups['checkpoint-race'], [33, 0.16, 33], [0, -0.18, 34], mats.floor, false);
+
+  // DELIVERY DASH — colis à ramasser, puis dépôt central.
+  const parcels = PARCEL_POS.map(([x, z], i) => {
+    const g = new THREE.Group(); g.position.set(x, 0.25, z); groups['delivery-dash'].add(g);
+    const body = box(g, [0.9, 0.72, 0.8], [0, 0.45, 0], mats.parcel);
+    box(g, [0.96, 0.1, 0.86], [0, 0.84, 0], mats.gold);
+    box(g, [0.13, 0.76, 0.86], [0, 0.45, 0], mats.edge);
+    const glow = new THREE.Mesh(new THREE.TorusGeometry(0.85, 0.055, 8, 24), mats.gold);
+    glow.rotation.x = Math.PI / 2; glow.position.y = 0.1; g.add(glow);
+    return { group: g, visible: true, phase: i * 1.4 };
+  });
+  const depot = new THREE.Group(); depot.position.set(0, 0, 48); groups['delivery-dash'].add(depot);
+  box(depot, [5.4, 0.35, 4.4], [0, 0.18, 0], mats.green);
+  box(depot, [0.35, 3.2, 0.35], [-2.4, 1.7, -1.9], mats.white);
+  box(depot, [0.35, 3.2, 0.35], [2.4, 1.7, -1.9], mats.white);
+  box(depot, [5.1, 0.35, 0.35], [0, 3.2, -1.9], mats.gold);
+  const depotRing = new THREE.Mesh(new THREE.TorusGeometry(2.5, 0.09, 8, 32), mats.green);
+  depotRing.rotation.x = Math.PI / 2; depotRing.position.y = 0.42; depot.add(depotRing);
+
+  // RED LIGHT / GREEN LIGHT — piste rectiligne et feu lisible.
+  const redGroup = groups['red-light'];
+  box(redGroup, [8, 0.18, 33], [0, -0.18, 34], mats.floor, false);
+  for (let z = 20; z < 50; z += 3) box(redGroup, [0.16, 0.04, 1.2], [0, -0.06, z], mats.white, false);
+  const redStart = makeArch(redGroup, 0, 19, mats.green, true);
+  const redFinish = makeArch(redGroup, 0, 49, mats.gold, true);
+  const signal = new THREE.Group(); signal.position.set(4.5, 0, 20); redGroup.add(signal);
+  box(signal, [0.3, 5.2, 0.3], [0, 2.6, 0], mats.dark || mats.floor);
+  const lamps = [
+    new THREE.Mesh(new THREE.SphereGeometry(0.38, 16, 12), mats.red),
+    new THREE.Mesh(new THREE.SphereGeometry(0.38, 16, 12), mats.gold),
+    new THREE.Mesh(new THREE.SphereGeometry(0.38, 16, 12), mats.green),
+  ];
+  lamps.forEach((lamp, i) => { lamp.position.set(0, 4.5 - i * 1.1, 0.25); signal.add(lamp); });
+
+  // METEOR DODGE — zone ouverte et grosses météorites avec ombre d'impact.
+  const meteorGroup = groups['meteor-dodge'];
+  box(meteorGroup, [30, 0.22, 30], [0, -0.2, 35], mats.floor, false);
+  const meteorItems = [
+    [-10, 25], [-3, 29], [8, 30], [12, 38], [2, 43], [-9, 42],
+  ].map(([x, z], i) => {
+    const g = new THREE.Group(); g.position.set(x, 0, z); meteorGroup.add(g);
+    const shadow = new THREE.Mesh(new THREE.CircleGeometry(1.8, 24), new THREE.MeshBasicMaterial({ color: 0xff334f, transparent: true, opacity: 0.28, side: THREE.DoubleSide }));
+    shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.02; g.add(shadow);
+    const meteor = new THREE.Mesh(new THREE.IcosahedronGeometry(1.05, 1), mats.red);
+    meteor.position.y = 12; meteor.castShadow = true; g.add(meteor);
+    const flames = new THREE.Mesh(new THREE.ConeGeometry(0.55, 1.4, 10), mats.gold);
+    flames.position.set(0, 12.9, -0.35); flames.rotation.x = Math.PI; g.add(flames);
+    return { group: g, meteor, flames, shadow, phase: i * 1.18, impact: false };
+  });
+  const safe = new THREE.Mesh(new THREE.TorusGeometry(2.2, 0.09, 8, 32), mats.green);
+  safe.rotation.x = Math.PI / 2; safe.position.set(0, 0.13, 47); meteorGroup.add(safe);
+
+  function setActive(mode) {
+    for (const [id, group] of Object.entries(groups)) group.visible = id === mode;
+    reset();
+  }
+  function reset() {
+    crystalItems.forEach((c) => { c.collected = false; c.group.visible = true; });
+    parcels.forEach((p) => { p.visible = true; p.group.visible = true; });
+    meteorItems.forEach((m) => { m.impact = false; });
+  }
+  function update(dt, time, phase = 'green') {
+    for (const c of crystalItems) if (groups['crystal-rush'].visible && !c.collected) {
+      c.group.rotation.y += dt * 1.6;
+      c.group.position.y = 1.15 + Math.sin(time * 2.1 + c.phase) * 0.18;
+    }
+    for (const g of checkpointItems) if (groups['checkpoint-race'].visible) {
+      g.rotation.y = Math.sin(time * 0.7) * 0.08;
+    }
+    if (groups['delivery-dash'].visible) {
+      for (const p of parcels) if (p.visible) p.group.rotation.y = Math.sin(time * 1.7 + p.phase) * 0.1;
+      depotRing.rotation.z += dt * 0.55;
+    }
+    if (groups['red-light'].visible) {
+      lamps[0].material = phase === 'red' ? mats.red : mats.dark || mats.floor;
+      lamps[2].material = phase === 'green' ? mats.green : mats.dark || mats.floor;
+    }
+    if (groups['meteor-dodge'].visible) {
+      meteorItems.forEach((m) => {
+        const cycle = (time + m.phase) % 7.5;
+        m.impact = cycle > 5.5 && cycle < 6.15;
+        const fall = Math.max(0, Math.min(1, (cycle - 0.8) / 4.9));
+        m.meteor.position.y = cycle < 0.8 ? 12 : 12 - 12 * fall;
+        m.flames.position.y = m.meteor.position.y + 0.9;
+        m.shadow.material.opacity = m.impact ? 0.58 : 0.2;
+      });
+    }
+  }
+  function startPosition(mode) {
+    if (mode === 'sky-run') return { x: -41, y: 0.25, z: -10 };
+    if (mode === 'crystal-rush') return { x: -17, y: 0, z: 20 };
+    if (mode === 'checkpoint-race') return { x: -17, y: 0, z: 20 };
+    if (mode === 'red-light') return { x: 0, y: 0, z: 17 };
+    if (mode === 'delivery-dash') return { x: -12, y: 0, z: 20 };
+    if (mode === 'meteor-dodge') return { x: 0, y: 0, z: 23 };
+    return { x: 0, y: 0, z: 0 };
+  }
+  function collectCrystal(x, z) {
+    const index = crystalItems.findIndex((c) => !c.collected && Math.hypot(x - c.group.position.x, z - c.group.position.z) < 1.55);
+    if (index < 0) return -1;
+    crystalItems[index].collected = true; crystalItems[index].group.visible = false;
+    return index;
+  }
+  function touchCheckpoint(x, z, nextIndex) {
+    const p = CHECKPOINT_POS[nextIndex];
+    if (!p || Math.hypot(x - p[0], z - p[1]) > 1.9) return -1;
+    return nextIndex;
+  }
+  function collectParcel(x, z) {
+    const index = parcels.findIndex((p) => p.visible && Math.hypot(x - p.group.position.x, z - p.group.position.z) < 1.8);
+    if (index < 0) return -1;
+    parcels[index].visible = false; parcels[index].group.visible = false;
+    return index;
+  }
+  function resetParcels() { parcels.forEach((p) => { p.visible = true; p.group.visible = true; }); }
+  function atDepot(x, z) { return Math.hypot(x, z - 48) < 3.1; }
+  function atRedFinish(x, z) { return Math.hypot(x, z - 49) < 2.4; }
+  function meteorHit(x, z) {
+    return meteorItems.some((m) => m.impact && Math.hypot(x - m.group.position.x, z - m.group.position.z) < 1.7);
+  }
+  function deactivate() {
+    for (const group of Object.values(groups)) group.visible = false;
+  }
+  return {
+    activate: setActive, deactivate, update, reset,
+    startPosition, collectCrystal, touchCheckpoint, collectParcel, resetParcels,
+    atDepot, atRedFinish, meteorHit,
+  };
+}
