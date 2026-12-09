@@ -186,6 +186,11 @@ test('échange : le serveur refuse les offres sur des pets équipés ou non poss
   a.emit('tradeOffer', { tradeId: tradeA.tradeId, items: [{ id: 1, qty: 2 }] });
   assert.match(await missingError, /Offre invalide/);
 
+  const tooManyError = once(a, 'tradeError');
+  a.emit('tradeOffer', { tradeId: tradeA.tradeId, items: [{ id: 1, qty: 21 }] });
+  assert.match(await tooManyError, /Offre invalide/);
+
+
   const cancelledA = once(a, 'tradeCancelled'), cancelledB = once(b, 'tradeCancelled');
   b.emit('tradeCancel', { tradeId: tradeB.tradeId });
   const [cancelA, cancelB] = await Promise.all([cancelledA, cancelledB]);

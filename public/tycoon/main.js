@@ -397,7 +397,11 @@ function setTradeAmount(id,qty) {
   if(!activeTrade||tradeMineConfirmed) return;
   const available=Math.max(0,S.inv[id]-D.placedCount(S,id));
   const amount=Math.max(0,Math.min(available,qty));
-  tradeMine=tradeMine.filter(x=>x.id!==id);
+  const otherItems=tradeMine.filter(x=>x.id!==id);
+  const otherTotal=otherItems.reduce((sum,x)=>sum+x.qty,0);
+  if(amount+otherTotal>20){toast('Maximum 20 compagnons par offre.');return;}
+  if(amount>0&&!tradeMine.some(x=>x.id===id)&&otherItems.length>=8){toast('Maximum 8 espèces différentes par offre.');return;}
+  tradeMine=otherItems;
   if(amount) tradeMine.push({id,qty:amount});
   tradeMine=compactOffer(tradeMine);
   tradeMineConfirmed=false; lobby.tradeOffer(activeTrade.id,tradeMine); renderTrades();
