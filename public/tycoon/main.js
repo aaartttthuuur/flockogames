@@ -935,6 +935,7 @@ addEventListener('resize', resize);
     SD = null;
     console.warn('Modèle du soldat indisponible : Flocko 3D sera utilisé pour les avatars.', e);
   }
+  try {
   applyQuality(Q.pref === 'low' ? 'low' : 'high'); resize();
   try { portrait = makePortrait(renderer, A); } catch (e) { console.warn('portrait', e); portrait = A.collage; }
   // Les effets de fabrication sont désormais portés par les lignes 3D et les caisses bonus.
@@ -957,4 +958,10 @@ addEventListener('resize', resize);
   $('loading').classList.add('done'); setTimeout(() => $('loading').remove(), 600);
   last = performance.now(); requestAnimationFrame(frame);
   if (location.search.includes('debug')) window.__t = { get S() { return S; }, D, player, cam, remotes, room, get lignes() { return localStations; }, pads, give(n) { addCash(n); refreshAll(); }, tp(x, z) { player.x = x; player.z = z; }, interact, openTab, setDrawer, buyUpgrade, buyPack, refreshAll, doRebirth, scene, camera, spawnBonusCrate, XF: () => XF, start, lobby, emote, Q, applyQuality };
+  } catch (e) {
+    console.error('Erreur pendant le démarrage de Flocko Factory :', e);
+    const loadingText = $('loading')?.querySelector('p');
+    if (loadingText) loadingText.textContent = 'Erreur au démarrage : ' + (e?.message || 'erreur inconnue') + '. Recharge la page.';
+    $('loading')?.classList.add('failed');
+  }
 }());
