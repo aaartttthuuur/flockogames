@@ -2,12 +2,12 @@
   'use strict';
   const path = location.pathname;
   const isInfection = /^\/infection\/?(?:index\.html)?$/.test(path);
-  const isFoot = /^\/infection\/foot\/?(?:index\.html)?$/.test(path);
+  const isRagdoll = /^\/ragdoll-flocko\/?(?:index\.html)?$/.test(path);
   // commandes tactiles seulement sur téléphone / tablette : un PC à écran tactile (avec souris ou pavé tactile) joue à la souris
   const phone = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
   const touchOnly = matchMedia('(pointer:coarse)').matches && !matchMedia('(any-pointer:fine)').matches;
   const mobile = phone || touchOnly || (navigator.maxTouchPoints > 0 && innerWidth < 800 && !matchMedia('(any-pointer:fine)').matches);
-  if (!isInfection || !mobile) return;   // Ragdoll Foot (/infection/foot/) gère lui-même le tactile
+  if (!isInfection && !isRagdoll || !mobile) return;
 
   document.documentElement.classList.add('flocko-touch');
   const toggle = document.createElement('button');
@@ -52,7 +52,7 @@
     element.addEventListener('contextmenu',e=>e.preventDefault());
   }
 
-  if (isFoot) {
+  if (isRagdoll) {
     const dpad=document.createElement('div');dpad.className='mobile-dpad';
     [['up','↑','ArrowUp'],['left','←','ArrowLeft'],['down','↓','ArrowDown'],['right','→','ArrowRight']].forEach(([dir,label,code])=>{
       const b=document.createElement('button');b.type='button';b.dataset.dir=dir;b.textContent=label;dpad.appendChild(b);bindHold(b,code);

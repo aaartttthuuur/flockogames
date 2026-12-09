@@ -6,10 +6,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { WebSocketServer } from 'ws';
-import { RagHub } from '../public/infection/infection-runtime/server/ragfoot.js';
+import { RagHub } from '../public/ragdoll-flocko-runtime/server/ragfoot.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const RUNTIME = path.join(ROOT, 'public', 'infection', 'infection-runtime');
+const RUNTIME = path.join(ROOT, 'public', 'ragdoll-flocko-runtime');
 const PORT = Number(process.env.PORT) || 3000;
 
 // Le processus hôte force les snapshots à 60 Hz.
@@ -18,11 +18,14 @@ process.env.FOOT_LOW_LATENCY = '1';
 const app = express();
 const server = http.createServer(app);
 app.disable('x-powered-by');
-app.get('/', (_req, res) => res.redirect(302, '/infection/foot/'));
+app.get('/', (_req, res) => res.redirect(302, '/ragdoll-flocko/'));
 app.get('/infection', (_req, res) => res.redirect(301, '/infection/'));
 app.get('/health', (_req, res) => res.json({ ok: true, mode: 'local-foot-host' }));
-app.use('/infection/shared', express.static(path.join(RUNTIME, 'shared'), { maxAge: '1h', etag: true }));
-app.use('/infection', express.static(path.join(RUNTIME, 'public'), { maxAge: '1h', etag: true }));
+app.use('/ragdoll-flocko/shared', express.static(path.join(RUNTIME, 'shared'), { maxAge: '1h', etag: true }));
+app.use('/ragdoll-flocko/vendor', express.static(path.join(ROOT, 'node_modules', 'three', 'build'), { maxAge: '1d', etag: true }));
+app.use('/ragdoll-flocko/jsm', express.static(path.join(ROOT, 'node_modules', 'three', 'examples', 'jsm'), { maxAge: '1d', etag: true }));
+app.use('/ragdoll-flocko', express.static(path.join(RUNTIME, 'public'), { maxAge: '1h', etag: true }));
+app.use(express.static(path.join(ROOT, 'public'), { maxAge: '1h', etag: true }));
 app.use((_req, res) => res.status(404).type('text').send('Introuvable'));
 
 const foot = new RagHub();
@@ -39,7 +42,7 @@ server.on('upgrade', (req, socket, head) => {
   let pathname;
   try { pathname = new URL(req.url, 'http://localhost').pathname; }
   catch { socket.destroy(); return; }
-  if (pathname !== '/infection/foot-ws') { socket.destroy(); return; }
+  if (pathname !== '/ragdoll-flocko-ws') { socket.destroy(); return; }
   wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req));
 });
 
@@ -67,11 +70,11 @@ server.listen(PORT, '0.0.0.0', () => {
   for (const interfaces of Object.values(os.networkInterfaces())) {
     for (const info of interfaces || []) {
       if (info.family === 'IPv4' && !info.internal) {
-        urls.add('http://' + info.address + ':' + PORT + '/infection/foot/');
+        urls.add('http://' + info.address + ':' + PORT + '/ragdoll-flocko/');
       }
     }
   }
-  process.stdout.write('\nFLOCKO FOOT — HÉBERGEMENT LOCAL\n');
+  process.stdout.write('\nRAGDOLL FLOCKO — HÉBERGEMENT LOCAL\n');
   process.stdout.write('Snapshots serveur : 60 Hz · TCP_NODELAY activé\n');
   process.stdout.write('Ouvre localhost sur ce PC ; partage une adresse LAN aux autres joueurs :\n');
   for (const url of urls) process.stdout.write('  ' + url + '\n');

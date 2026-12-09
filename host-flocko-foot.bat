@@ -1,6 +1,6 @@
 @echo off
 chcp 65001 >nul
-title Flocko Foot - Hôte local
+title Ragdoll Flocko - Hôte local
 cd /d "%~dp0"
 where node >nul 2>nul
 if errorlevel 1 (
@@ -26,5 +26,5 @@ if not exist node_modules\ws (
     exit /b 1
   )
 )
-call npm run host:foot:local
+call npm run host:ragdoll-flocko:local
 pause

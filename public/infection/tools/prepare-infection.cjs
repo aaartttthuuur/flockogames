@@ -36,12 +36,60 @@ try {
 } finally {
   fs.rmSync(archivePath, { force: true });
 }
+// Déplacer Ragdoll Flocko dans son propre runtime avant de valider le runtime Infection.
+const ragdollTarget = path.resolve(root, '..', 'ragdoll-flocko-runtime');
+const ragdollPublic = path.join(ragdollTarget, 'public');
+fs.rmSync(ragdollTarget, { recursive: true, force: true });
+fs.mkdirSync(path.join(ragdollTarget, 'server'), { recursive: true });
+fs.mkdirSync(path.join(ragdollTarget, 'shared'), { recursive: true });
+fs.mkdirSync(ragdollPublic, { recursive: true });
+fs.copyFileSync(path.join(targetDir, 'package.json'), path.join(ragdollTarget, 'package.json'));
+fs.copyFileSync(path.join(targetDir, 'server', 'ragfoot.js'), path.join(ragdollTarget, 'server', 'ragfoot.js'));
+fs.copyFileSync(path.join(targetDir, 'shared', 'ragfoot.js'), path.join(ragdollTarget, 'shared', 'ragfoot.js'));
+const oldFootPublic = path.join(targetDir, 'public', 'foot');
+if (!fs.existsSync(path.join(oldFootPublic, 'index.html'))) throw new Error('Ragdoll Flocko absent de l’archive source.');
+fs.cpSync(oldFootPublic, ragdollPublic, { recursive: true });
+
+// Réécrire les imports partagés dans le nouvel espace d'URL.
+for (const name of ['rf.js', 'body.js', 'stadium.js']) {
+  const file = path.join(ragdollPublic, name);
+  if (!fs.existsSync(file)) continue;
+  let source = fs.readFileSync(file, 'utf8');
+  source = source.replaceAll('../shared/ragfoot.js', '/ragdoll-flocko/shared/ragfoot.js');
+  source = source.replaceAll('RAGDOLL FOOT', 'RAGDOLL FLOCKO').replaceAll('Ragdoll Foot', 'Ragdoll Flocko');
+  if (name === 'rf.js') {
+    const wsLine = source.split(String.fromCharCode(10)).find((line) => line.includes('function wsUrl()'));
+    if (!wsLine) throw new Error('Fonction WebSocket introuvable dans rf.js.');
+    source = source.replace(wsLine,
+      "function wsUrl() { return (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ragdoll-flocko-ws'; }");
+    if (!source.includes('/ragdoll-flocko-ws')) throw new Error('Impossible de réécrire le WebSocket Ragdoll Flocko.');
+  }
+  fs.writeFileSync(file, source);
+}
+
+// Le HTML autonome charge ses ressources depuis /ragdoll-flocko/.
+const ragIndex = path.join(ragdollPublic, 'index.html');
+let ragHtml = fs.readFileSync(ragIndex, 'utf8');
+ragHtml = ragHtml.replace('../vendor/three.module.js', '/ragdoll-flocko/vendor/three.module.js');
+ragHtml = ragHtml.replace('../jsm/', '/ragdoll-flocko/jsm/');
+ragHtml = ragHtml.replace('"../shared/ragfoot.js": "../shared/ragfoot.js?v=14"',
+  '"/ragdoll-flocko/shared/ragfoot.js": "/ragdoll-flocko/shared/ragfoot.js?v=15"');
+ragHtml = ragHtml.replaceAll('RAGDOLL FOOT', 'RAGDOLL FLOCKO').replaceAll('Ragdoll Foot', 'Ragdoll Flocko');
+if (!ragHtml.includes('/mobile.css')) ragHtml = ragHtml.replace('</head>', '<link rel="stylesheet" href="/mobile.css?v=1"></head>');
+if (!ragHtml.includes('/mobile-pointerlock.js')) ragHtml = ragHtml.replace('</head>', '<script src="/mobile-pointerlock.js?v=1"></script></head>');
+if (!ragHtml.includes('/mobile-ux.js')) ragHtml = ragHtml.replace('</body>', '<script src="/mobile-ux.js?v=1" defer></script></body>');
+if (!ragHtml.includes('/ragdoll-flocko/vendor/three.module.js')) throw new Error('Import map Three.js Ragdoll Flocko non migrée.');
+fs.writeFileSync(ragIndex, ragHtml);
+
+// Retirer les anciens fichiers du runtime Infection après leur déplacement.
+fs.rmSync(oldFootPublic, { recursive: true, force: true });
+fs.rmSync(path.join(targetDir, 'server', 'ragfoot.js'), { force: true });
+fs.rmSync(path.join(targetDir, 'shared', 'ragfoot.js'), { force: true });
+
 for (const required of [
   'package.json',
   'server/lobby.js',
-  'server/ragfoot.js',
   'public/index.html',
-  'public/foot/index.html',
   'public/models/CREDITS.txt',
   'shared/constants.js'
 ]) {
@@ -72,4 +120,4 @@ if (manifest.type !== 'module') throw new Error('Le runtime Infection doit conse
 const patchScript = path.resolve(root, '../..', 'tools', 'patch-foot-runtime.cjs');
 execFileSync(process.execPath, [patchScript, targetDir], { stdio: 'inherit' });
 
-console.log(`Infection Survival et Ragdoll Foot préparés (${chunks.length} blocs vérifiés).`);
+console.log(`Infection Survival et Ragdoll Flocko séparés et préparés (${chunks.length} blocs vérifiés).`);

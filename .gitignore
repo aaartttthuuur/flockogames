@@ -8,6 +8,7 @@ node_modules/
 
 # Runtime output and generated assets
 public/infection/infection-runtime/
+public/ragdoll-flocko-runtime/
 coverage/
 *.log
 *.tmp

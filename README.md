@@ -1,6 +1,6 @@
 # FlockoGames
 
-Plateforme multijeux réunissant FlockoJack (Blackjack et Texas Hold'em), Flocko Bourse, Infection Survival et Ragdoll Foot.
+Plateforme multijeux réunissant FlockoJack (Blackjack et Texas Hold'em), Flocko Bourse, Infection Survival et Ragdoll Flocko.
 
 ## Déploiement unique
 - URL : https://flockogames.onrender.com
@@ -33,7 +33,7 @@ Ouvrir http://localhost:3000.
 Le moteur de jeu conserve les salons en mémoire : ils sont réinitialisés lors d'un redémarrage. Les données boursières et les journaux de transactions restent dans PostgreSQL.
 
 
-## Hôte local Flocko Foot
+## Hôte local Ragdoll Flocko
 
 Sur Windows, lance `host-flocko-foot.bat` à la racine du dépôt. Ouvre sur le PC hôte l'une des adresses LAN affichées (pas `localhost`) puis partage le lien du salon aux joueurs du même réseau. En ligne de commande : `npm run host:foot:local`. Les détails et limites réseau sont dans [HOST-LOCAL-FLOCKO-FOOT.md](HOST-LOCAL-FLOCKO-FOOT.md).
 
@@ -42,7 +42,7 @@ Le mode local sort les parties du serveur Render, force les snapshots à 60 Hz e
 
 ## Routes
 - `/infection/` : Infection Survival / Spike.
-- `/infection/foot/` : Ragdoll Foot, football 3D multijoueur avec ragdolls.
+- `/ragdoll-flocko/` : Ragdoll Flocko, football 3D multijoueur avec ragdolls.
 - `/toilettes/` : Toilettes Flocko, jeu solo délirant (caca, perso 3D à câliner, boutique d'améliorations).
 
 ## Structure du dépôt
@@ -50,7 +50,18 @@ Le mode local sort les parties du serveur Render, force les snapshots à 60 Hz e
 - `public/assets/` : illustrations et fonds animés.
 - `public/jack/` : interface et client FlockoJack, dont son thème.
 - `public/bourse/` : interface Flocko Bourse.
-- `public/infection/` : intégration FPS et Ragdoll Foot.
+- `public/infection/` : intégration FPS et Ragdoll Flocko.
 - `lib/` : logique des salons et moteurs de jeu.
 - `tools/` : scripts de préparation et d’hébergement local.
 - `test/` : tests du serveur et des moteurs.
+
+
+## Ragdoll Flocko séparé d'Infection
+
+Le jeu de football est préparé dans un runtime distinct de celui d'Infection Survival. Au démarrage, `prepare-infection.cjs` extrait l'archive source historique, déplace les fichiers du football vers `public/ragdoll-flocko-runtime/`, adapte ses imports et son WebSocket, puis supprime les fichiers football du runtime Infection.
+
+- Route : `/ragdoll-flocko/`
+- WebSocket : `/ragdoll-flocko-ws`
+- Ancienne route : `/infection/foot/` redirigée vers le nouveau chemin.
+
+Le modèle de gardien Meshy riggé est conservé séparément dans l'archive de travail locale. Il n'est pas encore chargé par le client du jeu : le gardien procédural existant reste utilisé en jeu.
