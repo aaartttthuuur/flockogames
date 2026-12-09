@@ -105,8 +105,8 @@ scene.add(new THREE.HemisphereLight(0xdcecff, 0x9a8470, 1.1));
 const sun = new THREE.DirectionalLight(0xfff0d2, 2.4);
 sun.position.set(2.6, 4.2, 3.2);
 sun.castShadow = true;
-sun.shadow.mapSize.set(1024, 1024);
-Object.assign(sun.shadow.camera, { left: -3, right: 3, top: 3, bottom: -1, near: 0.5, far: 12 });
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -5, right: 5, top: 5, bottom: -3, near: 0.5, far: 14 });
 sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02;
 scene.add(sun, sun.target);
 const warm = new THREE.PointLight(0xffc27a, 9, 7, 1.6);
@@ -298,6 +298,59 @@ const bowlPoops = [];            // cacas dans la cuvette (file d'attente)
 let flyPoops = [];               // cacas en chute
 let lockUntil = 0, autoT = 0, lastPet = -9, time = 0, bubbleT = 0;
 const look = { x: 0, y: 0 };
+
+/* ---------------- mode balade (F) : à 4 pattes, 3e personne ---------------- */
+const HOME = { pos: rig.position.clone(), h: rig.rotation.y };
+const BOUNDS = { x0: -2.05, x1: 4.6, z0: -0.5, z1: 4.3 };
+const OBST = [{ x: 0, z: -0.2, r: 0.62 }, { x: 2.5, z: -0.45, r: 0.32 }];   // toilettes, plante
+const fw = { on: false, back: false, h: HOME.h, camYaw: 0, speed: 0, phase: 0, keys: new Set(), stick: null, drag: null };
+const camPos = new THREE.Vector3(), camAim = new THREE.Vector3(), _ct = new THREE.Vector3(), _ca = new THREE.Vector3();
+let camInit = false;
+const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+const approachA = (cur, tgt, k, dt) => cur + wrapA(tgt - cur) * (1 - Math.exp(-k * dt));
+const behindYaw = (h) => Math.atan2(-Math.sin(h) * FRONT, -Math.cos(h) * FRONT);
+function setFree(on) {
+  if (on === fw.on) return;
+  fw.on = on; fw.keys.clear(); fw.stick = null; fw.drag = null;
+  if (on) {
+    fw.back = false; fw.h = rig.rotation.y; fw.camYaw = behindYaw(fw.h);
+    const top = bowlPoops[0]; if (top) top.scale.setScalar(top.userData.size);
+    ch.state = 'idle'; ch.t = 0; ch.bites = 0; ch._first = false;
+    endStroke(); say('🐾', 1);
+  } else fw.back = true;   // il rentre tout seul à sa place
+  $('freeBtn').setAttribute('aria-pressed', String(on));
+  $('hint').textContent = on ? '🐾 ZQSD / flèches (ou glisse le doigt) · Maj pour courir · F pour revenir' : '✋ Caresse-le avec ton doigt ou ta souris · F pour te balader';
+}
+function moveFree(dt) {
+  let ix = 0, iz = 0; const k = fw.keys;
+  if (k.has('KeyW') || k.has('ArrowUp')) iz += 1;
+  if (k.has('KeyS') || k.has('ArrowDown')) iz -= 1;
+  if (k.has('KeyD') || k.has('ArrowRight')) ix += 1;
+  if (k.has('KeyA') || k.has('ArrowLeft')) ix -= 1;
+  if (fw.stick) { ix += fw.stick.dx; iz -= fw.stick.dy; }
+  const mag = Math.min(1, Math.hypot(ix, iz));
+  const run = k.has('ShiftLeft') || k.has('ShiftRight') || (fw.stick && Math.hypot(fw.stick.dx, fw.stick.dy) > 0.95);
+  fw.speed = approach(fw.speed, mag * (run ? 2.3 : 1.25), 8, dt);
+  if (mag > 0.05) {
+    const sy = Math.sin(fw.camYaw), cy = Math.cos(fw.camYaw);
+    const mx = -sy * iz + cy * ix, mz = -cy * iz - sy * ix;
+    fw.h = approachA(fw.h, Math.atan2(mx * FRONT, mz * FRONT), 10, dt);
+    if (!fw.drag) fw.camYaw = approachA(fw.camYaw, behindYaw(fw.h), 1.3 * mag, dt);
+  }
+  const p = rig.position;
+  p.x += Math.sin(fw.h) * FRONT * fw.speed * dt; p.z += Math.cos(fw.h) * FRONT * fw.speed * dt;
+  p.x = clamp(p.x, BOUNDS.x0, BOUNDS.x1); p.z = clamp(p.z, BOUNDS.z0, BOUNDS.z1);
+  for (const o of OBST) { const dx = p.x - o.x, dz = p.z - o.z, d = Math.hypot(dx, dz); if (d < o.r) { const s2 = o.r / (d || 1e-4); p.x = o.x + dx * s2; p.z = o.z + dz * s2; } }
+  rig.rotation.y = fw.h;
+  fw.phase += dt * fw.speed * 7;
+}
+function returnHome(dt) {
+  const p = rig.position;
+  p.x = approach(p.x, HOME.pos.x, 5, dt); p.z = approach(p.z, HOME.pos.z, 5, dt);
+  fw.h = approachA(fw.h, HOME.h, 6, dt); rig.rotation.y = fw.h;
+  fw.phase += dt * 6;
+  if (Math.hypot(p.x - HOME.pos.x, p.z - HOME.pos.z) < 0.02 && Math.abs(wrapA(fw.h - HOME.h)) < 0.02) { p.copy(HOME.pos); rig.rotation.y = HOME.h; fw.back = false; }
+}
 const eatTime = () => Math.max(0.38, 1.5 * Math.pow(0.82, S.up.fork));
 const joyMult = () => 1 + S.joy / 50;   // continu : x1 à 0, x3 à 100
 
@@ -366,6 +419,11 @@ function toast(t) { const el = $('toast'); el.textContent = t; el.hidden = false
 let stroking = false, lastPtr = null, accum = 0;
 function onPointer(e) {
   if (!charMesh) return;
+  if (fw.on) {
+    if (fw.stick && e.pointerId === fw.stick.id) { fw.stick.dx = clamp((e.clientX - fw.stick.x) / 60, -1, 1); fw.stick.dy = clamp((e.clientY - fw.stick.y) / 60, -1, 1); }
+    else if (fw.drag && e.pointerId === fw.drag.id) { fw.camYaw -= (e.clientX - fw.drag.x) * 0.006; fw.drag.x = e.clientX; }
+    return;
+  }
   const x = e.clientX, y = e.clientY;
   look.x = (x / innerWidth) * 2 - 1; look.y = (y / innerHeight) * 2 - 1;
   const tag = pickChar(x, y);
@@ -385,10 +443,19 @@ function onPointer(e) {
 }
 canvas.addEventListener('pointermove', onPointer);
 canvas.addEventListener('pointerdown', (e) => {
-  ac(); lastPtr = { x: e.clientX, y: e.clientY }; onPointer(e);
+  ac();
+  if (fw.on) {
+    canvas.setPointerCapture?.(e.pointerId);
+    if (e.pointerType === 'mouse') fw.drag = { id: e.pointerId, x: e.clientX };
+    else fw.stick = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0 };
+    return;
+  }
+  lastPtr = { x: e.clientX, y: e.clientY }; onPointer(e);
   const tag = pickChar(e.clientX, e.clientY);
   if (tag === 'head') { ch.squash = 1; S.joy = clamp(S.joy + 2, 0, 100); dirty = true; sfx.happy(); say(['😊', '🥰', '😆'][Math.floor(Math.random() * 3)], 1); floatText('boop !', 'coin', e.clientX, e.clientY - 20); }
 });
+const endFree = (e) => { if (fw.stick?.id === e.pointerId) fw.stick = null; if (fw.drag?.id === e.pointerId) fw.drag = null; };
+for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(ev, endFree);
 const endStroke = () => { stroking = false; lastPtr = null; canvas.classList.remove('stroking'); };
 canvas.addEventListener('pointerup', endStroke); canvas.addEventListener('pointerleave', endStroke); canvas.addEventListener('pointercancel', endStroke);
 
@@ -403,8 +470,15 @@ function holdEnd() {
 }
 pooBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); pooBtn.setPointerCapture?.(e.pointerId); holdStart(); });
 pooBtn.addEventListener('pointerup', holdEnd); pooBtn.addEventListener('pointercancel', holdEnd); pooBtn.addEventListener('lostpointercapture', holdEnd);
-addEventListener('keydown', (e) => { if (e.code === 'Space' && !e.repeat) { e.preventDefault(); holdStart(); } });
-addEventListener('keyup', (e) => { if (e.code === 'Space') { e.preventDefault(); holdEnd(); } });
+addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.code === 'Space' && !e.repeat) { e.preventDefault(); holdStart(); }
+  else if (e.code === 'KeyF' && !e.repeat) { e.preventDefault(); ac(); setFree(!fw.on); }
+  else if (fw.on) { fw.keys.add(e.code); if (e.code.startsWith('Arrow')) e.preventDefault(); }
+});
+addEventListener('keyup', (e) => { if (e.code === 'Space') { e.preventDefault(); holdEnd(); } fw.keys.delete(e.code); });
+$('freeBtn').addEventListener('click', () => { ac(); setFree(!fw.on); $('freeBtn').blur(); });
+addEventListener('blur', () => { fw.keys.clear(); fw.stick = null; fw.drag = null; });
 addEventListener('blur', () => { if (holding) { holding = false; pooBtn.classList.remove('held'); chargeEl.classList.remove('on'); } });
 
 /* ---------------- boutique ---------------- */
@@ -473,7 +547,9 @@ function frame() {
 
   // machine à états du perso
   ch.t += dt;
-  if (ch.state === 'idle') {
+  if (fw.on) moveFree(dt); else if (fw.back) returnHome(dt);
+  if (fw.on || fw.back) { /* en balade : il ne mange pas */ }
+  else if (ch.state === 'idle') {
     if (bowlPoops.length) { ch.state = 'lunge'; ch.t = 0; ch.bites = 0; }
   } else if (ch.state === 'lunge') {
     if (ch.t > 0.32) { ch.state = 'eat'; ch.t = 0; ch.bites = 0; }
@@ -495,11 +571,15 @@ function frame() {
   let tb = 0.06 + idleSway, tn = 0, tc = 0, ty = clamp(look.x * 0.75 * FRONT, -0.75, 0.75) * (look.x < 0 ? 0.4 : 1), kb = 9;
   if (eating) { tb = 1.4 * FRONT; tn = 0.7 * FRONT + (ch.state === 'eat' ? Math.sin(ch.t * 24) * 0.1 * FRONT : 0); tc = 0.44; ty = 0; kb = 14; }
   else if (ch.state === 'gulp') { tb = 1.3 * FRONT; tn = -0.25 * FRONT; tc = 0.44; ty = 0; kb = 20; }
+  if (fw.on || fw.back) {   // à 4 pattes : buste penché, jambes pliées, tête relevée
+    const g = Math.min(1, fw.speed / 1.2) + (fw.back ? 0.6 : 0);
+    tb = (1.35 + Math.sin(fw.phase * 2) * 0.05 * g) * FRONT; tn = (-0.85 + Math.sin(fw.phase * 2 + 1) * 0.06 * g) * FRONT; tc = 0.52; ty = 0; kb = 10;
+  }
   ch.bend = approach(ch.bend, tb, kb, dt); ch.neck = approach(ch.neck, tn, 16, dt); ch.crouch = approach(ch.crouch, tc, 10, dt); ch.yaw = approach(ch.yaw, ty, 6, dt);
   // balancement de bonheur
   ch.wig = approach(ch.wig, 0, 2.2, dt);
   const happy = S.joy > 70 ? (S.joy - 70) / 30 : 0;
-  ch.tilt = Math.sin(time * 11) * ch.wig * 0.1 + Math.sin(time * 3) * happy * 0.03;
+  ch.tilt = Math.sin(time * 11) * ch.wig * 0.1 + Math.sin(time * 3) * happy * 0.03 + ((fw.on || fw.back) ? Math.sin(fw.phase) * 0.07 * Math.min(1, fw.speed + (fw.back ? 0.6 : 0)) : 0);
   ch.squash = approach(ch.squash, 0, 5, dt);
   U.uBend.value = ch.bend; U.uNeck.value = ch.neck; U.uYaw.value = ch.yaw; U.uCrouch.value = ch.crouch;
   U.uTilt.value = ch.tilt; U.uSquash.value = ch.squash * Math.sin(ch.squash * 9) * 0.9 + Math.sin(time * 1.7) * 0.05;
@@ -516,8 +596,18 @@ function frame() {
 
   // caméra : léger mouvement + tremblement
   shake = Math.max(0, shake - dt * 2);
-  camera.position.set(camBase.x + look.x * 0.18 + (Math.random() - 0.5) * shake * 0.06, camBase.y - look.y * 0.08 + (Math.random() - 0.5) * shake * 0.06, camBase.z);
-  camera.lookAt(camLook);
+  if (fw.on) {
+    const p = rig.position, d = 2.3;
+    _ct.set(p.x + Math.sin(fw.camYaw) * d, 1.35, p.z + Math.cos(fw.camYaw) * d);
+    _ct.x = Math.max(_ct.x, -2.25); _ct.z = Math.max(_ct.z, -0.7);   // pas derrière les murs
+    _ca.set(p.x, 0.62, p.z);
+  } else { _ct.set(camBase.x + look.x * 0.18, camBase.y - look.y * 0.08, camBase.z); _ca.copy(camLook); }
+  if (!camInit) { camInit = true; camPos.copy(_ct); camAim.copy(_ca); }
+  const kc = fw.on ? 7 : 4;
+  camPos.x = approach(camPos.x, _ct.x, kc, dt); camPos.y = approach(camPos.y, _ct.y, kc, dt); camPos.z = approach(camPos.z, _ct.z, kc, dt);
+  camAim.x = approach(camAim.x, _ca.x, kc + 3, dt); camAim.y = approach(camAim.y, _ca.y, kc + 3, dt); camAim.z = approach(camAim.z, _ca.z, kc + 3, dt);
+  camera.position.set(camPos.x + (Math.random() - 0.5) * shake * 0.06, camPos.y + (Math.random() - 0.5) * shake * 0.06, camPos.z);
+  camera.lookAt(camAim);
   toilet.position.x = (Math.random() - 0.5) * shake * 0.01;
 
   updateProxies();
@@ -556,4 +646,4 @@ setGoldToilet(!!S.up.skin);
 buildShop(); updateHud(true);
 requestAnimationFrame(frame);
 
-if (location.search.includes('debug')) window.__g = { S, U, ch, rig, camera, pooped, say, bowlPoops, spawnPoop, setShop, set(o) { Object.assign(ch, o); } };
+if (location.search.includes('debug')) window.__g = { fw, setFree, S, U, ch, rig, camera, pooped, say, bowlPoops, spawnPoop, setShop, set(o) { Object.assign(ch, o); } };

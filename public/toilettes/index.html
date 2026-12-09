@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/toilettes/style.css?v=2">
+  <link rel="stylesheet" href="/toilettes/style.css?v=3">
   <script type="importmap">
     {
       "imports": {
@@ -32,6 +32,7 @@
       </div>
       <div class="tools">
         <button id="muteBtn" class="icon-btn" type="button" aria-label="Couper le son" title="Son">🔊</button>
+        <button id="freeBtn" class="icon-btn" type="button" aria-label="Se balader à 4 pattes (touche F)" aria-pressed="false" title="Balade (F)">🐾</button>
         <button id="shopBtn" class="icon-btn" type="button" aria-label="Ouvrir la boutique" aria-expanded="false" title="Boutique">🛒</button>
       </div>
     </header>
@@ -53,13 +54,13 @@
     <div id="toast" class="toast" role="status" hidden></div>
 
     <footer class="bottom">
-      <p id="hint" class="hint">✋ Caresse-le avec ton doigt ou ta souris</p>
+      <p id="hint" class="hint">✋ Caresse-le avec ton doigt ou ta souris · F pour te balader</p>
       <div class="charge" aria-hidden="true"><i id="chargeFill"></i><b class="z1"></b><b class="z2"></b></div>
       <button id="pooBtn" class="poo" type="button">💩 Faire caca<small>clic ou ESPACE · maintiens pour pousser plus fort (pas trop !)</small></button>
     </footer>
   </div>
 
   <div id="loading" class="loading"><div class="spin">💩</div><p>Chargement du perso…</p></div>
-  <script type="module" src="/toilettes/game.js?v=2"></script>
+  <script type="module" src="/toilettes/game.js?v=3"></script>
 </body>
 </html>
