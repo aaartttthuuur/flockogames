@@ -6,7 +6,8 @@ import * as D from './data.js';
 /* Une base (« plot ») : terrain, clôture, lignes de production, capsules, quai d’expédition et statue de renaissance.
    Les mêmes éléments servent à notre base et à celle des autres joueurs. */
 
-export const PX = 14.5, PZ = 11, SZ = -8, SX = (k) => -12.6 + k * 3.6;
+export const PX = 14.5, PZ = 11, SZ = -8, SX = (k) => -12.6 + (k % 8) * 3.6;
+export const FLOOR2_Y = 4.55;
 export const RING = 60;                                                  // rayon du cercle des bases autour de la place centrale
 export const FRONT = new THREE.Vector3(-0.9, 0, 0.435).normalize();
 export const FACE_YAW = Math.atan2(FRONT.x, FRONT.z);
@@ -61,6 +62,25 @@ export function plotShell(parent, portrait) {
   const poles = new THREE.InstancedMesh(R.boxGeo, R.pole, flagX.length), flags = new THREE.InstancedMesh(R.flagGeo, mat('flag' + (portrait ? portrait.uuid : ''), () => new THREE.MeshBasicMaterial({ map: portrait || null, color: portrait ? 0xffffff : 0xff7aa8, side: THREE.DoubleSide, fog: true })), flagX.length);
   flagX.forEach((x, i) => { m4.compose(ps.set(x, 1.9, -PZ - 0.3), q, sc.set(0.09, 3.8, 0.09)); poles.setMatrixAt(i, m4); m4.compose(ps.set(x, 3.3, -PZ - 0.25), q, sc.set(1, 1, 1)); flags.setMatrixAt(i, m4); });
   g.add(poles, flags);
+
+  // Mezzanine : un vrai deuxième niveau de production, masqué jusqu'au déblocage de la ligne 9.
+  const floor2 = new THREE.Group(); floor2.name = 'Etage 2'; floor2.visible = false;
+  const deckMat = new THREE.MeshStandardMaterial({ color: 0x43566a, metalness: 0.56, roughness: 0.42 });
+  const railMat = new THREE.MeshStandardMaterial({ color: 0xffc83a, metalness: 0.68, roughness: 0.26, emissive: 0x654300, emissiveIntensity: 0.18 });
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(28.2, 0.42, 16.2), deckMat);
+  deck.position.set(0, FLOOR2_Y - 0.21, -3.0); deck.castShadow = deck.receiveShadow = true; floor2.add(deck);
+  for (const x of [-12.8, 0, 12.8]) for (const z of [-9.7, -3.0, 3.7]) {
+    const support = new THREE.Mesh(new THREE.BoxGeometry(0.42, FLOOR2_Y - 0.25, 0.42), deckMat);
+    support.position.set(x, (FLOOR2_Y - 0.25) / 2, z); support.castShadow = true; floor2.add(support);
+  }
+  const rail = (w, h, d, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), railMat); m.position.set(x,y,z); m.castShadow = true; floor2.add(m); };
+  rail(28.2,0.16,0.18,0,FLOOR2_Y+0.95,-11.0); rail(0.18,0.16,16.2,-14.0,FLOOR2_Y+0.95,-3.0); rail(0.18,0.16,16.2,14.0,FLOOR2_Y+0.95,-3.0);
+  rail(28.2,0.16,0.18,0,FLOOR2_Y+0.95,5.0);
+  for (const x of [-14,14]) for (const z of [-11,5]) rail(0.18,1.9,0.18,x,FLOOR2_Y+0.86,z);
+  // Escalier industriel décoratif reliant visuellement les deux niveaux.
+  const stairs = new THREE.Group(); stairs.position.set(10.2,0,5.0); floor2.add(stairs);
+  for(let i=0;i<8;i++){const step=new THREE.Mesh(new THREE.BoxGeometry(2.4,0.18,0.8),deckMat);step.position.set(0,0.28+i*0.52,-i*0.78);stairs.add(step);}
+  g.add(floor2); g.userData.floor2 = floor2;
   return g;
 }
 
@@ -69,7 +89,7 @@ const ghostMat = () => new THREE.MeshStandardMaterial({ color: 0x9aa8b8, transpa
 export class Station {
   constructor(A, parent, k, { shadow = true } = {}) {
     this.A = A; this.k = k; this.shadow = shadow; this.v = -3; this.worker = null; this.progress = 0;
-    this.g = new THREE.Group(); this.g.position.set(SX(k), 0, SZ); parent.add(this.g);
+    this.g = new THREE.Group(); this.level = k >= 8 ? 1 : 0; this.g.position.set(SX(k), this.level ? FLOOR2_Y : 0, SZ); parent.add(this.g);
     const metal = new THREE.MeshStandardMaterial({ color: 0x35485d, metalness: 0.72, roughness: 0.32 });
     const dark = new THREE.MeshStandardMaterial({ color: 0x182634, metalness: 0.48, roughness: 0.4 });
     const beltMat = new THREE.MeshStandardMaterial({ color: 0x273b4d, roughness: 0.78 });
@@ -186,6 +206,7 @@ export class RemotePlot {
   apply(name, p) {
     this.name = name; this.data = p;
     this.stations.forEach((st, k) => st.setVariant(p.st[k] >= 0 && p.st[k] < D.NV ? p.st[k] : -1));
+    if (this.base.userData.floor2) this.base.userData.floor2.visible = Array.isArray(p.st) && p.st.slice(8).some(v => v !== -2);
     D.PACKS.forEach((pk, i) => setMachineLabel(this.machines[i], pk, true));
     setLabel(this.reg.label, 'Quai', 'Expédition', '#ffd54a');
     setLabel(this.sign, `${name}${p.r ? ' ⭐' + p.r : ''}`, `${p.c || 0}/${D.NV} pets · $${D.fmt(p.e)}`, '#b6ffb0');
