@@ -89,13 +89,17 @@ export class Station {
     box(new THREE.BoxGeometry(0.16,0.72,1.3), dark, [1.25,1.3,0], [1,1,1]);
     box(new THREE.BoxGeometry(0.72,0.48,0.08), dark, [0.48,1.46,-0.73], [1,1,1]);
     this.lamp = new THREE.Mesh(new THREE.SphereGeometry(0.13,14,10), new THREE.MeshStandardMaterial({ color:0x9aa8b8, emissive:0x152330, emissiveIntensity:0.3 }));
-    this.lamp.position.set(1.18,1.55,-0.69); this.g.add(this.lamp);
-    this.crate = new THREE.Group(); this.crate.position.set(1.38,1.1,0.23); this.g.add(this.crate);
+    this.lamp.position.set(1.18,1.7,-0.69); this.g.add(this.lamp);
+    this.displayPad = new THREE.Mesh(new THREE.CylinderGeometry(0.72,0.8,0.16,24), new THREE.MeshStandardMaterial({ color:0xffc83a, metalness:0.72, roughness:0.28, emissive:0x5d3b00, emissiveIntensity:0.28 }));
+    this.displayPad.position.set(-0.66,1.04,0.72); this.displayPad.castShadow = true; this.g.add(this.displayPad);
+    this.displayRing = new THREE.Mesh(new THREE.TorusGeometry(0.68,0.045,8,32), new THREE.MeshStandardMaterial({ color:0xffffff, metalness:0.65, roughness:0.2, emissive:0xffffff, emissiveIntensity:0.2 }));
+    this.displayRing.rotation.x = Math.PI/2; this.displayRing.position.set(-0.66,1.14,0.72); this.g.add(this.displayRing);
+    this.crate = new THREE.Group(); this.crate.position.set(1.35,1.02,-0.28); this.g.add(this.crate);
     const crateMat = new THREE.MeshStandardMaterial({ color:0xc58a4d, roughness:0.75 });
     box(new THREE.BoxGeometry(0.66,0.52,0.62), crateMat, [0,0,0], [1,1,1], this.crate);
     box(new THREE.BoxGeometry(0.7,0.08,0.66), gold, [0,0.3,0], [1,1,1], this.crate);
     this.ghost = new THREE.Mesh(new THREE.BoxGeometry(0.9,0.62,0.9), ghostMat());
-    this.ghost.position.set(0,1.28,0.15); this.ghost.castShadow = false; this.g.add(this.ghost);
+    this.ghost.position.set(-0.66,1.28,0.72); this.ghost.castShadow = false; this.g.add(this.ghost);
     this.label = makeLabel(2.4,1.05); this.label.position.set(0,2.7,-0.3); this.g.add(this.label);
     this.g.userData.rollers = this.rollers;
   }
@@ -107,9 +111,12 @@ export class Station {
     this.ghost.visible = !active;
     this.lamp.material.color.set(active ? D.RARITIES[D.VARIANTS[v].rar].color : 0x9aa8b8);
     this.lamp.material.emissive.set(active ? D.RARITIES[D.VARIANTS[v].rar].color : 0x152330);
+    this.displayPad.material.color.set(active ? D.RARITIES[D.VARIANTS[v].rar].color : 0x62758a);
+    this.displayPad.material.emissive.set(active ? D.RARITIES[D.VARIANTS[v].rar].color : 0x182634);
+    this.displayRing.material.color.set(active ? D.RARITIES[D.VARIANTS[v].rar].color : 0x9aa8b8);
     if (active) {
-      this.worker = makeFlockoPet(this.A,v,{scale:0.58,shadow:this.shadow});
-      this.worker.group.position.set(-0.88,0,0.44); this.worker.group.rotation.y = -0.25; this.g.add(this.worker.group);
+      this.worker = makeFlockoPet(this.A,v,{scale:0.78,shadow:this.shadow});
+      this.worker.group.position.set(-0.66,1.06,0.72); this.worker.group.rotation.y = -0.25; this.g.add(this.worker.group);
       setLabel(this.label, D.VARIANTS[v].name, 'Ligne ' + (this.k+1), D.RARITIES[D.VARIANTS[v].rar].color);
     } else {
       setLabel(this.label, 'Ligne ' + (this.k+1), 'À équiper', '#c5d0dc');
@@ -118,7 +125,8 @@ export class Station {
   update(dt,t,progress=0) {
     this.progress = Math.max(0,Math.min(1,progress));
     for (const r of this.rollers) r.rotation.x += dt * (2 + this.progress * 10);
-    this.crate.position.y = 1.1 + Math.sin(t*3 + this.k)*0.035 + this.progress*0.18;
+    this.crate.position.y = 1.02 + Math.sin(t*3 + this.k)*0.035 + this.progress*0.18;
+    this.displayRing.rotation.z += dt * (0.25 + this.progress * 1.2);
     this.crate.rotation.y = Math.sin(t*2 + this.k)*0.08;
     this.lamp.material.emissiveIntensity = 0.22 + this.progress*1.25;
     if (this.worker) this.worker.update(dt,t,{move:0.08 + this.progress*0.3,wiggle:0.25 + this.progress*0.4});
@@ -147,7 +155,7 @@ export function setMachineLabel(m, pack, can) {
 }
 
 /* ---------- caisse et statue de renaissance ---------- */
-export const REG = { x: 11.5, z: 6.2 }, REB = { x: 11.5, z: 0.5 };
+export const REG = { x: 11.5, z: 7.5 }, REB = { x: 11.5, z: -0.8 };
 export function registerVisual(parent) {
   const g = new THREE.Group(); g.position.set(REG.x, 0, REG.z); parent.add(g);
   const body = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.3, 1.4), new THREE.MeshStandardMaterial({ color: 0x3a8dde, roughness: 0.4 })); body.position.y = 0.65; body.castShadow = body.receiveShadow = true; g.add(body);
