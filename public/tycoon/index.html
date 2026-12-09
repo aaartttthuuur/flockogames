@@ -40,6 +40,7 @@
         <button type="button" role="tab" data-tab="coll" aria-selected="false">🧸 Collection</button>
         <button type="button" role="tab" data-tab="up" aria-selected="false">🛒</button>
         <button type="button" role="tab" data-tab="quests" aria-selected="false">📜</button>
+        <button type="button" role="tab" data-tab="trade" aria-selected="false">🔁 Échanges</button>
         <button type="button" role="tab" data-tab="room" aria-selected="false">👥</button>
         <button type="button" role="tab" data-tab="board" aria-selected="false">🏆</button>
         <button type="button" role="tab" data-tab="opts" aria-selected="false">⚙️</button>
@@ -49,6 +50,19 @@
       <section data-pane="coll" hidden><p id="collInfo" class="me"></p><button id="autoEquip" class="btn" type="button">🚽 Placer mes meilleurs Flockos</button><div id="collGrid" class="coll"></div><p class="note">Un doublon rapporte de l’argent si tu le vends. Chaque variante différente ajoute +4 % de gains. Marche sur un distributeur de ta base pour ouvrir un pack.</p></section>
       <section data-pane="up" hidden><ul id="upList" class="list"></ul></section>
       <section data-pane="quests" hidden><ul id="questList" class="list"></ul><p class="note">Terminer une quête rapporte une belle somme et en lance une nouvelle.</p></section>
+      <section data-pane="trade" hidden>
+        <p id="tradeInfo" class="me"></p>
+        <ol id="tradePlayers" class="board"></ol>
+        <div id="tradePanel" hidden>
+          <p id="tradePartnerTitle" class="me"></p>
+          <p id="tradeMine" class="trade-offer">Ton offre : Aucun pet proposé</p>
+          <p id="tradeTheirs" class="trade-offer">Son offre : Aucun pet proposé</p>
+          <p id="tradeStatus" class="note"></p>
+          <div id="tradeInventory" class="trade-grid"></div>
+          <button id="tradeConfirm" class="btn" type="button">Confirmer mon offre</button>
+          <button id="tradeCancel" class="btn danger" type="button">Annuler l’échange</button>
+        </div>
+      </section>
       <section data-pane="room" hidden>
         <p id="roomInfo" class="me"></p>
         <ol id="roomList" class="board"></ol>
@@ -117,6 +131,16 @@
       <button id="goSolo" class="btn ghost" type="button">🧍 Jouer solo</button>
       <p id="modalErr" class="err" role="alert"></p>
     </form>
+  </div>
+
+  <div id="tradeInviteModal" class="modal" hidden>
+    <div class="card">
+      <div class="emoji">🤝</div>
+      <h1>Demande d’échange</h1>
+      <p id="tradeInviteText">Un joueur veut échanger des pets avec toi.</p>
+      <button id="tradeAccept" class="btn" type="button">Accepter</button>
+      <button id="tradeDecline" class="btn alt" type="button">Refuser</button>
+    </div>
   </div>
 
   <div id="loading" class="loading"><div class="spin">📦</div><p>Construction de l’usine…</p></div>
