@@ -15,9 +15,28 @@ const EMOTES = ['😂', '💩', '❤️', '👋', '🎉', '🤢', '😎', '🔥'
 /* ============ état et sauvegarde ============ */
 let S;
 try { S = D.loadState(JSON.parse(localStorage.getItem(SAVE_KEY) || 'null')); } catch { S = D.freshState(); }
+let accountUser = null, cloudSaving = false, cloudSaveQueued = false;
 let dirty = false;
 const mark = () => { dirty = true; };
-function save() { S.lastSeen = Date.now(); try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch { /* stockage indisponible */ } dirty = false; }
+async function syncAccountSave() {
+  if (!accountUser) return;
+  if (cloudSaving) { cloudSaveQueued = true; return; }
+  cloudSaving = true;
+  try { await Account.save(S); }
+  catch (error) {
+    console.warn('Sauvegarde du compte indisponible :', error);
+    if (/Connecte-toi|401/i.test(error.message || '')) { accountUser = null; updateAccountUI(); }
+  } finally {
+    cloudSaving = false;
+    if (cloudSaveQueued) { cloudSaveQueued = false; syncAccountSave(); }
+  }
+}
+function save() {
+  S.lastSeen = Date.now();
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch { /* stockage indisponible */ }
+  dirty = false;
+  if (accountUser) syncAccountSave();
+}
 setInterval(() => { if (dirty) save(); }, 3000);
 addEventListener('pagehide', save);
 document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
