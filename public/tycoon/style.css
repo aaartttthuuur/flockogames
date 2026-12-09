@@ -177,3 +177,13 @@ html,body{margin:0;height:100%;overflow:hidden;background:#87c9ee;color:var(--cr
   .run-controls button{padding:7px 10px}
   .mini-notice{top:124px;font-size:.76rem}
 }
+
+
+.mini-board{list-style:none;padding:0;margin:10px 0 0;display:grid;gap:6px}
+.mini-board:empty{display:none}
+.mini-board li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.09);font-size:.82rem}
+.mini-board li.me{border-color:rgba(255,213,74,.5);background:rgba(255,213,74,.1)}
+.mini-board .mini-rank{min-width:24px;font-weight:900;color:#ffd75a}
+.mini-board .mini-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:750}
+.mini-board .mini-score{font-variant-numeric:tabular-nums;font-weight:850;color:#c9f3ff}
+.mini-board .eliminated{color:#ff9b9b}
