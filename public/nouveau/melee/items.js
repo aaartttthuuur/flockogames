@@ -6,13 +6,14 @@ import { collide } from './body.js';
 
 // L : longueur poignée → bout ; grip : longueur du manche (zone de prise) ; mT / mG : masse au bout / à la poignée (kg)
 // edge : tranchant (0..1) à partir de « blade » (fraction de la longueur) ; blunt : contondant ; point : estoc ; swing : masse
-// effective d'un coup ; wrist : force du poignet (raideur du ressort qui oriente l'arme) ; shape : dessin
+// effective d'un coup ; wrist : force du poignet (raideur du ressort qui oriente l'arme) ; wedge : demi-ouverture (rad) de l'entaille
+// que laisse la lame (épaisseur du fil) ; shape : dessin
 export const ITEMS = {
-  sword: { name: 'Épée', L: 0.98, grip: 0.2, mT: 0.6, mG: 0.7, edge: 1, blade: 0.22, blunt: 0.15, point: 0.8, swing: 1.4, wrist: 0.16, two: true, shape: 'sword' },
-  machete: { name: 'Machette', L: 0.62, grip: 0.15, mT: 0.4, mG: 0.3, edge: 0.95, blade: 0.25, blunt: 0.15, point: 0.3, swing: 0.95, wrist: 0.2, shape: 'machete' },
-  knife: { name: 'Couteau', L: 0.3, grip: 0.12, mT: 0.1, mG: 0.15, edge: 0.55, blade: 0.4, blunt: 0.05, point: 1, swing: 0.4, wrist: 0.3, shape: 'knife' },
-  cleaver: { name: 'Couperet', L: 0.33, grip: 0.13, mT: 0.45, mG: 0.15, edge: 0.85, blade: 0.4, blunt: 0.3, point: 0.1, swing: 0.85, wrist: 0.24, shape: 'cleaver' },
-  axe: { name: 'Hache', L: 0.82, grip: 0.5, mT: 1.6, mG: 0.6, edge: 1, blade: 0.85, blunt: 0.4, point: 0, swing: 2.4, wrist: 0.09, two: true, shape: 'axe' },
+  sword: { name: 'Épée', L: 0.98, grip: 0.2, mT: 0.6, mG: 0.7, edge: 1, blade: 0.22, blunt: 0.15, point: 0.8, swing: 1.4, wrist: 0.16, two: true, shape: 'sword', wedge: 0.09 },
+  machete: { name: 'Machette', L: 0.62, grip: 0.15, mT: 0.4, mG: 0.3, edge: 0.95, blade: 0.25, blunt: 0.15, point: 0.3, swing: 0.95, wrist: 0.2, shape: 'machete', wedge: 0.12 },
+  knife: { name: 'Couteau', L: 0.3, grip: 0.12, mT: 0.1, mG: 0.15, edge: 0.55, blade: 0.4, blunt: 0.05, point: 1, swing: 0.4, wrist: 0.3, shape: 'knife', wedge: 0.07 },
+  cleaver: { name: 'Couperet', L: 0.33, grip: 0.13, mT: 0.45, mG: 0.15, edge: 0.85, blade: 0.4, blunt: 0.3, point: 0.1, swing: 0.85, wrist: 0.24, shape: 'cleaver', wedge: 0.16 },
+  axe: { name: 'Hache', L: 0.82, grip: 0.5, mT: 1.6, mG: 0.6, edge: 1, blade: 0.85, blunt: 0.4, point: 0, swing: 2.4, wrist: 0.09, two: true, shape: 'axe', wedge: 0.22 },
   staff: { name: 'Bâton', L: 1.45, grip: 0.6, mT: 0.5, mG: 0.6, edge: 0, blade: 1, blunt: 0.8, point: 0.2, swing: 1.1, wrist: 0.12, two: true, shape: 'staff' },
   club: { name: 'Massue', L: 0.78, grip: 0.3, mT: 1.3, mG: 0.4, edge: 0, blade: 1, blunt: 1, point: 0, swing: 1.9, wrist: 0.1, two: true, shape: 'club' },
   bat: { name: 'Batte', L: 0.84, grip: 0.3, mT: 0.6, mG: 0.35, edge: 0, blade: 1, blunt: 1, point: 0, swing: 1.3, wrist: 0.14, two: true, shape: 'bat' },
@@ -20,7 +21,7 @@ export const ITEMS = {
   pan: { name: 'Poêle', L: 0.46, grip: 0.2, mT: 1.0, mG: 0.25, edge: 0, blade: 1, blunt: 1, point: 0, swing: 1.3, wrist: 0.14, shape: 'pan' },
   // objets du décor (improvisés)
   bottle: { name: 'Bouteille', L: 0.3, grip: 0.12, mT: 0.5, mG: 0.2, edge: 0, blade: 1, blunt: 0.6, point: 0, swing: 0.6, wrist: 0.25, shape: 'bottle', breaks: 'broken' },
-  broken: { name: 'Bouteille cassée', L: 0.24, grip: 0.12, mT: 0.15, mG: 0.2, edge: 0.45, blade: 0.5, blunt: 0.1, point: 0.9, swing: 0.4, wrist: 0.3, shape: 'broken' },
+  broken: { name: 'Bouteille cassée', L: 0.24, grip: 0.12, mT: 0.15, mG: 0.2, edge: 0.45, blade: 0.5, blunt: 0.1, point: 0.9, swing: 0.4, wrist: 0.3, shape: 'broken', wedge: 0.14 },
   chair: { name: 'Chaise', L: 0.85, grip: 0.12, mT: 2.4, mG: 0.6, edge: 0, blade: 0.5, blunt: 1, point: 0, swing: 2.4, wrist: 0.07, two: true, shape: 'chair', prop: true },
   stool: { name: 'Tabouret', L: 0.6, grip: 0.12, mT: 1.5, mG: 0.4, edge: 0, blade: 0.6, blunt: 1, point: 0, swing: 1.6, wrist: 0.09, shape: 'stool', prop: true },
   plank: { name: 'Planche', L: 1.2, grip: 0.4, mT: 0.9, mG: 0.6, edge: 0, blade: 1, blunt: 0.8, point: 0, swing: 1.3, wrist: 0.11, two: true, shape: 'plank', prop: true },

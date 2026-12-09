@@ -3,7 +3,7 @@
 // vraiment le corps, une grosse frappe coupe les muscles (chute en ragdoll complet), puis il se relève si ses jambes le portent.
 // Couper un membre au point d'impact : l'os est raccourci jusqu'à la coupe (moignon) et tout ce qui est au-delà devient un
 // morceau indépendant (son propre corps physique, avec collisions), qui peut lui-même être recoupé.
-import { makeFrustum, makeBox, makeBall, slicePart, extent, volume } from './slice.js';
+import { makeFrustum, makeBox, makeBall, sliceParts, notchParts, extent, volumeOf } from './slice.js';
 
 // articulations
 export const J = { HEAD: 0, NECK: 1, CHEST: 2, PELV: 3, LSH: 4, LEL: 5, LWR: 6, LHA: 7, RSH: 8, REL: 9, RWR: 10, RHA: 11, LHIP: 12, LKN: 13, LAN: 14, LTO: 15, RHIP: 16, RKN: 17, RAN: 18, RTO: 19 };
@@ -56,12 +56,21 @@ export class Body {
     this.id = NEXT++; this.n = n; this.p = new Float32Array(n * 3); this.o = new Float32Array(n * 3); this.tg = new Float32Array(n * 3);
     this.live = new Uint8Array(n); this.rad = new Float32Array(n).fill(0.05); this.par = new Int16Array(n).fill(-1); this.mass = new Float32Array(n).fill(1);
     this.bones = []; this.links = []; this.minl = []; this.strength = 0; this.k = new Float32Array(n);   // force musculaire par articulation
-    this.ground = 0; this.dead = false; this.age = 0; this.debris = false; this.rest = 0;
+    this.soft = new Float32Array(n);                                    // relâchement local (0..1) : membre tenu, coup encaissé
+    this.ground = 0; this.dead = false; this.age = 0; this.debris = false; this.rest = 0; this.kg = 75; this.hit = 0; this.impI = -1; this.impN = [0, 1, 0];
   }
   get(i) { return [this.p[i * 3], this.p[i * 3 + 1], this.p[i * 3 + 2]]; }
   vel(i, dt) { return [(this.p[i * 3] - this.o[i * 3]) / dt, (this.p[i * 3 + 1] - this.o[i * 3 + 1]) / dt, (this.p[i * 3 + 2] - this.o[i * 3 + 2]) / dt]; }
   // impulsion (changement de vitesse dv en m/s) sur une articulation
   kick(i, dv, dt) { this.o[i * 3] -= dv[0] * dt; this.o[i * 3 + 1] -= dv[1] * dt; this.o[i * 3 + 2] -= dv[2] * dt; }
+  // masse réelle (kg) d'une articulation : la masse du corps répartie selon les poids des articulations vivantes
+  massKg(i) { let s = 0; for (let k = 0; k < this.n; k++) if (this.live[k]) s += this.mass[k]; return this.kg * this.mass[i] / (s || 1); }
+  // force F (N) appliquée pendant dt au point situé entre les articulations a et b (fraction t) : changement de vitesse réel
+  force(a, b, t, F, dt) {
+    for (const [i, w] of [[a, 1 - t], [b, t]]) { if (w <= 0 || !this.live[i]) continue; const m = this.massKg(i) / w; this.kick(i, [F[0] * dt / m, F[1] * dt / m, F[2] * dt / m], dt); }
+  }
+  // relâche localement les muscles (membre tenu à pleine main, coup encaissé) ; revient tout seul
+  soften(list, amt) { for (const i of list) if (i < this.n) this.soft[i] = Math.max(this.soft[i], amt); }
   // un pas de physique : Verlet, muscles, contraintes, monde
   step(dt, world, gravity = 17, iters = 4) {
     const P = this.p, O = this.o, T = this.tg, n = this.n, damp = this.debris ? 0.995 : 0.985;
@@ -70,7 +79,7 @@ export class Body {
       const j = i * 3, vx = (P[j] - O[j]) * damp, vy = (P[j + 1] - O[j + 1]) * damp, vz = (P[j + 2] - O[j + 2]) * damp;
       O[j] = P[j]; O[j + 1] = P[j + 1]; O[j + 2] = P[j + 2];
       P[j] += vx; P[j + 1] += vy - gravity * dt * dt; P[j + 2] += vz;
-      const k = this.k[i] * this.strength;                               // muscles : l'articulation est tirée vers la pose
+      const k = this.k[i] * this.strength * (1 - this.soft[i]); this.soft[i] = Math.max(0, this.soft[i] - dt * 2.5);   // muscles : l'articulation est tirée vers la pose
       if (k > 0) { P[j] += (T[j] - P[j]) * k; P[j + 1] += (T[j + 1] - P[j + 1]) * k; P[j + 2] += (T[j + 2] - P[j + 2]) * k; }
     }
     for (let it = 0; it < iters; it++) {
@@ -78,8 +87,13 @@ export class Body {
       for (const l of this.links) this.fix(l[0], l[1], l[2], l[3] ?? 1);
       for (const m of this.minl) this.fixMin(m[0], m[1], m[2]);
     }
-    this.hit = 0;
-    for (let i = 0; i < n; i++) if (this.live[i]) this.hit = Math.max(this.hit, collide(world, P, O, i, this.rad[i]));
+    // monde : d'abord un balayage (une articulation rapide ne passe pas à travers un mur fin), puis le contact ; on garde le
+    // choc le plus violent du pas (articulation, normale de la surface) pour les dégâts et les réactions
+    this.hit = 0; this.impI = -1;
+    for (let i = 0; i < n; i++) if (this.live[i]) {
+      const s0 = sweep(world, P, O, i, this.rad[i]); if (s0 > this.hit) { this.hit = s0; this.impI = i; this.impN = CONTACT.n.slice(); }
+      const h = collide(world, P, O, i, this.rad[i]); if (h > this.hit) { this.hit = h; this.impI = i; this.impN = CONTACT.n.slice(); }
+    }
   }
   fix(a, b, len, w) {
     if (!this.live[a] || !this.live[b]) return;
@@ -103,6 +117,24 @@ export class Body {
   seg(b) { return [this.get(b.a), this.get(b.b)]; }
   // descendants d'une articulation (dans l'arbre des parents)
   subtree(i) { const out = [i]; for (let k = 0; k < out.length; k++) for (let j = 0; j < this.n; j++) if (this.par[j] === out[k] && this.live[j]) out.push(j); return out; }
+  // passage monde → repère de l'os (point et direction)
+  toLocal(b, X, N) {
+    const F = this.frame(b), r = sub(X, F.o); const out = { F, X: [dot(r, F.x), dot(r, F.y), dot(r, F.z)] };
+    if (N) out.N = [dot(N, F.x), dot(N, F.y), dot(N, F.z)]; return out;
+  }
+  // ENTAILLE de l'os b (coup qui n'a pas tranché) : X point d'entrée sur la surface, N normale du plan de la lame, U sens de
+  // pénétration (monde) ; depth en mètres. La géométrie du membre perd réellement ce coin de matière (voir slice.js).
+  notch(b, X, N, U, depth, ang) {
+    if (b.gone) return false;
+    const F = this.frame(b), r = sub(X, F.o), Xl = [dot(r, F.x), dot(r, F.y), dot(r, F.z)], Nl = [dot(N, F.x), dot(N, F.y), dot(N, F.z)], Ul = [dot(U, F.x), dot(U, F.y), dot(U, F.z)];
+    return this.notchLocal(b, Xl, Nl, Ul, depth, ang);
+  }
+  notchLocal(b, Xl, Nl, Ul, depth, ang) {
+    if (b.gone || b.parts.length > 10) return false;
+    const before = b.parts, after = notchParts(before, Xl, Nl, Ul, depth, ang);
+    if (after === before) return false;
+    b.parts = after; b.dirty = true; return true;
+  }
   // COUPE de l'os b au point X (monde), plan de coupe de normale N (monde). Renvoie le morceau détaché (Body) ou null.
   cut(b, X, N, impulse, dt) {
     if (b.gone) return null;
@@ -110,13 +142,12 @@ export class Body {
     let n = [dot(N, F.x), dot(N, F.y), dot(N, F.z)]; n = norm(n);
     // le plan ne doit pas être presque parallèle à l'os (une lame ne fend pas un bras dans sa longueur)
     if (Math.abs(n[1]) < 0.35) { n[1] = n[1] < 0 ? -0.35 : 0.35; n = norm(n); }
-    const [lo, hi] = extent(b.part), s = clamp(Xl[1], lo + 0.02, Math.min(hi, F.L) - 0.02);
+    const [lo, hi] = extent(b.parts), s = clamp(Xl[1], lo + 0.02, Math.min(hi, F.L) - 0.02);
     const Xc = [Xl[0] * 0.3, s, Xl[2] * 0.3], d = dot(n, Xc);
-    let [front, back] = slicePart(b.part, n, d);
-    if (!front || !back) return null;
+    let [front, back] = sliceParts(b.parts, n, d);
+    if (!front.length || !back.length) return null;
     if (dot(n, [0, F.L, 0]) < d) [front, back] = [back, front];         // « devant » = côté de l'enfant
-    if (volume(front) < 4e-6 || volume(back) < 4e-6) return null;
-    const ax = this.p.length / 3;
+    if (volumeOf(front) < 4e-6 || volumeOf(back) < 4e-6) return null;
     // moignon : l'os se termine au point de coupe (nouvelle articulation c), la géométrie restante est conservée
     const C = [F.o[0] + F.y[0] * s, F.o[1] + F.y[1] * s, F.o[2] + F.y[2] * s];
     const child = b.b, keep = this.subtree(child);
@@ -126,24 +157,28 @@ export class Body {
     piece.setP(0, C, this.vel(child, dt), dt); piece.rad[0] = b.r * 0.8; piece.live[0] = 1;
     keep.forEach((j, k) => { map.set(j, k + 1); piece.setP(k + 1, this.get(j), this.vel(j, dt), dt); piece.rad[k + 1] = this.rad[j]; piece.live[k + 1] = 1; piece.mass[k + 1] = this.mass[j]; piece.par[k + 1] = j === child ? 0 : map.get(this.par[j]) ?? 0; piece.name[k + 1] = j; });
     // os coupé : la partie de l'enfant, ramenée dans le repère du point de coupe
-    const cutPart = { F: front.F.map((f) => ({ ...f, p: f.p.map((q) => [q[0], q[1] - s, q[2]]) })) };
-    piece.addBone({ ...b, a: 0, b: map.get(child), len: F.L - s, part: cutPart, xr: F.x.slice(), gone: false, mesh: null, wounds: [] });
-    for (const o of this.bones) if (!o.gone && o !== b && keep.includes(o.a) && keep.includes(o.b)) { piece.addBone({ ...o, a: map.get(o.a), b: map.get(o.b), xr: (o.xr || [1, 0, 0]).slice(), mesh: o.mesh, wounds: o.wounds }); o.gone = true; o.mesh = null; }
+    const cutParts = front.map((P) => ({ F: P.F.map((f) => ({ ...f, p: f.p.map((q) => [q[0], q[1] - s, q[2]]) })) }));
+    const kgCut = volumeOf(front) * DENSITY;
+    piece.addBone({ ...b, a: 0, b: map.get(child), len: F.L - s, parts: cutParts, xr: F.x.slice(), gone: false, mesh: null, wounds: [], gashes: (b.gashes || []).filter((g) => g.X[1] > s).map((g) => ({ ...g, X: [g.X[0], g.X[1] - s, g.X[2]] })) });
+    let kg = kgCut;
+    for (const o of this.bones) if (!o.gone && o !== b && keep.includes(o.a) && keep.includes(o.b)) { kg += volumeOf(o.parts) * DENSITY; piece.addBone({ ...o, a: map.get(o.a), b: map.get(o.b), xr: (o.xr || [1, 0, 0]).slice(), mesh: o.mesh, wounds: o.wounds }); o.gone = true; o.mesh = null; }
+    piece.kg = Math.max(0.2, kg);                                       // masse réelle du morceau (volume × densité)
     for (const l of this.links) if (keep.includes(l[0]) && keep.includes(l[1])) piece.links.push([map.get(l[0]), map.get(l[1]), l[2], l[3] ?? 1]);
     for (const m of this.minl) if (keep.includes(m[0]) && keep.includes(m[1])) piece.minl.push([map.get(m[0]), map.get(m[1]), m[2]]);
     // dans le corps d'origine : l'enfant et ses descendants disparaissent, l'os devient le moignon
     for (const j of keep) this.live[j] = 0;
     this.links = this.links.filter((l) => this.live[l[0]] && this.live[l[1]]); this.minl = this.minl.filter((m) => this.live[m[0]] && this.live[m[1]]);
     const cj = this.addParticle(C, this.vel(b.a, dt), dt, b.r * 0.8, b.a);
-    b.orig = b.orig ?? child; b.b = cj; b.len = s; b.part = back; b.dirty = true; b.stump = true; piece.bones[0].dirty = true; piece.bones[0].stump = true;
+    b.orig = b.orig ?? child; b.b = cj; b.len = s; b.parts = back; b.gashes = (b.gashes || []).filter((g) => g.X[1] <= s); b.dirty = true; b.stump = true; b.cutN = n.slice(); piece.bones[0].dirty = true; piece.bones[0].stump = true;
+    if (!this.debris) this.kg = Math.max(20, this.kg - piece.kg);
     if (impulse) { piece.kick(0, impulse, dt); for (let k = 1; k < piece.n; k++) piece.kick(k, impulse.map((v) => v * 0.7), dt); }
-    piece.from = this; piece.limb = b.limb;
+    piece.from = this; piece.limb = b.limb; piece.cutS = s;
     return piece;
   }
   setP(i, x, v, dt) { const j = i * 3; this.p[j] = x[0]; this.p[j + 1] = x[1]; this.p[j + 2] = x[2]; this.o[j] = x[0] - v[0] * dt; this.o[j + 1] = x[1] - v[1] * dt; this.o[j + 2] = x[2] - v[2] * dt; this.tg[j] = x[0]; this.tg[j + 1] = x[1]; this.tg[j + 2] = x[2]; }
   addParticle(x, v, dt, r, parent) {
     const n = this.n + 1, grow = (A, k = 3) => { const B = new A.constructor(n * k); B.set(A); return B; };
-    this.p = grow(this.p); this.o = grow(this.o); this.tg = grow(this.tg); this.live = grow(this.live, 1); this.rad = grow(this.rad, 1); this.par = grow(this.par, 1); this.mass = grow(this.mass, 1); this.k = grow(this.k, 1);
+    this.p = grow(this.p); this.o = grow(this.o); this.tg = grow(this.tg); this.live = grow(this.live, 1); this.rad = grow(this.rad, 1); this.par = grow(this.par, 1); this.mass = grow(this.mass, 1); this.k = grow(this.k, 1); this.soft = grow(this.soft, 1);
     if (this.name) this.name = grow(this.name, 1);
     this.n = n; const i = n - 1; this.setP(i, x, v, dt); this.live[i] = 1; this.rad[i] = r; this.par[i] = parent; this.mass[i] = 0.5; this.k[i] = this.k[parent] * 0.5;
     return i;
@@ -167,7 +202,7 @@ export class Fighter extends Body {
     const K = [0.22, 0.3, 0.45, 0.6, 0.35, 0.25, 0.3, 0.3, 0.35, 0.25, 0.3, 0.3, 0.5, 0.35, 0.4, 0.35, 0.5, 0.35, 0.4, 0.35]; K.forEach((k, i) => { this.k[i] = k; });
     for (const [name, a, b, kind, r, cuttable, resist, limb] of BONES) {
       const len = Math.hypot(...sub(REST[b], REST[a]));
-      this.bones.push({ name, a, b, kind, r, cuttable, resist, limb, len, part: shape(kind, len, pal), mesh: null, dirty: true, wounds: [] });
+      this.bones.push({ name, a, b, kind, r, cuttable, resist, limb, len, parts: [shape(kind, len, pal)], mesh: null, dirty: true, wounds: [], gashes: [] });
     }
     for (const [a, b] of LINKS) this.links.push([a, b, Math.hypot(...sub(REST[b], REST[a])), 1]);
     this.minl = MINL.map((m) => m.slice());
@@ -196,7 +231,9 @@ export class Fighter extends Body {
     // buste penché vers l'avant (élan, garde)
     const cl = Math.cos(lean), sl = Math.sin(lean), pv = L[J.PELV];
     for (const j of [J.HEAD, J.NECK, J.CHEST, J.LSH, J.RSH, J.LEL, J.REL, J.LWR, J.RWR, J.LHA, J.RHA]) { const dy = L[j][1] - pv[1], dz = L[j][2] - pv[2]; L[j][1] = pv[1] + dy * cl - dz * sl; L[j][2] = pv[2] + dz * cl + dy * sl; }
-    for (let i = 0; i < NP; i++) { const w = W(L[i]); this.tg[i * 3] = w[0]; this.tg[i * 3 + 1] = w[1]; this.tg[i * 3 + 2] = w[2]; }
+    // déséquilibre (o.sway : décalage horizontal du haut du corps, monde) : le corps penche réellement, d'autant plus haut qu'on monte
+    const sw = o.sway || [0, 0];
+    for (let i = 0; i < NP; i++) { const w = W(L[i]), f = Math.max(0, L[i][1] - 0.45) / 1.15; this.tg[i * 3] = w[0] + sw[0] * f; this.tg[i * 3 + 1] = w[1] - (sw[0] * sw[0] + sw[1] * sw[1]) * 0.6 * f; this.tg[i * 3 + 2] = w[2] + sw[1] * f; }
     this.stumpTargets();
     // bras : la main va sur sa cible (IK à deux segments), le coude part vers le bas et l'extérieur
     for (const [sh, el, wr, ha, side, H] of [[J.LSH, J.LEL, J.LWR, J.LHA, -1, o.hands && o.hands[0]], [J.RSH, J.REL, J.RWR, J.RHA, 1, o.hands && o.hands[1]]]) {
@@ -229,6 +266,32 @@ export function ik2(S, T, a, b, bend) {
   return { e, w: [S[0] + d[0], S[1] + d[1], S[2] + d[2]] };
 }
 
+// normale de la surface du dernier choc le plus fort (écrite par collide)
+export const CONTACT = { n: [0, 1, 0] };
+export const DENSITY = 1050;                                            // kg/m³ (corps humain)
+// balayage : entre deux pas, le trajet O→P d'une sphère rapide est testé contre les boîtes élargies de r ; au premier contact elle
+// s'arrête dessus (sa vitesse vers la surface est annulée). Empêche les traversées de murs fins à grande vitesse.
+export function sweep(world, P, O, i, r) {
+  const j = i * 3, o = [O[j], O[j + 1], O[j + 2]], d = [P[j] - o[0], P[j + 1] - o[1], P[j + 2] - o[2]];
+  if (Math.abs(d[0]) + Math.abs(d[1]) + Math.abs(d[2]) < r * 0.9) return 0;
+  let tm = 1, ax = -1;
+  for (const k of world.query(Math.min(o[0], P[j]) - r, Math.min(o[2], P[j + 2]) - r, Math.max(o[0], P[j]) + r, Math.max(o[2], P[j + 2]) + r)) {
+    const b = world.b[k]; let t0 = 0, t1 = tm, a0 = -1, out = false;
+    for (let a = 0; a < 3; a++) {
+      const lo = b[a] - r, hi = b[a + 3] + r;
+      if (Math.abs(d[a]) < 1e-9) { if (o[a] < lo || o[a] > hi) { out = true; break; } continue; }
+      let ta = (lo - o[a]) / d[a], tb = (hi - o[a]) / d[a]; if (ta > tb) { const q = ta; ta = tb; tb = q; }
+      if (ta > t0) { t0 = ta; a0 = a; } if (tb < t1) t1 = tb; if (t0 > t1) { out = true; break; }
+    }
+    if (!out && a0 >= 0 && t0 < tm) { tm = t0; ax = a0; }               // (départ déjà dans la boîte : le contact s'en charge)
+  }
+  if (ax < 0) return 0;
+  const t = Math.max(0, tm - 1e-3), v = Math.abs(d[ax]);
+  for (let a = 0; a < 3; a++) P[j + a] = o[a] + d[a] * t;
+  O[j + ax] = P[j + ax];                                                // plus de vitesse vers la surface
+  CONTACT.n[0] = CONTACT.n[1] = CONTACT.n[2] = 0; CONTACT.n[ax] = d[ax] > 0 ? -1 : 1;
+  return v;
+}
 // collision d'une sphère (articulation) avec les boîtes du décor ; renvoie la vitesse d'impact (m/s par pas) la plus forte
 export function collide(world, P, O, i, r) {
   const j = i * 3; let x = P[j], y = P[j + 1], z = P[j + 2], hit = 0;
@@ -244,7 +307,7 @@ export function collide(world, P, O, i, r) {
     }
     x += nx * pen; y += ny * pen; z += nz * pen;
     const vx = x - O[j], vy = y - O[j + 1], vz = z - O[j + 2], vn = vx * nx + vy * ny + vz * nz;
-    hit = Math.max(hit, -vn);
+    if (-vn > hit) { hit = -vn; CONTACT.n[0] = nx; CONTACT.n[1] = ny; CONTACT.n[2] = nz; }
     // frottement : la vitesse le long de la surface est freinée, rebond faible
     const tx = vx - nx * vn, ty = vy - ny * vn, tz = vz - nz * vn, f = 0.35;
     O[j] = x - (tx * (1 - f) - nx * vn * 0.2 * (vn < 0 ? 1 : 0)); O[j + 1] = y - (ty * (1 - f) - ny * vn * 0.2 * (vn < 0 ? 1 : 0)); O[j + 2] = z - (tz * (1 - f) - nz * vn * 0.2 * (vn < 0 ? 1 : 0));

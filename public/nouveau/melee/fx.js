@@ -1,9 +1,11 @@
-// MÊLÉE — effets : gouttes de sang (particules avec gravité qui laissent une tache là où elles tombent), traces au sol, étincelles.
+// MÊLÉE — effets : gouttes de sang (particules avec gravité qui laissent une tache là où elles tombent, au sol comme sur les murs),
+// traces, étincelles.
 // Tout est déclenché par les événements physiques (coupe, blessure, choc) avec une intensité proportionnelle ; réservoirs de taille
 // fixe (InstancedMesh) : le coût ne grimpe jamais, et le réglage « effets » réduit encore le nombre.
 import * as THREE from 'three';
-import { collide } from './body.js';
+import { collide, CONTACT } from './body.js';
 
+const UP = new THREE.Vector3(0, 1, 0), V = new THREE.Vector3(), SC = new THREE.Vector3(), Q1 = new THREE.Quaternion(), Q2 = new THREE.Quaternion();
 export const QUALITY = [
   { name: 'Réduits', drops: 140, decals: 70, blood: 0.4 },
   { name: 'Normaux', drops: 420, decals: 180, blood: 1 },
@@ -33,11 +35,12 @@ export class Fx {
     }
   }
   sparks(p, n = 8) { for (let i = 0; i < n; i++) { if (this.spk.length >= 60) this.spk.shift(); this.spk.push({ p: [...p], v: [(Math.random() - 0.5) * 6, Math.random() * 4, (Math.random() - 0.5) * 6], t: 0.25 + Math.random() * 0.2 }); } }
-  // tache au sol (ou sur une surface horizontale) : taille selon la quantité de sang
-  decal(x, y, z, s) {
+  // tache sur la surface touchée (sol, mur, meuble), orientée selon sa normale n : taille selon la quantité de sang
+  decal(x, y, z, s, n = [0, 1, 0]) {
     if (!this.q.decals) return;
-    const i = this.di++ % this.q.decals; this.decals[i] = { x, y: y + 0.012 + (i % 7) * 0.0004, z, s, rot: Math.random() * 6.28 };
-    const m = new THREE.Matrix4().makeRotationY(this.decals[i].rot); m.scale(new THREE.Vector3(s, 1, s * (0.6 + Math.random() * 0.5))); m.setPosition(x, this.decals[i].y, z);
+    const i = this.di++ % this.q.decals, off = 0.012 + (i % 7) * 0.0004; this.decals[i] = { x, y, z, s, n };
+    Q1.setFromUnitVectors(UP, V.set(n[0], n[1], n[2]).normalize()); Q2.setFromAxisAngle(UP, Math.random() * 6.28); Q1.multiply(Q2);
+    const m = new THREE.Matrix4().compose(V.set(x + n[0] * off, y + n[1] * off, z + n[2] * off), Q1, SC.set(s, 1, s * (0.6 + Math.random() * 0.5)));
     this.decalMesh.setMatrixAt(i, m); this.decalMesh.count = Math.min(this.q.decals, Math.max(this.decalMesh.count, i + 1)); this.decalMesh.instanceMatrix.needsUpdate = true;
   }
   update(dt) {
@@ -47,7 +50,7 @@ export class Fx {
       const d = this.drops[i]; d.t += dt;
       const vx = d.p[0] - d.o[0], vy = d.p[1] - d.o[1], vz = d.p[2] - d.o[2]; d.o.set(d.p); d.p[0] += vx * 0.995; d.p[1] += vy * 0.995 - g; d.p[2] += vz * 0.995;
       const y0 = d.p[1], hit = collide(this.world, d.p, d.o, 0, d.r);
-      if (hit > 0 || d.p[1] > y0 + 1e-4 || d.t > 3) { if (hit > 0 && Math.random() < 0.45) this.decal(d.p[0], d.p[1] - d.r, d.p[2], 0.05 + d.r * 4 + Math.random() * 0.06); this.drops.splice(i, 1); continue; }
+      if (hit > 0 || d.p[1] > y0 + 1e-4 || d.t > 3) { if (hit > 0 && Math.random() < 0.45) { const n = CONTACT.n; this.decal(d.p[0] - n[0] * d.r, d.p[1] - n[1] * d.r, d.p[2] - n[2] * d.r, 0.05 + d.r * 4 + Math.random() * 0.06, n.slice()); } this.drops.splice(i, 1); continue; }
     }
     for (const d of this.drops) { m.makeScale(d.r, d.r * 1.6, d.r).setPosition(d.p[0], d.p[1], d.p[2]); this.dropMesh.setMatrixAt(n++, m); }
     this.dropMesh.count = n; this.dropMesh.instanceMatrix.needsUpdate = true;

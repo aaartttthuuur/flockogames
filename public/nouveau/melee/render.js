@@ -17,6 +17,7 @@ function buildGeo(part, pal) {
 }
 const eyeGeo = new THREE.BoxGeometry(0.025, 0.035, 0.01), eyeMat = new THREE.MeshBasicMaterial({ color: 0x111111 });
 const woundGeo = new THREE.PlaneGeometry(1, 1), woundMat = new THREE.MeshBasicMaterial({ color: 0x6b0a0c, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 });
+const bruiseMat = new THREE.MeshBasicMaterial({ color: 0x4a2f55, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
 
 // met à jour (et crée au besoin) les maillages des os d'un corps
 export function drawBody(scene, body, shadows) {
@@ -26,7 +27,7 @@ export function drawBody(scene, body, shadows) {
   for (const b of body.bones) {
     if (b.gone) continue;
     if (!b.mesh || b.dirty) {
-      const geo = buildGeo(b.part, body.pal);
+      const geo = buildGeo(b.parts, body.pal);
       if (!b.mesh) { b.mesh = new THREE.Mesh(geo, MAT); b.mesh.matrixAutoUpdate = false; b.mesh.castShadow = shadows; scene.add(b.mesh); if (b.kind === 'head') addFace(b); }
       else { b.mesh.geometry.dispose(); b.mesh.geometry = geo; }
       if (!b.mesh.parent) scene.add(b.mesh);
@@ -40,10 +41,10 @@ export function drawBody(scene, body, shadows) {
 function addFace(b) {
   for (const s of [-1, 1]) { const e = new THREE.Mesh(eyeGeo, eyeMat); e.position.set(s * 0.04, b.len + 0.01, -0.108); b.mesh.add(e); }
 }
-// blessure visible sur un membre (point local) : tache sombre collée à la surface
-export function addWound(b, local, size, normal) {
-  if (!b.mesh || b.mesh.children.length > 9) return;
-  const w = new THREE.Mesh(woundGeo, woundMat); w.position.set(local[0], local[1], local[2]); w.scale.set(size, size * 0.6, 1);
+// blessure visible sur un membre (point local) : plaie (perforation) ou contusion (coup contondant), collée à la surface
+export function addWound(b, local, size, normal, kind) {
+  if (!b.mesh || b.mesh.children.length > 12) return;
+  const w = new THREE.Mesh(woundGeo, kind === 'bruise' ? bruiseMat : woundMat); w.position.set(local[0], local[1], local[2]); w.scale.set(size, size * 0.6, 1);
   w.lookAt(new THREE.Vector3(local[0] + normal[0], local[1] + normal[1], local[2] + normal[2])); b.mesh.add(w);
 }
 export function removeBody(body) { for (const b of body.bones) if (b.mesh) { b.mesh.parent?.remove(b.mesh); b.mesh.geometry.dispose(); b.mesh = null; } }
@@ -83,7 +84,19 @@ export function itemMesh(kind) {
   const mesh = new THREE.Mesh(geos.length ? mergeGeometries(geos) : new THREE.BufferGeometry(), MAT); mesh.castShadow = true; return mesh;
 }
 const XI = new THREE.Vector3(), YI = new THREE.Vector3(), ZI = new THREE.Vector3();
+// sang sur l'arme : une pellicule sur la partie qui a entamé la chair (lame, tête de l'arme), qui sèche et fonce avec le temps
+const BLOODW = { sword: [0.054, 0.011], machete: [0.068, 0.009], knife: [0.033, 0.007], cleaver: [0.104, 0.009], axe: [0.17, 0.034], broken: [0.085, 0.085], club: [0.125, 0.125], bat: [0.074, 0.074], pipe: [0.048, 0.048], pan: [0.245, 0.045], staff: [0.048, 0.048], plank: [0.165, 0.03], bottle: [0.084, 0.084] };
+const bloodGeo = new THREE.BoxGeometry(1, 1, 1);
+function bloodFilm(it) {
+  const w = BLOODW[it.kind]; if (!w || !it.mesh) return;
+  if (!it.bloodMesh) {
+    const d = it.def, y0 = Math.max(d.grip, d.blade * d.L), m = new THREE.Mesh(bloodGeo, new THREE.MeshBasicMaterial({ color: 0x7a0a0c, transparent: true, opacity: 0, depthWrite: false }));
+    m.scale.set(w[0], d.L - y0 + 0.01, w[1]); m.position.set(it.kind === 'axe' ? 0.06 : it.kind === 'cleaver' ? 0.03 : 0, (y0 + d.L) / 2, 0); it.mesh.add(m); it.bloodMesh = m; it.bloodAge = 0;
+  }
+  const m = it.bloodMesh; it.bloodAge = (it.bloodAge || 0) + 1 / 60; m.material.opacity = Math.min(0.75, it.blood * 0.75); m.material.color.setHex(it.bloodAge > 20 ? 0x3d0506 : 0x7a0a0c);
+}
 export function placeItem(it) {
+  if (it.blood > 0) bloodFilm(it);
   const y = it.axis(), x = it.side(), z = [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]];
   XI.set(...x); YI.set(...y); ZI.set(...z); M.makeBasis(XI, YI, ZI); M.setPosition(it.p[0], it.p[1], it.p[2]);
   it.mesh.matrixAutoUpdate = false; it.mesh.matrix.copy(M); it.mesh.matrixWorldNeedsUpdate = true;

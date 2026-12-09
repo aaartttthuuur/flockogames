@@ -1,6 +1,7 @@
 // MÊLÉE — les mains du joueur. Chaque main a une cible (dans le repère de la vue) que la souris déplace quand on tient le bouton
 // (clic gauche : main droite, clic droit : main gauche, molette : plus près / plus loin), et une vraie position qui la suit avec
-// inertie (ressort, accélération limitée par la force du bras et le poids de l'objet tenu). Les bras sont posés par IK de l'épaule
+// inertie (ressort, accélération limitée par la force du bras et le poids de l'objet tenu ; ce qu'elle agrippe la retient par la
+// force de la prise, voir grab.js). Les bras sont posés par IK de l'épaule
 // à la main. Une main vide frappe (poing), saisit un objet ou un adversaire ; l'arme tenue suit la main avec son propre poids.
 import { collide, ik2 } from './body.js';
 import { Item } from './items.js';
@@ -48,7 +49,7 @@ export class PlayerHands {
       // deuxième main sur le manche : elle suit l'arme
       const two = this.h.find((q) => q !== h && q.item && q.item.hand2 === h);
       if (two) { const it = two.item, a = it.axis(); T = [it.p[0] - a[0] * 0.13, it.p[1] - a[1] * 0.13, it.p[2] - a[2] * 0.13]; }
-      const m = 1 + (h.item ? (h.item.def.mT + h.item.def.mG) * (h.item.hand2 ? 0.35 : 0.6) : 0) + (h.grab ? (h.grab.body && h.grab.body.debris ? 1.4 : 3) : 0), k = HAND.k / m, cdamp = 2 * Math.sqrt(k) * 0.92, amax = HAND.acc / Math.sqrt(m);
+      const m = 1 + (h.item ? (h.item.def.mT + h.item.def.mG) * (h.item.hand2 ? 0.35 : 0.6) : 0) + (h.grab ? 0.3 : 0), k = HAND.k / m, cdamp = 2 * Math.sqrt(k) * 0.92, amax = HAND.acc / Math.sqrt(m);
       let ax = k * (T[0] - h.p[0]) - cdamp * h.v[0], ay = k * (T[1] - h.p[1]) - cdamp * h.v[1], az = k * (T[2] - h.p[2]) - cdamp * h.v[2]; const al = Math.hypot(ax, ay, az);
       if (al > amax) { ax *= amax / al; ay *= amax / al; az *= amax / al; }
       h.v[0] += ax * dt; h.v[1] += ay * dt; h.v[2] += az * dt; const vl = Math.hypot(...h.v); if (vl > HAND.vmax) h.v = h.v.map((x) => x * HAND.vmax / vl);

@@ -6,6 +6,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildWorld } from '../world3d.js';
 import { World, Player, PLAYER } from '../physics.js';
 import { J, vec, segSeg, Fighter } from './body.js';
+import { Health, ZONE_NAME } from './health.js';
+import { GRIP, makeGrab, stepGrab, handContact, pointOf, velOf, grabState } from './grab.js';
 import { packSnap, unpackSnap, setTarget, interp, Puppet, nid, r3 } from './net.js';
 import { Item, ITEMS, WEAPON_IDS } from './items.js';
 import { PlayerHands, HAND } from './hands.js';
@@ -17,6 +19,11 @@ import { Doors } from './doors.js';
 import { drawBody, removeBody, itemMesh, placeItem, FirstPersonArms, palette, addWound } from './render.js';
 
 const DT = 1 / 60;
+// zone touchée selon l'articulation qui frappe le décor ; les pieds ne comptent pas (on marche, on retombe)
+const JZONE = ['head', 'head', 'torso', 'torso', 'armL', 'armL', 'armL', 'armL', 'armR', 'armR', 'armR', 'armR', 'legL', 'legL', 'legL', 'legL', 'legR', 'legR', 'legR', 'legR'];
+const FEET = new Set([J.LAN, J.LTO, J.RAN, J.RTO]);
+// événements gardés dans le journal (rejoués pour un invité qui arrive) ; les autres sont seulement diffusés
+const KEEP = new Set(['cut', 'notch', 'wd']);
 const SKINS = [0xe8b894, 0xc68e64, 0x8d5a3b, 0xf1c9a5, 0x6b4430], SHIRTS = [0x2f6db0, 0xb03a2e, 0x2e8b57, 0x8e44ad, 0xd68910, 0x34495e, 0x16a085, 0x7f8c8d], PANTS = [0x2c3e50, 0x34302b, 0x1b2631, 0x5d4037, 0x283747];
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const $ = (id) => document.getElementById(id);
@@ -92,14 +99,14 @@ export class MeleeGame {
     for (const r of this.remotes.values()) { for (const h of r.hands) { h.item = null; h.grab = null; } r.kills = 0; r.deaths = 0; this.board.set(r, { name: r.name, kills: 0, deaths: 0, id: r.id }); }
     if (this.host) this.spawnItems();
     const P = this.player = new Player(this.phys, 0, 0.1, 0); P.fallY = -30;
-    this.me = { isPlayer: true, alive: true, hp: 100, bleed: 0, get pos() { return P.p; }, name: this.playerName, kills: 0 };
+    this.me = { isPlayer: true, alive: true, health: new Health({ regen: true }), get hp() { return this.health.hp; }, get bleed() { return this.health.bleed; }, get pos() { return P.p; }, name: this.playerName, kills: 0 };
     this.hands = new PlayerHands(this.phys); this.spawnPlayer();
     $('mres').hidden = true; this.helpHidden = false; $('mhelp').hidden = false; this.feed(this.botsOn ? 'Survis et élimine un maximum d\'adversaires avant la fin du temps !' : this.net ? 'Tous contre tous : élimine tes potes avant la fin du temps !' : 'Sans bots : entraîne-toi (active les bots dans le menu pour avoir des adversaires).', 'info');
     if (this.net && this.host) this.bcast({ t: 'reset' });
   }
   spawnPlayer() {
     const zones = [[-31, 0], [31, 0], [0, -22], [0, 22], [-17, -26], [17, 26]], z = pick(zones), k = this.nav.near(z[0], z[1], 8), c = k >= 0 ? this.nav.center(k) : z;
-    this.player.teleport(c[0], 0.1, c[1]); this.yaw = Math.random() * 6.28; this.pitch = -0.1; this.me.alive = true; this.me.hp = 100; this.me.bleed = 0; this.deadT = 0;
+    this.player.teleport(c[0], 0.1, c[1]); this.yaw = Math.random() * 6.28; this.pitch = -0.1; this.me.alive = true; this.me.health.reset(); this.deadT = 0;
     for (const h of this.hands.h) { if (h.item) this.release(h); h.grab = null; }
     this.hands.place(this.camBasis()); this.lastBody = null;
   }
@@ -118,8 +125,25 @@ export class MeleeGame {
   camBasis() {
     const P = this.player.p, cy = Math.cos(this.yaw), sy = Math.sin(this.yaw), cp = Math.cos(this.pitch), sp = Math.sin(this.pitch);
     const fwd = [-sy * cp, sp, -cy * cp], right = [cy, 0, -sy], up = [sy * sp, cp, cy * sp];
-    return { eye: [P.x, P.y + (this.player.h - 0.13), P.z], fwd, right, up, bfwd: [-sy, 0, -cy], bright: [cy, 0, -sy] };
+    const L = this.lean || 0;                                            // penché en avant (accroupi, regard vers le sol) : yeux et épaules plus bas
+    return { eye: [P.x - sy * 0.12 * L, P.y + (this.player.h - 0.13) - 0.22 * L, P.z - cy * 0.12 * L], fwd, right, up, bfwd: [-sy, 0, -cy], bright: [cy, 0, -sy] };
   }
+  // accroupi et regardant vers le sol, on se penche (genou à terre) : les mains atteignent un adversaire allongé, pour le plaquer
+  // séparation des capsules (corps qui se touchent) : chacun recule de la moitié du recouvrement, sauf contre un mur (celui qui y
+  // est adossé ne bouge pas, l'autre prend tout le recul ; si aucun ne peut reculer, rien ne bouge) : on ne pousse jamais
+  // personne DANS le décor (sinon le moteur de déplacement le « remonte » sur la boîte, à travers le plafond)
+  separate(caps) {
+    const free = (c, x, z) => !this.phys.hit(x, c.p.y + 0.02, z, PLAYER.radius, c.h || PLAYER.height);
+    for (let i = 0; i < caps.length; i++) for (let j = i + 1; j < caps.length; j++) {
+      const A = caps[i], B = caps[j], a = A.p, b = B.p, dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz), m = 0.62;
+      if (!(d < m && d > 1e-4 && Math.abs(a.y - b.y) < 1.5)) continue;
+      const ux = dx / d, uz = dz / d, o = m - d;
+      let ka = free(A, a.x - ux * o / 2, a.z - uz * o / 2) ? 0.5 : 0, kb = free(B, b.x + ux * o / 2, b.z + uz * o / 2) ? 0.5 : 0;
+      if (!ka && kb && free(B, b.x + ux * o, b.z + uz * o)) kb = 1; else if (!kb && ka && free(A, a.x - ux * o, a.z - uz * o)) ka = 1;
+      a.x -= ux * o * ka; a.z -= uz * o * ka; b.x += ux * o * kb; b.z += uz * o * kb;
+    }
+  }
+  leanTo(dt) { const t = this.me.alive && this.player.crouching ? Math.max(0, Math.min(1, (-this.pitch - 0.55) / 0.45)) : 0; this.lean = (this.lean || 0) + (t - (this.lean || 0)) * Math.min(1, dt * 6); }
   // ---------- boucle ----------
   frame(dt) {
     if ((!this.paused || this.net) && !this.over) {
@@ -138,26 +162,28 @@ export class MeleeGame {
     // joueur : déplacement
     if (me.alive) {
       const vB = Math.hypot(P.v.x, P.v.z);
-      P.update(dt, { fwd: (k('KeyW') ? 1 : 0) - (k('KeyS') ? 1 : 0), right: (k('KeyD') ? 1 : 0) - (k('KeyA') ? 1 : 0), yaw: this.yaw, pitch: this.pitch, jump: k('Space'), sprint: k('ShiftLeft') || k('ShiftRight'), crouch: k('KeyC') || k('ControlLeft') });
+      const legs = (0.5 + 0.5 * me.health.legs()) * this.strain();     // jambe blessée : on avance moins vite ; on traîne ce qu'on tient
+      P.update(dt, { fwd: ((k('KeyW') ? 1 : 0) - (k('KeyS') ? 1 : 0)) * legs, right: ((k('KeyD') ? 1 : 0) - (k('KeyA') ? 1 : 0)) * legs, yaw: this.yaw, pitch: this.pitch, jump: k('Space'), sprint: k('ShiftLeft') || k('ShiftRight'), crouch: k('KeyC') || k('ControlLeft') });
+      this.leanTo(dt);
       if (this.time - (me.pushT || 0) < 1 && vB > 5) { const lost = vB - Math.hypot(P.v.x, P.v.z); if (lost > 4) { const dmg = (lost - 4) * 7; me.pushT = 0; this.playerHurt({ dmg, dir: [0, 0, 0], part: 'torso' }, me.lastHit && this.time - (me.lastHitT || 0) < 3 ? me.lastHit : null); this.sound('thud', 0.8); } }   // plaqué contre un mur
-      me.hp -= me.bleed * dt; me.bleed = Math.max(0, me.bleed - dt * 0.15); if (me.hp < 100 && me.bleed <= 0 && this.time - (me.hurtT || 0) > 6) me.hp = Math.min(100, me.hp + dt * 4);
-      if (me.hp <= 0) this.playerDie();
+      if (me.health.step(dt) === 'fatal' || me.health.dead) this.playerDie();
     } else { this.deadT -= dt; if (this.deadT <= 0) this.spawnPlayer(); }
     this.stepRemotes(dt);
     // séparation des corps (capsules)
     const caps = [this.player, ...[...this.remotes.values()].filter((r) => r.alive).map((r) => r.cap), ...this.bots.filter((b) => b.alive && b.state !== 'down').map((b) => b.cap)];
-    for (let i = 0; i < caps.length; i++) for (let j = i + 1; j < caps.length; j++) { const a = caps[i].p, b = caps[j].p, dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz), m = 0.62; if (d < m && d > 1e-4 && Math.abs(a.y - b.y) < 1.5) { const px = dx / d * (m - d) / 2, pz = dz / d * (m - d) / 2; a.x -= px; a.z -= pz; b.x += px; b.z += pz; } }
+    this.separate(caps);
     this.stepMyHands(dt);
     // saisies : la main tient un point précis du corps (là où elle l'a touché) ; tirer, pousser, plaquer
+    this.handTouch(dt);
     for (const h of this.hands.h) if (h.grab) this.pullGrab(h, this.me, dt, true);
     for (const r of this.remotes.values()) for (const h of r.hands) if (h.grab) { if (!r.alive) h.grab = null; else this.pullGrab(h, r, dt, false); }
     // adversaires
     for (const b of this.bots) {
       b.step(dt);
       for (const h of b.hands) if (h.item && h.item.hand === h) { const gp = b.gripPoint(h); if (!gp) { b.drop(h.side); continue; } const hit = h.item.step(dt, this.phys, { p: gp, dir: h.dir, edge: h.edge, k: b.state === 'down' ? 0.15 : 1 }); if (hit > 0.06) this.clang(h.item, hit / dt); }
-      // chocs contre le décor (projeté, poussé contre un mur) : dégâts selon la violence
-      const v = (b.f.hit || 0) / dt; if (b.alive && v > 3.2 && this.time - (b.slamT || 0) > 0.4 && (b.state === 'down' || b.grabbedBy)) { b.slamT = this.time; const dmg = (v - 3.2) * 9; b.hp -= dmg; b.hurt(dmg * 2, false); this.fx.blood(b.f.center(), [0, 1, 0], 2, Math.min(14, dmg)); const who = b.grabbedBy && this.time - (b.grabT || 0) < 1.5 ? b.grabbedBy : null; if (who) { b.lastHit = who; this.pts(who, 10, 'Projeté contre le décor', 'slams'); } }
+      this.impacts(b, dt);                                               // chocs du corps contre le décor (sol, murs, meubles)
     }
+    this.bleedFx(dt);
     // portes : poussées par les corps (capsules), les mains, les morceaux et les adversaires au sol
     const circ = [{ x: this.player.p.x, z: this.player.p.z, r: 0.38, vx: this.player.v.x, vz: this.player.v.z }];
     for (const h of this.hands.h) circ.push({ x: h.p[0], z: h.p[2], r: 0.06, vx: h.v[0], vz: h.v[2] });
@@ -166,7 +192,7 @@ export class MeleeGame {
     this.doors.step(dt, circ);
     // objets libres et morceaux
     for (const it of this.items) if (!it.hand) { const hit = it.step(dt, this.phys, null); if (hit > 0.08 && it.def.breaks && hit / dt > 5) this.breakItem(it); }
-    for (const d of this.debris) { d.age += dt; if (d.age < 30) d.step(dt, this.phys); if (d.bleed > 0 && Math.random() < dt * 6 * d.bleed) { const q = d.get(0); this.fx.blood(q, [0, -1, 0], 0.5, 1); d.bleed -= dt * 0.3; } }
+    for (const d of this.debris) { d.age += dt; if (d.age < 30) d.step(dt, this.phys); }
     // COMBAT : chaque arme (et chaque poing) qui bouge contre chaque corps à portée
     const bodies = [...this.bots.map((b) => b.f), ...this.debris];
     const swing = (it, owner) => { if (Math.hypot(...it.vT) + Math.hypot(...it.vG) < 3 || it.pickT > this.time) return; sweepHits(it, bodies, (body, bone, h, G, T) => this.hit(it, owner, body, bone, h, G, T)); };
@@ -258,7 +284,7 @@ export class MeleeGame {
       if (Array.isArray(d.hp) && d.hp.length === 3 && d.hp.every(Number.isFinite)) h.p = d.hp.slice();
       if (d.hum) { const T = d.hum === this.net.id ? this.me : this.remotes.get(d.hum); if (T && T !== r && T.alive && Array.isArray(d.off)) h.grab = { hum: T, off: d.off.slice(0, 3), bn: String(d.bn || '') }; return; }
       const B = this.bodyByNid(d.id); if (!B) return; const bone = B.bones.find((x) => x.name === d.bn && !x.gone);
-      if (bone && B.live[bone.a] && B.live[bone.b]) { h.grab = { body: B, a: bone.a, b: bone.b, t: Math.max(0, Math.min(1, +d.t || 0)), i: +d.t < 0.5 ? bone.a : bone.b, bn: bone.name }; this.onGrab(h.grab, r); }
+      if (bone && B.live[bone.a] && B.live[bone.b]) { h.grab = makeGrab(B, bone, +d.t || 0, r, h.side, h.p); this.onGrab(h.grab, r); }
     }
     else if (d.a === 'ungrab') { if (h.grab) { if (Array.isArray(d.v)) h.v = d.v; this.letGo(h, r, true); } }
     else if (d.a === 'die') {
@@ -310,8 +336,6 @@ export class MeleeGame {
     }
     return best;
   }
-  // prise sur la tête ou le torse : on contrôle tout le corps ; sur un bras on le tient mais il se dégage plus facilement
-  static lever(bn) { return /tête|cou/.test(bn) ? 1.25 : /torse|bassin|ventre|hanche/.test(bn) ? 1 : /cuisse|jambe|pied|tibia/.test(bn) ? 0.8 : 0.6; }
   grabContact(h, ct) {
     { const c = this.camBasis(), d = [h.p[0] - c.eye[0], h.p[1] - c.eye[1], h.p[2] - c.eye[2]]; h.view = [vec.dot(d, c.right), vec.dot(d, c.up), Math.max(0.18, Math.min(0.72, vec.dot(d, c.fwd)))]; }   // la main reste là où elle a saisi (elle ne repart pas en garde)
     const { B, hum, bone, t } = ct, part = bone.name.replace(/ (gauche|droite?)$/, '');
@@ -319,79 +343,175 @@ export class MeleeGame {
     if (hum) {
       const base = this.host ? [hum.cap.p.x, hum.cap.p.y, hum.cap.p.z] : (() => { const p = this.pups.get(hum); return [p.x, p.y, p.z]; })();
       const off = [ct.Q[0] - base[0], ct.Q[1] - base[1], ct.Q[2] - base[2]];
-      h.grab = { hum, off, bn: bone.name, label };
+      h.grab = { hum, off, bn: bone.name, label, age: 0, F: [0, 0, 0], sat: 0 };
       if (!this.host) this.send0({ a: 'grab', hum, off: r3(off), bn: bone.name, s: h.side, hp: r3(h.p) });
     } else {
-      h.grab = { body: B, a: bone.a, b: bone.b, t, i: t < 0.5 ? bone.a : bone.b, bn: bone.name, label };
+      h.grab = makeGrab(B, bone, t, this.me, h.side, h.p); h.grab.label = label;
       if (!this.host) this.send0({ a: 'grab', id: B.nid, bn: bone.name, t: Math.round(t * 100) / 100, s: h.side, hp: r3(h.p) });
       else this.onGrab(h.grab, this.me);
     }
     this.feed(B.debris ? 'Tu ramasses un morceau' : `Tu agrippes ${label} (${part})`, 'info'); this.sound('thud', 0.25);
   }
-  onGrab(g, who) { const o = g.body && g.body.owner; if (o && o.alive && o.f === g.body && o.balance != null) { o.balance -= 0.2 * MeleeGame.lever(g.bn); o.atk = null; o.grabbedBy = who; o.grabT = this.time; } }
+  // l'adversaire vivant et debout ou à terre qui possède ce corps (null : morceau, cadavre, autre joueur)
+  ctrlOf(B) { const o = B && B.owner; return o && o.alive && o.f === B && o.applyForce ? o : null; }
+  // effort : traîner ou retenir un corps lourd ralentit la marche (selon la force que la poigne doit fournir et le poids tenu)
+  strain() {
+    let s = 0; for (const h of this.hands.h) { const g = h.grab; if (!g || !g.body) continue; const kg = this.ctrlOf(g.body) ? g.body.kg : g.body.debris ? g.body.kg : g.body.kg * 0.6; s += Math.min(1, kg / 75) * (0.35 + 0.65 * (g.sat || 0)); }
+    return Math.max(0.3, 1 - 0.6 * Math.min(1, s));
+  }
+  // ÉVÉNEMENT DE PRISE (identifiable, pour la synchronisation) ; l'adversaire sent qu'on l'attrape
+  onGrab(g, who) {
+    g.who = who; const o = this.ctrlOf(g.body);
+    if (o) { o.balance -= 0.1 * Math.abs(g.lev); o.grabbedBy = who; o.grabT = this.time; if (o.atk && (g.lev >= 1 || o.atk.h === (/droit/.test(g.bn) ? 1 : 0))) o.atk = null; }
+    this.emit({ t: 'grab', g: g.id, b: g.body.nid, bn: g.bn, tt: Math.round(g.t * 100) / 100, by: (who && who.id) || 'host', s: g.side ?? 0 });
+  }
   // point tenu, dans le monde
   grabPoint(g) {
-    if (g.body) { const B = g.body, a = g.a ?? g.i, b = g.b ?? g.i, t = g.t ?? 0; return [B.p[a * 3] + (B.p[b * 3] - B.p[a * 3]) * t, B.p[a * 3 + 1] + (B.p[b * 3 + 1] - B.p[a * 3 + 1]) * t, B.p[a * 3 + 2] + (B.p[b * 3 + 2] - B.p[a * 3 + 2]) * t]; }
+    if (g.body) return pointOf(g.body, g);
     if (this.host) { const T = g.hum; if (!T) return null; const c = T === this.me ? this.player.p : T.cap.p; return [c.x + g.off[0], c.y + g.off[1], c.z + g.off[2]]; }
     const p = this.pups.get(g.hum); return p ? [p.x + g.off[0], p.y + g.off[1], p.z + g.off[2]] : null;
   }
-  // PHYSIQUE D'UNE PRISE (chez l'hôte) : la main et le point tenu sont reliés par un ressort raide. L'écart déplace le corps tenu
-  // (il n'est jamais téléporté : correction limitée, collisions du décor gérées par sa propre physique), fait perdre l'équilibre
-  // selon l'endroit tenu et la vitesse du geste ; trop d'écart et la main lâche. holdHand : la main du joueur local est retenue
-  // par le poids de ce qu'elle tient (les mains des invités viennent de chez eux).
-  pullGrab(h, who, dt, holdHand) {
-    const g = h.grab, lev = MeleeGame.lever(g.bn || '');
-    if (g.body && (!g.body.live[g.a ?? g.i] || !g.body.live[g.b ?? g.i])) return this.dropGrab(h, who);
-    if (g.hum && (!g.hum.alive || (g.hum !== this.me && !this.remotes.has(g.hum.id)))) return this.dropGrab(h, who);
-    const P = this.grabPoint(g); if (!P) return this.dropGrab(h, who);
-    const e = [h.p[0] - P[0], h.p[1] - P[1], h.p[2] - P[2]], el = Math.hypot(...e), hv = Math.hypot(...h.v);
-    g.far = el > 0.5 ? (g.far || 0) + dt : 0;   // la prise ne lâche que si la main est arrachée loin du point tenu, ou trop longtemps
-    g.t0 = g.t0 ?? this.time; const young = this.time - g.t0 < 0.5;   // juste après la saisie : la main de l'invité arrive encore
-    if (!young && (el > 0.85 || g.far > 0.35)) return this.dropGrab(h, who, true);
-    if (g.body) {
-      const B = g.body, a = g.a ?? g.i, b = g.b ?? g.i, t = g.t ?? 0, wa = 1 - t, wb = t, sc = 1 / (wa * wa + wb * wb || 1), kk = B.debris ? 0.55 : 0.3, lim = 0.06;
-      const c = e.map((x) => Math.max(-lim, Math.min(lim, x * kk)));
-      for (const [j, w] of [[a, wa], [b, wb]]) { if (!w) continue; B.p[j * 3] += c[0] * w * sc; B.p[j * 3 + 1] += c[1] * w * sc; B.p[j * 3 + 2] += c[2] * w * sc; }
-      const o = B.owner;
-      if (o && o.alive && o.f === B && o.cap) {
-        if (o.state !== 'down') { o.cap.v.x += e[0] * 38 * lev * dt; o.cap.v.z += e[2] * 38 * lev * dt; }
-        // déséquilibre : secouer, tirer fort, ou appuyer vers le bas (on le plaque au sol)
-        const down = Math.max(0, -e[1]) * (h.v[1] < 0 ? 1 : 0.4);
-        o.balance -= dt * (0.35 + hv * 0.4 + el * 4 + down * 6) * lev; o.f.strength = Math.min(o.f.strength, 0.45); o.atk = null;
-        if (o.balance < 0) o.knock(1.4);
-        if (o.state === 'down' && (down > 0.05 || h.p[1] < P[1] + 0.05)) o.downT = Math.max(o.downT, 0.5);   // tenu plaqué : il ne se relève pas
-        o.grabbedBy = who; o.grabT = this.time;
+  // PHYSIQUE D'UNE PRISE (chez l'hôte) : voir grab.js. local : la main est simulée ici (joueur local), elle subit la réaction et
+  // le bras tendu transmet la traction au corps du joueur (on est entraîné par ce qu'on tire, on recule en poussant fort).
+  pullGrab(h, who, dt, local) {
+    const g = h.grab;
+    if (g.hum) return this.pullHuman(h, who, dt, local);
+    const ctrl = this.ctrlOf(g.body), r = stepGrab(h, g, dt, ctrl, { hand: local });
+    if (r.torn) return this.dropGrab(h, who, r.why);
+    if (ctrl) { ctrl.grabbedBy = who; ctrl.grabT = this.time; this.disarm(ctrl, g, h, who, dt); }
+    if (local) {
+      const S = h.S, d = Math.hypot(h.p[0] - S[0], h.p[1] - S[1], h.p[2] - S[2]), taut = d > HAND.reach - 0.03 ? 1 : 0.3, M = GRIP.Mholder;
+      this.player.v.x -= g.F[0] / M * dt * taut; this.player.v.z -= g.F[2] / M * dt * taut;
+      // bras tendu et poigne saturée : on ne s'éloigne pas plus vite que le point tenu (ses pieds ne tirent pas plus que la poigne)
+      if (taut === 1 && g.sat > 0.6 && g.body) {
+        const Q = pointOf(g.body, g), ux = S[0] - Q[0], uz = S[2] - Q[2], ul = Math.hypot(ux, uz);
+        if (ul > 0.05) { const V = velOf(g.body, g, dt), vq = (V[0] * ux + V[2] * uz) / ul, vp = (this.player.v.x * ux + this.player.v.z * uz) / ul, ex = vp - vq - 0.15;
+          if (ex > 0) { const k = ex * Math.min(1, (g.sat - 0.6) * 2.5); this.player.v.x -= ux / ul * k; this.player.v.z -= uz / ul * k; } }
       }
-      if (holdHand) { const m = B.debris ? 0.12 : 0.25 * Math.min(1.5, lev); h.p[0] -= e[0] * m; h.p[1] -= e[1] * m; h.p[2] -= e[2] * m; }
-    } else {
-      // un autre joueur : sa capsule est tirée ou poussée (il garde ses commandes, mais il sent la prise)
-      const T = g.hum, dv = [e[0] * 30 * lev * dt, e[2] * 30 * lev * dt];
-      if (T === this.me) { this.player.v.x += dv[0]; this.player.v.z += dv[1]; this.player.stun = Math.max(this.player.stun, 0.2); this.me.pushT = this.time; }
-      else { T.push = T.push || [0, 0]; T.push[0] += dv[0]; T.push[1] += dv[1]; }
-      if (hv > 5 && this.time - (g.stagT || 0) > 0.8) { g.stagT = this.time; if (T === this.me) this.punch = [0.04, (Math.random() - 0.5) * 0.06]; else this.send(T.id, { t: 'stag' }); }
-      if (holdHand) { h.p[0] -= e[0] * 0.3; h.p[1] -= e[1] * 0.3; h.p[2] -= e[2] * 0.3; }
+      const lim = HAND.reach + 0.05; if (d > lim) { const k = lim / d; for (let i = 0; i < 3; i++) h.p[i] = S[i] + (h.p[i] - S[i]) * k; }   // le bras ne s'allonge pas
     }
   }
-  dropGrab(h, who, torn) { h.grab = null; if (who === this.me) { if (torn) this.feed('Ta prise a lâché', 'info'); } else if (who && who.remote) this.send(who.id, { t: 'ungrabbed', s: h.side, torn: !!torn }); }
-  // lâcher : l'élan de la main passe dans ce qu'on tenait (on le projette)
+  // un autre joueur tenu : sa capsule reçoit la force de la prise (bornée par la poigne), il garde ses commandes mais la sent
+  pullHuman(h, who, dt, local) {
+    const g = h.grab, T = g.hum;
+    if (!T || !T.alive || (T !== this.me && !this.remotes.has(T.id))) return this.dropGrab(h, who, 'lost');
+    const P = this.grabPoint(g); if (!P) return this.dropGrab(h, who, 'lost');
+    g.age = (g.age || 0) + dt; const e = [h.p[0] - P[0], h.p[1] - P[1], h.p[2] - P[2]], el = Math.hypot(...e), hv = Math.hypot(...h.v);
+    let F = e.map((v) => v * GRIP.K); const fl = Math.hypot(...F); if (fl > GRIP.Fmax) F = F.map((v) => v * GRIP.Fmax / fl); g.F = F; g.sat = Math.min(1, fl / GRIP.Fmax);
+    g.far = el > 0.5 ? (g.far || 0) + dt : 0;
+    if (g.age > 0.5 && (el > 0.85 || g.far > 0.35)) return this.dropGrab(h, who, 'slip');
+    const dv = [F[0] / GRIP.Mholder * dt * 0.9, F[2] / GRIP.Mholder * dt * 0.9];
+    if (T === this.me) { this.player.v.x += dv[0]; this.player.v.z += dv[1]; this.player.stun = Math.max(this.player.stun, 0.2); this.me.pushT = this.time; }
+    else { T.push = T.push || [0, 0]; T.push[0] += dv[0]; T.push[1] += dv[1]; }
+    if (hv > 5 && this.time - (g.stagT || 0) > 0.8) { g.stagT = this.time; if (T === this.me) this.punch = [0.04, (Math.random() - 0.5) * 0.06]; else this.send(T.id, { t: 'stag' }); }
+    if (local) { h.v[0] -= F[0] / GRIP.mHand * dt; h.v[1] -= F[1] / GRIP.mHand * dt; h.v[2] -= F[2] / GRIP.mHand * dt; }
+  }
+  // tenir le poignet ou l'avant-bras armé et le tordre (traction à fond ou geste brusque) fait lâcher l'arme
+  disarm(ctrl, g, h, who, dt) {
+    if (!/main|avant-bras/.test(g.bn)) return; const side = /droit/.test(g.bn) ? 1 : 0, it = ctrl.hands[side] && ctrl.hands[side].item; if (!it) return;
+    g.twist = g.sat > 0.95 || Math.hypot(...h.v) > 5 ? (g.twist || 0) + dt : Math.max(0, (g.twist || 0) - dt);
+    if (g.twist > 0.3) { ctrl.drop(side); g.twist = 0; if (who === this.me) this.feed(`Tu désarmes ${ctrl.name}`, 'good'); this.emit({ t: 'disarm', b: ctrl.f.nid, s: side }); }
+  }
+  dropGrab(h, who, why) {
+    const g = h.grab; h.grab = null; if (g && g.id) this.emit({ t: 'ungrab', g: g.id, why: why || 'release' });
+    const torn = why === 'slip' || why === 'torn';
+    if (who === this.me) { if (torn) this.feed('Ta prise a lâché', 'info'); else if (why === 'cut') this.feed('Le membre que tu tenais est tombé', 'info'); }
+    else if (who && who.remote) this.send(who.id, { t: 'ungrabbed', s: h.side, torn });
+  }
+  // lâcher : ce qu'on tenait garde la vitesse que la prise lui a donnée (rien n'est ajouté). Un autre joueur reçoit l'élan de la main.
   letGo(h, who, toss) {
-    const g = h.grab, v = h.v; h.grab = null; if (!g) return; const sp = Math.hypot(...v);
-    if (g.body) {
-      const B = g.body, k = B.debris ? 0.9 : 0.55;
-      if (toss && sp > 2) for (let i = 0; i < B.n; i++) if (B.live[i]) B.kick(i, [v[0] * k, v[1] * k * 0.6 + 0.8, v[2] * k], DT);
-      if (B.owner && B.owner.alive && B.owner.knock && sp > 3) { B.owner.knock(1.6); B.owner.grabbedBy = who; B.owner.grabT = this.time; }
-    } else if (g.hum && toss && sp > 2) {
+    const g = h.grab, v = h.v; if (!g) return; this.dropGrab(h, null, 'release'); const sp = Math.hypot(...v);
+    if (g.hum && toss && sp > 2) {
       const T = g.hum, dv = [v[0] * 0.5, v[2] * 0.5];
       if (T === this.me) { this.player.v.x += dv[0]; this.player.v.z += dv[1]; this.me.pushT = this.time; } else if (T.id) { T.push = T.push || [0, 0]; T.push[0] += dv[0]; T.push[1] += dv[1]; }
       T.lastHit = who; T.lastHitT = this.time;
+    } else if (g.body) { const o = this.ctrlOf(g.body); if (o) { o.grabbedBy = who; o.grabT = this.time; } }
+  }
+  // MAINS VIDES CONTRE LES CORPS : la main ne passe pas à travers ; elle repousse ce qu'elle touche (voir grab.js)
+  handTouch(dt) {
+    if (!this.me.alive) return;
+    const list = []; for (const b of this.bots) list.push({ B: b.f, ctrl: this.ctrlOf(b.f) }); for (const d of this.debris) list.push({ B: d, ctrl: null });
+    for (const h of this.hands.h) {
+      if (h.item || h.grab) continue;
+      const c = handContact(h, list, dt);
+      if (c && c.ctrl) { c.ctrl.pushedBy = this.me; c.ctrl.pushT = this.time; }
     }
+  }
+  // CHOCS DU CORPS CONTRE LE DÉCOR : l'articulation qui frappe le plus fort ce pas-ci, sa vitesse vers la surface et la normale de
+  // la surface donnent la zone touchée, les dégâts, la réaction (la tête rebondit) et la trace de sang au bon endroit
+  impacts(b, dt) {
+    const f = b.f; if (!b.alive || f.impI < 0) return;
+    const v = f.hit / dt, i = f.impI; if (v < 6 || FEET.has(i) || this.time - (b.impT || 0) < 0.25) return;
+    b.impT = this.time;
+    const zone = JZONE[i] || JZONE[f.par[i]] || 'torso', dmg = (v - 6) * 7 * (zone === 'head' ? 1.3 : zone === 'torso' ? 1 : 0.8), n = f.impN, p = f.get(i), r = f.rad[i];
+    const w = b.health.wound({ zone, kind: 'blunt', dmg });
+    if (zone === 'head') f.kick(J.HEAD, n.map((x) => x * v * 0.2), dt);
+    if (dmg > 5) this.fx.blood(p, n, 1.2, Math.min(12, dmg * 0.5));
+    if (dmg > 10) this.fx.decal(p[0] - n[0] * r, p[1] - n[1] * r, p[2] - n[2] * r, 0.08 + Math.min(0.25, dmg * 0.01), n);
+    this.sound('thud', Math.min(1, v / 12));
+    const who = this.recentHolder(b); if (who) { b.lastHit = who; this.pts(who, 10, 'Projeté contre le décor', 'slams'); }
+    this.injury(b, w, who);
+  }
+  // capsule d'un adversaire debout qui s'écrase contre un mur (poussé, tiré, projeté)
+  slam(b, dv, n) {
+    if (this.time - (b.impT || 0) < 0.3) return; const dmg = (dv - 2.5) * 11; if (dmg <= 0) return;
+    b.impT = this.time;
+    const f = b.f, head = b.grabs.some((g) => g.lev > 1.2), zone = head ? 'head' : 'torso', w = b.health.wound({ zone, kind: 'blunt', dmg: head ? dmg * 1.2 : dmg });
+    f.kick(J.HEAD, n.map((v) => v * dv * 0.6), DT); f.kick(J.CHEST, n.map((v) => v * dv * 0.3), DT);   // le corps rebondit sur le mur, la tête part en arrière
+    b.swayV[0] += n[0] * dv * 0.25; b.swayV[1] += n[2] * dv * 0.25; b.balance -= dv * 0.08;
+    const c = f.get(head ? J.HEAD : J.CHEST), wp = [c[0] - n[0] * 0.22, c[1], c[2] - n[2] * 0.22];
+    if (dmg > 8) { this.fx.blood(wp, n, 1.2, Math.min(10, dmg * 0.4)); if (dmg > 14) this.fx.decal(wp[0], wp[1], wp[2], 0.1 + Math.min(0.2, dmg * 0.008), n); }
+    this.sound('thud', Math.min(1, dv / 6));
+    const who = this.recentHolder(b); if (who) { b.lastHit = who; this.pts(who, 10, 'Plaqué contre le mur', 'slams'); }
+    this.injury(b, w, who);
+  }
+  recentHolder(b) { return b.grabbedBy && this.time - (b.grabT || 0) < 1.5 ? b.grabbedBy : b.pushedBy && this.time - (b.pushT || 0) < 1.5 ? b.pushedBy : null; }
+  // conséquences d'une blessure : élimination, KO, message (graves seulement), événement pour la synchronisation
+  injury(b, w, by) {
+    if (!w || w.sev === 'none' || w.sev === 'minor') return;
+    if (b.f.nid != null) this.emit({ t: 'inj', b: b.f.nid, z: w.zone, s: w.sev });
+    if (w.sev === 'fatal') return this.kill(b, by || b.lastHit, b.health.cause);
+    if (b.health.ko > 0 && b.state !== 'down') b.knock(b.health.ko);
+    if (by !== this.me || this.time - (b.injT || 0) < 0.8) return; b.injT = this.time;
+    const txt = w.sev === 'critical' ? (b.health.ko > 0 ? `${b.name} est assommé` : w.zone === 'torso' ? `${b.name} : touché gravement au torse` : `${b.name} : état critique`) : w.lost || b.health.sev.has(w.zone) ? `${b.name} : ${ZONE_NAME[w.zone]} hors d'usage` : `${b.name} saigne abondamment`;
+    this.feed(txt, 'good');
+  }
+  feedInjury(b, txt) { if (this.recentHolder(b) === this.me || b.lastHit === this.me) this.feed(`${b.name} ${txt}`, 'good'); }
+  // SANG : les moignons giclent au rythme du cœur (tant qu'il bat), dans l'axe du membre coupé ; les morceaux saignent par la coupe
+  bleedFx(dt) {
+    for (const b of this.bots) {
+      const f = b.f, beat = b.alive ? 1.2 + (100 - b.health.blood) * 0.012 : 0;
+      for (const bone of f.bones) {
+        if (!bone.stump || bone.gone || !f.live[bone.b]) continue;
+        const rate = b.alive ? b.health.wounds.reduce((a, w) => a + (w.zone === bone.limb ? w.rate : 0), 0) : Math.max(0, 0.6 - (this.time - b.deadT) * 0.06);
+        if (rate <= 0.05) continue;
+        bone.ph = (bone.ph || Math.random()) + dt * (beat || 0.8); if (bone.ph < 1) continue; bone.ph -= 1;
+        const E = f.get(bone.b), A = f.get(bone.a), d = vec.norm(vec.sub(E, A));
+        this.fx.blood(E, d, b.alive ? 1.2 + Math.min(2.5, rate * 0.7) : 0.3, Math.min(9, 1 + rate * (b.alive ? 2.2 : 1)));
+      }
+    }
+    for (const d of this.debris) {
+      if (!(d.bleed > 0) || d.n < 2 || !d.live[0] || !d.live[1]) continue; d.bleed -= dt * 0.25;
+      if (Math.random() < dt * 5 * d.bleed) { const q = d.get(0), o = vec.norm(vec.sub(q, d.get(1))); this.fx.blood(q, o, 0.6 + d.bleed * 0.3, 1); }
+    }
+  }
+  // journal d'événements (coupes, entailles, blessures, prises) : rejoué chez les invités et pour ceux qui arrivent en cours de partie
+  emit(ev) {
+    if (KEEP.has(ev.t)) { this.cutLog.push(ev); if (this.cutLog.length > 400) this.cutLog.shift(); }
+    if (this.net && this.host) this.bcast(ev);
+  }
+  // état sérialisable des prises et de la santé (multijoueur, session suivante)
+  netState() {
+    const grabs = []; for (const h of this.hands.h) if (h.grab && h.grab.id) grabs.push({ by: 'me', ...grabState(h.grab) });
+    for (const r of this.remotes.values()) for (const h of r.hands) if (h.grab && h.grab.id) grabs.push({ by: r.id, ...grabState(h.grab) });
+    return { grabs, health: this.bots.map((b) => [b.f.nid, b.health.toJSON()]), me: this.me.health.toJSON() };
   }
 
   humans() { const out = this.me.alive ? [this.me] : []; for (const r of this.remotes.values()) if (r.alive && r.st) out.push(r); return out; }
   capOf(H) { if (H === this.me) { const P = this.player; return { x: P.p.x, y: P.p.y, z: P.p.z, h: P.h, vx: P.v.x, vz: P.v.z }; } const c = H.cap; return { x: c.p.x, y: c.p.y, z: c.p.z, h: c.h, vx: c.v.x, vz: c.v.z }; }
   humanHurt(H, r, by) {
     if (H === this.me) return this.playerHurt(r, by);
-    H.lastHit = by; H.lastHitT = this.time; this.send(H.id, { t: 'hurt', dmg: Math.round(r.dmg * 10) / 10, dir: r3(r.dir), part: r.part, by: by && by.name || '' });
+    H.lastHit = by; H.lastHitT = this.time; this.send(H.id, { t: 'hurt', dmg: Math.round(r.dmg * 10) / 10, dir: r3(r.dir), part: r.part, kind: r.kind, by: by && by.name || '' });
   }
   // joueurs entre eux : chaque arme (ou poing) tenue contre la capsule des autres joueurs
   pvp(dt) {
@@ -454,20 +574,26 @@ export class MeleeGame {
     this.debris = this.debris.filter((d) => { if (kb.has(d)) return true; removeBody(d); return false; });
   }
   gBot(id, name, cols) { const f = new Fighter(palette(...cols)); f.nid = id; const bt = { f, nid: id, name, alive: true, hands: [] }; f.owner = bt; this.bots.push(bt); return bt; }
-  setKind(it, kind) { const h = it.hand; it.kind = kind; it.def = ITEMS[kind]; it.L = it.def.L; it.TS = Math.hypot(it.L, it.S); this.scene.remove(it.mesh); it.mesh = itemMesh(kind); this.scene.add(it.mesh); if (h) it.hand = h; }
+  setKind(it, kind) { const h = it.hand; it.kind = kind; it.def = ITEMS[kind]; it.L = it.def.L; it.TS = Math.hypot(it.L, it.S); this.scene.remove(it.mesh); it.mesh = itemMesh(kind); it.bloodMesh = null; this.scene.add(it.mesh); if (h) it.hand = h; }
   applyCut(d) {
     const B = this.bodyByNid(d.b); if (!B) return; const bone = B.bones.find((x) => x.name === d.bn && !x.gone); if (!bone) return;
     const F = B.frame(bone), X = [0, 1, 2].map((i) => F.o[i] + F.x[i] * d.X[0] + F.y[i] * d.X[1] + F.z[i] * d.X[2]), N = vec.norm([0, 1, 2].map((i) => F.x[i] * d.N[0] + F.y[i] * d.N[1] + F.z[i] * d.N[2]));
     const piece = B.cut(bone, X, N, null, DT); if (!piece) return; piece.nid = d.pid; piece.bleed = 0; this.debris.push(piece); if (B.lost && piece.limb) B.lost.add(piece.limb);
   }
-  applyWound(d) { const B = this.bodyByNid(d.b); if (!B) return; const bone = B.bones.find((x) => x.name === d.bn && !x.gone); if (bone && Array.isArray(d.l)) addWound(bone, d.l, +d.sz || 0.05, d.n || [0, 0, 1]); }
+  applyWound(d) { const B = this.bodyByNid(d.b); if (!B) return; const bone = B.bones.find((x) => x.name === d.bn && !x.gone); if (bone && Array.isArray(d.l)) addWound(bone, d.l, +d.sz || 0.05, d.n || [0, 0, 1], d.k); }
+  // entaille reçue de l'hôte : même géométrie, au même endroit du membre
+  applyNotch(d) {
+    const B = this.bodyByNid(d.b); if (!B) return; const bone = B.bones.find((x) => x.name === d.bn && !x.gone); if (!bone || ![d.X, d.N, d.U].every((v) => Array.isArray(v) && v.length === 3)) return;
+    if (B.notchLocal(bone, d.X, d.N, d.U, +d.dm || 0.01, +d.ang || 0.12)) { const g = (bone.gashes ||= []).find((q) => Math.abs(q.X[1] - d.X[1]) < 0.01); if (g) g.dep = Math.max(g.dep, d.dm / (2 * bone.r)); else bone.gashes.push({ X: d.X, N: d.N, U: d.U, dep: d.dm / (2 * bone.r) }); }
+  }
   onEvent(d) {
     const me = this.me;
     switch (d.t) {
-      case 'sync': for (const [id, name, cols, al] of d.bots || []) { let bt = this.bots.find((x) => x.nid === id); if (!bt) bt = this.gBot(id, name, cols); bt.alive = !!al; } for (const c of d.log || []) { if (c.t === 'wd') this.applyWound(c); else this.applyCut(c); } this.synced = true; break;
+      case 'sync': for (const [id, name, cols, al] of d.bots || []) { let bt = this.bots.find((x) => x.nid === id); if (!bt) bt = this.gBot(id, name, cols); bt.alive = !!al; } for (const c of d.log || []) { if (c.t === 'wd') this.applyWound(c); else if (c.t === 'notch') this.applyNotch(c); else this.applyCut(c); } this.synced = true; break;
       case 'cut': if (this.synced) this.applyCut(d); break;
+      case 'notch': if (this.synced) this.applyNotch(d); break;
       case 'wd': if (this.synced) this.applyWound(d); break;
-      case 'hurt': if (me.alive) this.playerHurt({ dmg: d.dmg, dir: d.dir, part: d.part }, { name: d.by }); break;
+      case 'hurt': if (me.alive) this.playerHurt({ dmg: d.dmg, dir: d.dir, part: d.part, kind: d.kind }, { name: d.by }); break;
       case 'pts': if (d.s) this.stats[d.s]++; if (d.n || d.txt) this.addScore(d.n || 0, d.txt); break;
       case 'hm': this.hitmark(!!d.big); break;
       case 'push': if (me.alive && Array.isArray(d.v)) { this.player.v.x += +d.v[0] || 0; this.player.v.z += +d.v[1] || 0; this.player.stun = Math.max(this.player.stun, 0.2); me.pushT = this.time; } break;
@@ -493,16 +619,17 @@ export class MeleeGame {
     const P = this.player, k = (c) => this.keys.has(c), me = this.me;
     if (me.alive) {
       const vB = Math.hypot(P.v.x, P.v.z);
-      P.update(dt, { fwd: (k('KeyW') ? 1 : 0) - (k('KeyS') ? 1 : 0), right: (k('KeyD') ? 1 : 0) - (k('KeyA') ? 1 : 0), yaw: this.yaw, pitch: this.pitch, jump: k('Space'), sprint: k('ShiftLeft') || k('ShiftRight'), crouch: k('KeyC') || k('ControlLeft') });
+      const legs = (0.5 + 0.5 * me.health.legs()) * this.strain();     // jambe blessée : on avance moins vite ; on traîne ce qu'on tient
+      P.update(dt, { fwd: ((k('KeyW') ? 1 : 0) - (k('KeyS') ? 1 : 0)) * legs, right: ((k('KeyD') ? 1 : 0) - (k('KeyA') ? 1 : 0)) * legs, yaw: this.yaw, pitch: this.pitch, jump: k('Space'), sprint: k('ShiftLeft') || k('ShiftRight'), crouch: k('KeyC') || k('ControlLeft') });
+      this.leanTo(dt);
       if (this.time - (me.pushT || 0) < 1 && vB > 5) { const lost = vB - Math.hypot(P.v.x, P.v.z); if (lost > 4) { const dmg = (lost - 4) * 7; me.pushT = 0; this.playerHurt({ dmg, dir: [0, 0, 0], part: 'torso' }, me.lastHit && this.time - (me.lastHitT || 0) < 3 ? me.lastHit : null); this.sound('thud', 0.8); } }   // plaqué contre un mur
-      me.hp -= me.bleed * dt; me.bleed = Math.max(0, me.bleed - dt * 0.15); if (me.hp < 100 && me.bleed <= 0 && this.time - (me.hurtT || 0) > 6) me.hp = Math.min(100, me.hp + dt * 4);
-      if (me.hp <= 0) this.playerDie();
+      if (me.health.step(dt) === 'fatal' || me.health.dead) this.playerDie();
     } else { this.deadT -= dt; if (this.deadT <= 0) this.spawnPlayer(); }
     // on ne traverse ni les autres joueurs ni les adversaires
     const pts = []; for (const p of this.pups.values()) if (p.alive) pts.push([p.x, p.y, p.z]); for (const b of this.bots) if (b.alive && b.f.live[J.PELV]) { const q = b.f.get(J.PELV); pts.push([q[0], q[1] - 0.95, q[2]]); }
-    for (const o of pts) { const dx = P.p.x - o[0], dz = P.p.z - o[2], d = Math.hypot(dx, dz); if (d < 0.62 && d > 1e-4 && Math.abs(P.p.y - o[1]) < 1.5) { P.p.x += dx / d * (0.62 - d); P.p.z += dz / d * (0.62 - d); } }
+    for (const o of pts) { const dx = P.p.x - o[0], dz = P.p.z - o[2], d = Math.hypot(dx, dz); if (d < 0.62 && d > 1e-4 && Math.abs(P.p.y - o[1]) < 1.5) { const x = P.p.x + dx / d * (0.62 - d), z = P.p.z + dz / d * (0.62 - d); if (!this.phys.hit(x, P.p.y + 0.02, z, PLAYER.radius, P.h)) { P.p.x = x; P.p.z = z; } } }   // jamais dans un mur
     this.stepMyHands(dt);
-    for (const h of this.hands.h) if (h.grab) { const g = h.grab; if (!me.alive || (g.body && !g.body.live[g.i]) || (g.hum && !this.pups.has(g.hum))) { this.gRelease(h); continue; } const P = this.grabPoint(g); if (P) { h.p[0] += (P[0] - h.p[0]) * 0.2; h.p[1] += (P[1] - h.p[1]) * 0.2; h.p[2] += (P[2] - h.p[2]) * 0.2; } }
+    for (const h of this.hands.h) if (h.grab) { const g = h.grab; if (!me.alive || (g.body && (!g.body.live[g.a] || !g.body.live[g.b])) || (g.hum && !this.pups.has(g.hum))) { this.gRelease(h); continue; } const P = this.grabPoint(g); if (P) { h.p[0] += (P[0] - h.p[0]) * 0.2; h.p[1] += (P[1] - h.p[1]) * 0.2; h.p[2] += (P[2] - h.p[2]) * 0.2; } }
     for (const p of this.pups.values()) p.update(dt, p.st, this.phys);
     const circ = [{ x: P.p.x, z: P.p.z, r: 0.38, vx: P.v.x, vz: P.v.z }];
     for (const h of this.hands.h) circ.push({ x: h.p[0], z: h.p[2], r: 0.06, vx: h.v[0], vz: h.v[2] });
@@ -512,38 +639,47 @@ export class MeleeGame {
     this.fx.update(dt);
   }
   // ---------- contacts ----------
+  // CONTACT ARME / CORPS (résolu physiquement dans combat.js) : géométrie modifiée (section ou entaille au point d'impact),
+  // blessure par zone (santé), réactions, effets proportionnés et événements de synchronisation
   hit(it, attacker, body, bone, h, G, T) {
-    const owner = body.owner, res = resolveHit(this, it, body, bone, h, G, T, DT); if (!res) return;
-    const p = h.b, dir = vec.norm(vec.sub(it.vel(h.s), [0, 0, 0]));
-    if (res.cut) {
-      const piece = res.piece; piece.bleed = 3; piece.nid = nid(piece); this.debris.push(piece);
-      if (body.nid != null) { const ev = { t: 'cut', b: body.nid, bn: bone.name, X: r3(res.Xl), N: r3(res.Nl), pid: piece.nid }; this.cutLog.push(ev); if (this.cutLog.length > 400) this.cutLog.shift(); if (this.net) this.bcast(ev); }
-      this.fx.blood(p, dir, 3.5, 22); this.fx.blood(p, [0, 1, 0], 2, 8);
-      if (owner) {
-        owner.hp -= res.dmg; owner.lastHit = attacker; owner.hurt(res.E * 0.6, false);
-        this.pts(attacker, 0, null, 'cuts'); if (res.zone === 'neck') this.pts(attacker, 60, 'DÉCAPITATION !', 'heads'); else this.pts(attacker, 20, bone.name.replace(/ (gauche|droite?)$/, '') + ' tranché'); this.mark(attacker, true);
-        if (res.zone === 'neck') { owner.hp = -1; this.kill(owner, attacker); }
-      } else this.mark(attacker, false);
-      this.sound('cut', Math.min(1, res.E / 60));
-      return;
+    const owner = body.owner, alive = owner && owner.alive && owner.f === body ? owner : null, res = resolveHit(this, it, body, bone, h, G, T, DT); if (!res) return;
+    const p = h.b, dir = res.dir;
+    if (res.cut) { const piece = res.piece; piece.bleed = 3; piece.nid = nid(piece); this.debris.push(piece); if (body.lost) body.lost.add(res.zone); res.ev.pid = piece.nid; for (const g of this.allGrabs()) if (g.body === body && (!body.live[g.a] || !body.live[g.b])) g.cutOff = true; }
+    if (res.ev && body.nid != null) this.emit({ ...res.ev, b: body.nid, X: r3(res.ev.X), N: r3(res.ev.N), ...(res.ev.U ? { U: r3(res.ev.U), dm: Math.round(res.ev.dm * 1000) / 1000, ang: res.ev.ang } : {}) });
+    // effets : quantité de sang selon la profondeur réellement atteinte ; l'arme se couvre de sang si elle a entamé la chair
+    if (res.cut) { this.fx.blood(p, dir, 3.5, 22); this.fx.blood(p, [0, 1, 0], 2, 8); it.blood = 1; }
+    else if (res.notch) { this.fx.blood(p, dir, 1.5 + res.depth * 2.5, Math.round(3 + res.depth * 16)); it.blood = Math.min(1, (it.blood || 0) + 0.3 + res.depth); }
+    else if (res.kind !== 'blunt') {
+      this.fx.blood(p, dir, 2.5, Math.min(12, 2 + res.dmg * 0.4)); it.blood = Math.min(1, (it.blood || 0) + 0.3);
+      const F = body.frame(bone), wl = [vec.dot(vec.sub(p, F.o), F.x), vec.dot(vec.sub(p, F.o), F.y), vec.dot(vec.sub(p, F.o), F.z)], wsz = 0.04 + Math.min(0.06, res.dmg * 0.002), wn = [vec.dot(dir, F.x) * -1, 0, vec.dot(dir, F.z) * -1]; addWound(bone, wl, wsz, wn);
+      if (body.nid != null) this.emit({ t: 'wd', b: body.nid, bn: bone.name, l: r3(wl), sz: Math.round(wsz * 1000) / 1000, n: r3(wn) });
+    } else if (res.dmg > 6) {                                           // contusion : la peau marque là où le coup a porté
+      const F = body.frame(bone), wl = [vec.dot(vec.sub(p, F.o), F.x), vec.dot(vec.sub(p, F.o), F.y), vec.dot(vec.sub(p, F.o), F.z)], wsz = 0.05 + Math.min(0.07, res.dmg * 0.003), wn = [-vec.dot(dir, F.x), 0, -vec.dot(dir, F.z)]; addWound(bone, wl, wsz, wn, 'bruise');
+      if (body.nid != null) this.emit({ t: 'wd', b: body.nid, bn: bone.name, l: r3(wl), sz: Math.round(wsz * 1000) / 1000, n: r3(wn), k: 'bruise' });
+      if (res.dmg > 14 && res.zone === 'head') this.fx.blood(p, dir, 1.2, Math.min(6, res.dmg * 0.2));
     }
-    if (owner) {
-      owner.hp -= res.dmg; owner.lastHit = attacker; owner.hurt(res.E, res.ko);
-      if (res.kind !== 'blunt') { this.fx.blood(p, dir, 2.5, Math.min(12, 2 + res.dmg * 0.4)); const F = body.frame(bone), wl = [vec.dot(vec.sub(p, F.o), F.x), vec.dot(vec.sub(p, F.o), F.y), vec.dot(vec.sub(p, F.o), F.z)], wsz = 0.04 + Math.min(0.06, res.dmg * 0.002), wn = [vec.dot(dir, F.x) * -1, 0, vec.dot(dir, F.z) * -1]; addWound(bone, wl, wsz, wn);
-        if (body.nid != null) { const ev = { t: 'wd', b: body.nid, bn: bone.name, l: r3(wl), sz: Math.round(wsz * 1000) / 1000, n: r3(wn) }; this.cutLog.push(ev); if (this.cutLog.length > 400) this.cutLog.shift(); if (this.net) this.bcast(ev); } }
-      else if (res.dmg > 8) this.fx.blood(p, dir, 1.5, Math.min(6, res.dmg * 0.2));
-      this.mark(attacker, false); this.pts(attacker, Math.round(res.dmg / 4), res.ko ? `${owner.name} est assommé` : null);
-      this.sound(res.kind === 'blunt' ? 'thud' : 'slash', Math.min(1, res.E / 50));
-    } else { this.fx.blood(p, dir, 1, 3); this.sound('thud', 0.3); }
+    if (alive) {
+      alive.lastHit = attacker; body.soften([bone.a, bone.b], 0.6);       // le membre touché encaisse (il cède un instant)
+      const w = alive.health.wound(res.wound);
+      alive.hurt(res.cut ? res.E * 0.6 : res.E, alive.health.ko > 0, dir);
+      if (res.cut) { this.pts(attacker, 0, null, 'cuts'); if (res.zone === 'neck') this.pts(attacker, 60, 'DÉCAPITATION !', 'heads'); else this.pts(attacker, 20, bone.name.replace(/ (gauche|droite?)$/, '') + ' tranché'); this.mark(attacker, true); }
+      else { this.mark(attacker, res.notch && res.depth > 0.5); this.pts(attacker, Math.round((res.wound.dmg || 0) / 4), null); }
+      this.injury(alive, w, attacker);
+    } else this.mark(attacker, false);
+    this.sound(res.cut ? 'cut' : res.kind === 'blunt' ? 'thud' : 'slash', Math.min(1, res.E / (res.cut ? 60 : 50)));
     if (it.def.breaks && res.kind === 'blunt' && res.E > 12) this.breakItem(it);
   }
+  allGrabs() { const out = []; for (const h of this.hands.h) if (h.grab) out.push(h.grab); for (const r of this.remotes.values()) for (const h of r.hands) if (h.grab) out.push(h.grab); return out; }
   playerHurt(r, b) {
-    const me = this.me; me.hp -= r.dmg; me.hurtT = this.time; me.lastHit = b; if (r.dmg > 12) me.bleed += r.dmg * 0.02;
+    const me = this.me; me.hurtT = this.time; me.lastHit = b;
+    const zone = r.part === 'legs' ? (Math.random() < 0.5 ? 'legL' : 'legR') : r.part === 'head' ? 'head' : 'torso', sharp = r.kind === 'slash' || r.kind === 'stab';
+    me.health.wound({ zone, kind: r.kind === 'blunt' || !r.kind ? 'blunt' : r.kind === 'stab' ? 'stab' : 'cut', dmg: zone === 'torso' || zone === 'head' ? r.dmg : r.dmg * 1.4, bleed: r.dmg > 12 || sharp ? r.dmg * (sharp ? 0.04 : 0.02) : 0 });
     this.player.v.x += r.dir[0] * Math.min(5, r.dmg * 0.25); this.player.v.z += r.dir[2] * Math.min(5, r.dmg * 0.25);
     this.shake = Math.min(0.5, 0.12 + r.dmg * 0.012); this.flash = Math.min(1, 0.3 + r.dmg / 40); this.punch = [Math.max(-0.08, Math.min(0.08, -(r.dir ? r.dir[1] : 0) * r.dmg * 0.002 + r.dmg * 0.0015)), (Math.random() - 0.5) * Math.min(0.08, r.dmg * 0.003)];   // coup reçu : la tête bascule un peu puis revient (le regard du joueur n'est pas modifié)
     const c = this.camBasis(); this.fx.blood([c.eye[0] + c.fwd[0] * 0.4, c.eye[1] - 0.3, c.eye[2] + c.fwd[2] * 0.4], r.dir, 2, Math.min(10, r.dmg * 0.4));
     this.sound(r.part === 'head' ? 'thud' : 'slash', 0.6);
-    if (me.hp <= 0) this.playerDie(b);
+    if (me.health.ko > 0) { this.player.stun = Math.max(this.player.stun, Math.min(1.2, me.health.ko)); me.health.ko = 0; this.shake = 0.5; }   // sonné : on contrôle mal un instant
+    if (me.health.dead || me.health.hp <= 0) this.playerDie(b);
   }
   playerDie(b) {
     const me = this.me; if (!me.alive) return; me.alive = false; this.deadT = 3.2; this.stats.deaths++; this.board.get('me').deaths++;
@@ -553,25 +689,26 @@ export class MeleeGame {
     for (const h of this.hands.h) { if (h.item) this.release(h); h.grab = null; }
     this.center('Tu es mort… retour dans 3 s');
   }
-  kill(bot, by) {
+  kill(bot, by, cause) {
     if (!bot.alive) return; bot.alive = false; bot.deadT = this.time; bot.f.dead = true; bot.f.strength = 0; for (const h of bot.hands) bot.drop(h.side);
-    const e = this.board.get(bot); if (e) e.deaths++;
-    this.creditKill(by, bot.name, []);
+    bot.health.die(cause); const e = this.board.get(bot); if (e) e.deaths++;
+    if (bot.f.nid != null) this.emit({ t: 'dead', b: bot.f.nid, c: bot.health.cause });
+    this.creditKill(by, bot.name, [], bot.health.cause);
   }
   myKill(vname) {
     this.stats.kills++; const e = this.board.get('me'); if (e) e.kills++; this.stats.combo++; this.stats.comboT = 5; this.stats.best = Math.max(this.stats.best, this.stats.combo);
     const bonus = this.stats.combo > 1 ? ` · série x${this.stats.combo}` : ''; this.addScore(100 * Math.max(1, this.stats.combo), null); this.feed(`Tu as éliminé ${vname}${bonus}`, 'good');
   }
-  creditKill(by, vname, ex) {
-    if (by === this.me) this.myKill(vname);
+  creditKill(by, vname, ex, cause) {
+    if (by === this.me) this.myKill(cause && cause !== 'blessures' ? `${vname} (${cause})` : vname);
     else if (by && by.name) { by.kills = (by.kills || 0) + 1; const be = this.board.get(by); if (be) be.kills++; if (by.remote) this.send(by.id, { t: 'kill', name: vname }); this.feed(`${by.name} a éliminé ${vname}`, 'info'); }
-    else this.feed(`${vname} a succombé à ses blessures`, 'info');
+    else this.feed(`${vname} a succombé${cause && cause !== 'blessures' ? ` (${cause})` : ' à ses blessures'}`, 'info');
     if (this.net) this.bcast({ t: 'feed', txt: by && by.name ? `${by === this.me ? this.playerName : by.name} a éliminé ${vname}` : `${vname} a succombé à ses blessures`, ex: [by && by.remote ? by.id : null, ...ex] });
   }
   clang(it, v) { if (v < 4) return; if (it.def.edge > 0.3 || it.kind === 'pipe' || it.kind === 'pan') this.fx.sparks(it.T, Math.min(10, v)); this.sound('clang', Math.min(1, v / 12)); if (it.def.breaks && v > 6) this.breakItem(it); }
   breakItem(it) {
     if (it.kind !== 'bottle') return; this.fx.sparks(it.T, 6); this.sound('glass', 1);
-    const h = it.hand; it.kind = 'broken'; it.def = ITEMS.broken; it.L = it.def.L; it.TS = Math.hypot(it.L, it.S); this.scene.remove(it.mesh); it.mesh = itemMesh('broken'); this.scene.add(it.mesh); if (h) it.hand = h;
+    const h = it.hand; it.kind = 'broken'; it.def = ITEMS.broken; it.L = it.def.L; it.TS = Math.hypot(it.L, it.S); this.scene.remove(it.mesh); it.mesh = itemMesh('broken'); it.bloodMesh = null; this.scene.add(it.mesh); if (h) it.hand = h;
   }
   drip(bot) { const c = bot.f.center(); this.fx.blood([c[0], c[1] - 0.3, c[2]], [0, -1, 0], 0.4, 1); }
   pts(att, n, txt, stat) { if (!att) return; if (att === this.me) { if (stat) this.stats[stat]++; if (n || txt) this.addScore(n, txt); } else if (att.remote) this.send(att.id, { t: 'pts', n, txt, s: stat }); }
@@ -728,9 +865,16 @@ export class MeleeGame {
     const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`, me = this.me, hp = Math.max(0, Math.round(me.hp));
     $('mtop').innerHTML = `<span class="mtime${this.left < 20 ? ' low' : ''}">${fmt(this.left)}</span><span class="mkills">${this.stats.kills} élim.</span><span class="mscore2">${this.stats.score} pts</span>${this.net ? `<span class="mcode">Salon ${this.net.code} · ${this.remotes.size + this.pups.size + 1} joueur(s)</span>` : ''}`;
     $('mbl').innerHTML = `<div class="mhp${hp < 35 ? ' low' : ''}"><i style="width:${hp}%"></i></div><div class="mlab">${hp} PV${me.bleed > 0.3 ? ' · <span class="bleed">tu saignes</span>' : ''}</div>`;
-    const hand = (h) => { const it = h.item, two = this.hands.h.some((q) => q.item && q.item.hand2 === h); return `<div class="mhand${h.ctrl ? ' on' : ''}"><small>${h.side ? 'Main droite (clic G)' : 'Main gauche (clic D)'}</small>${it ? esc(it.def.name) + (it.hand2 ? ' · 2 mains' : '') : two ? 'tient le manche' : h.grab ? (h.grab.label === 'un morceau' ? 'un morceau' : 'agrippe ' + esc(h.grab.label || '?')) : 'vide (poing)'}</div>`; };
+    const hand = (h) => { const it = h.item, two = this.hands.h.some((q) => q.item && q.item.hand2 === h); return `<div class="mhand${h.ctrl ? ' on' : ''}"><small>${h.side ? 'Main droite (clic G)' : 'Main gauche (clic D)'}</small>${it ? esc(it.def.name) + (it.hand2 ? ' · 2 mains' : '') : two ? 'tient le manche' : h.grab ? (h.grab.label === 'un morceau' ? 'un morceau' : 'agrippe ' + esc(h.grab.label || '?')) + this.grabInfo(h.grab) : 'vide (poing)'}</div>`; };
     $('mbr').innerHTML = hand(this.hands.h[0]) + hand(this.hands.h[1]);
     $('mflash').style.opacity = String(Math.min(0.75, this.flash || 0) + (hp < 30 && me.alive ? 0.25 : 0));
+  }
+  // état de ce qu'on tient (affiché sous la main) : force de la poigne utilisée, et ce qu'on fait subir à l'adversaire
+  grabInfo(g) {
+    const o = g.body && this.ctrlOf(g.body), f = `<br><span class="mgrip"><i style="width:${Math.round((g.sat || 0) * 100)}%"></i></span>`;
+    if (!o) return f;
+    const st = o.state === 'down' ? (o.downPin > 0 ? 'plaqué au sol' : 'au sol') : o.pinT > 0.2 ? 'plaqué au mur' : Math.hypot(...o.sway) > 0.14 ? 'déséquilibré' : o.strF ? 'se débat' : '';
+    return (st ? ` · <b>${st}</b>` : '') + f;
   }
   dispose() { this.quit(); }
 }

@@ -5,7 +5,7 @@
 // qu'on veut, à n'importe quel endroit : la géométrie restante est conservée exactement.
 // Repère d'un membre : axe y le long de l'os (de l'articulation parent vers l'enfant), unités en mètres.
 
-const EPS = 1e-7;
+const EPS = 1e-7, DEEP = [0.3, 0.02, 0.03];
 
 // face : { p: [[x,y,z], ...] (convexe, sens direct vu de l'extérieur), cap: bool (chair coupée), c: indice de couleur }
 export function makeFrustum(r0, r1, len, sides = 8, y0 = 0, c = 0, sx = 1, sz = 1) {
@@ -50,8 +50,8 @@ export function slicePart(part, n, d) {
       if ((sp > EPS && sq < -EPS) || (sp < -EPS && sq > EPS)) { const x = lerp3(p, q, sp / (sp - sq)); A.push(x); B.push(x); cut.push(x); }
       else if (Math.abs(sp) <= EPS) cut.push(p);
     }
-    if (A.length >= 3) front.push({ p: A, cap: f.cap, c: f.c });
-    if (B.length >= 3) back.push({ p: B, cap: f.cap, c: f.c });
+    if (A.length >= 3) front.push({ ...f, p: A });
+    if (B.length >= 3) back.push({ ...f, p: B });
   }
   if (!front.length) return [null, part];
   if (!back.length) return [part, null];
@@ -72,8 +72,42 @@ const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const norm = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 
-// étendue le long d'un axe (pour placer les articulations d'un morceau)
-export function extent(part, axis = 1) { let lo = Infinity, hi = -Infinity; for (const f of part.F) for (const q of f.p) { lo = Math.min(lo, q[axis]); hi = Math.max(hi, q[axis]); } return [lo, hi]; }
+// étendue le long d'un axe (pour placer les articulations d'un morceau) ; accepte un morceau ou une liste de morceaux convexes
+export function extent(part, axis = 1) { let lo = Infinity, hi = -Infinity; for (const P of Array.isArray(part) ? part : [part]) for (const f of P.F) for (const q of f.p) { lo = Math.min(lo, q[axis]); hi = Math.max(hi, q[axis]); } return [lo, hi]; }
+
+// MEMBRE ENTAILLÉ = plusieurs morceaux convexes. Une entaille (coup qui n'a pas assez d'énergie pour trancher) retire un coin de
+// matière au point d'impact : deux plans qui partent de la surface touchée et se rejoignent à la profondeur atteinte par la lame,
+// de part et d'autre du plan de la lame (ouverture selon l'épaisseur de l'arme). La matière restante = deux morceaux convexes :
+// ce qui est derrière le premier plan, et ce qui est devant le premier mais derrière le second. Les faces de l'entaille sont de la
+// chair (cap: 2). Rien n'est prédéfini : position, orientation, profondeur et ouverture viennent du coup.
+// X : point d'entrée (repère du membre), n : normale du plan de la lame, u : direction de pénétration (dans le plan), depth (m),
+// ang : demi-ouverture (rad). Renvoie la nouvelle liste de morceaux (ou la même si l'entaille ne touche rien).
+export function notchParts(parts, X, n, u, depth, ang = 0.12) {
+  n = norm(n); u = sub(u, n.map((v) => v * dot(u, n))); u = norm(u);
+  const A = [X[0] + u[0] * depth, X[1] + u[1] * depth, X[2] + u[2] * depth], c = Math.cos(ang), s = Math.sin(ang);
+  // faces du coin : elles partent de l'arête (A, direction n×u) vers la surface, à ±ang du plan de la lame. Normale tournée vers
+  // l'intérieur du coin retiré (côté −u) : coin = { m1·(x−A) > 0 } ∩ { m2·(x−A) > 0 }
+  const planes = [1, -1].map((sg) => { const m = [-(u[0] * s + n[0] * c * sg), -(u[1] * s + n[1] * c * sg), -(u[2] * s + n[2] * c * sg)]; return { m, d: dot(m, A) }; });
+  const out = []; let changed = false;
+  for (const P of parts) {
+    const [f1, b1] = slicePart(P, planes[0].m, planes[0].d);
+    if (!f1) { out.push(P); continue; }                                  // entièrement hors du premier plan : intact
+    const [f2, b2] = slicePart(f1, planes[1].m, planes[1].d);
+    if (!f2) { out.push(P); continue; }                                  // le coin ne touche pas ce morceau
+    changed = true;
+    if (b1) out.push(mark(b1)); if (b2) out.push(mark(b2));
+  }
+  return changed ? out.filter((P) => volume(P) > 2e-8) : parts;
+}
+const mark = (P) => ({ F: P.F.map((f) => (f.cap === true && f.c === -1 && !f.sever ? { ...f, cap: 2 } : f)) });
+// coupe nette d'une liste de morceaux : [devant, derrière] (listes, éventuellement vides)
+export function sliceParts(parts, n, d) {
+  const front = [], back = [];
+  for (const P of parts) { const [f, b] = slicePart(P, n, d); if (f && volume(f) > 2e-8) front.push(f); if (b && volume(b) > 2e-8) back.push(b); }
+  for (const L of [front, back]) for (const P of L) for (const f of P.F) if (f.cap === true) f.sever = true;
+  return [front, back];
+}
+export const volumeOf = (parts) => parts.reduce((a, P) => a + volume(P), 0);
 // volume approché (pour la masse) : somme des tétraèdres depuis le centre
 export function volume(part) {
   let n = 0; const c = [0, 0, 0]; for (const f of part.F) for (const q of f.p) { c[0] += q[0]; c[1] += q[1]; c[2] += q[2]; n++; }
@@ -91,14 +125,19 @@ export function isClosed(part) {
 
 // géométrie de rendu (triangles, normales plates, couleurs : peau / vêtement / chair et os au centre des coupes)
 export function partArrays(part, palette, flesh = [0.62, 0.06, 0.07], bone = [0.93, 0.89, 0.8]) {
+  if (Array.isArray(part)) {                                            // membre en plusieurs morceaux (entaillé) : on les met bout à bout
+    const L = part.map((q) => partArrays(q, palette, flesh, bone)), n = L.reduce((a, q) => a + q.P.length, 0), P = new Float32Array(n), N = new Float32Array(n), C = new Float32Array(n); let o = 0;
+    for (const q of L) { P.set(q.P, o); N.set(q.N, o); C.set(q.C, o); o += q.P.length; }
+    return { P, N, C };
+  }
   let nt = 0; for (const f of part.F) nt += f.cap ? f.p.length : f.p.length - 2;
   const P = new Float32Array(nt * 9), N = new Float32Array(nt * 9), C = new Float32Array(nt * 9); let o = 0;
   const put = (q, n, col) => { P[o] = q[0]; P[o + 1] = q[1]; P[o + 2] = q[2]; N[o] = n[0]; N[o + 1] = n[1]; N[o + 2] = n[2]; C[o] = col[0]; C[o + 1] = col[1]; C[o + 2] = col[2]; o += 3; };
   for (const f of part.F) {
     const p = f.p, n = norm(cross(sub(p[1], p[0]), sub(p[2], p[0])));
     if (f.cap) {                                                        // coupe : éventail depuis le centre (os) vers le bord (chair)
-      const c = p.reduce((a, q) => [a[0] + q[0] / p.length, a[1] + q[1] / p.length, a[2] + q[2] / p.length], [0, 0, 0]);
-      for (let i = 0; i < p.length; i++) { put(c, n, bone); put(p[i], n, flesh); put(p[(i + 1) % p.length], n, flesh); }
+      const c = p.reduce((a, q) => [a[0] + q[0] / p.length, a[1] + q[1] / p.length, a[2] + q[2] / p.length], [0, 0, 0]), mid = f.cap === 2 ? DEEP : bone;   // entaille : chair, plus sombre au fond
+      for (let i = 0; i < p.length; i++) { put(c, n, mid); put(p[i], n, flesh); put(p[(i + 1) % p.length], n, flesh); }
     } else {
       const col = palette[f.c] || palette[0];
       for (let i = 1; i + 1 < p.length; i++) { put(p[0], n, col); put(p[i], n, col); put(p[i + 1], n, col); }
