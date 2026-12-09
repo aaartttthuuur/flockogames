@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#2b1a10">
   <meta name="description" content="Flocko Factory : construis ton atelier, collectionne des compagnons Flocko en 3D, fabrique et vends des colis, améliore tes lignes et échange avec tes amis.">
-  <title>Flocko Factory 📦 · FlockoGames</title>
+  <title>Flocko Factory 🏭 · FlockoGames</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -16,14 +16,14 @@
   </script>
 </head>
 <body>
-  <canvas id="scene" aria-label="Le monde de Flocko Factory en 3D"></canvas>
+  <canvas id="scene" aria-label="L’usine Flocko en 3D"></canvas>
 
   <div id="hud">
     <header class="top">
       <a class="back" href="/" aria-label="Retour à FlockoGames">←</a>
       <div class="money">
         <div class="cash">💵 <b id="cash">0</b></div>
-        <div class="sub"><span id="rate">0 $/s</span> · <span id="regTxt">Caisse 0</span></div>
+        <div class="sub"><span id="rate">0 $/s</span> · <span id="regTxt">Stock 0</span></div>
         <button id="roomTxt" class="room" type="button" hidden></button>
       </div>
       <div class="tools">
@@ -36,32 +36,34 @@
 
     <aside id="drawer" class="drawer" hidden aria-label="Menu du jeu">
       <nav class="tabs" role="tablist">
-        <button type="button" role="tab" data-tab="packs" aria-selected="true">🎁 Packs</button>
-        <button type="button" role="tab" data-tab="coll" aria-selected="false">🧸 Collection</button>
+        <button type="button" role="tab" data-tab="packs" aria-selected="true">🥚 Capsules</button>
+        <button type="button" role="tab" data-tab="coll" aria-selected="false">🐾 Pets</button>
         <button type="button" role="tab" data-tab="up" aria-selected="false">🛒</button>
         <button type="button" role="tab" data-tab="quests" aria-selected="false">📜</button>
-        <button type="button" role="tab" data-tab="trade" aria-selected="false">🔁 Échanges</button>
+        <button type="button" role="tab" data-tab="trade" aria-selected="false">🔁 Échange</button>
         <button type="button" role="tab" data-tab="room" aria-selected="false">👥</button>
         <button type="button" role="tab" data-tab="board" aria-selected="false">🏆</button>
         <button type="button" role="tab" data-tab="opts" aria-selected="false">⚙️</button>
         <button id="drawerClose" class="x" type="button" aria-label="Fermer">✕</button>
       </nav>
       <section data-pane="packs"><ul id="packList" class="list"></ul><p id="packNote" class="note"></p></section>
-      <section data-pane="coll" hidden><p id="collInfo" class="me"></p><button id="autoEquip" class="btn" type="button">🚽 Placer mes meilleurs Flockos</button><div id="collGrid" class="coll"></div><p class="note">Un doublon rapporte de l’argent si tu le vends. Chaque variante différente ajoute +4 % de gains. Marche sur un distributeur de ta base pour ouvrir un pack.</p></section>
+      <section data-pane="coll" hidden><p id="collInfo" class="me"></p><button id="autoEquip" class="btn" type="button">🏭 Affecter mes meilleurs pets aux lignes</button><div id="collGrid" class="coll"></div><p class="note">Chaque pet est un modèle Flocko 3D avec ses propres couleurs et accessoires. Les doublons non affectés peuvent être vendus ou échangés. Chaque nouveau pet augmente ta production.</p></section>
       <section data-pane="up" hidden><ul id="upList" class="list"></ul></section>
-      <section data-pane="quests" hidden><ul id="questList" class="list"></ul><p class="note">Terminer une quête rapporte une belle somme et en lance une nouvelle.</p></section>
+      <section data-pane="quests" hidden><div class="daily-card"><button id="dailyBtn" class="btn" type="button">🎁 Récompense quotidienne</button><p id="dailyInfo" class="note"></p></div><ul id="questList" class="list"></ul><p class="note">Termine les contrats, récupère ta récompense quotidienne et améliore tes lignes.</p></section>
       <section data-pane="trade" hidden>
         <p id="tradeInfo" class="me"></p>
-        <ol id="tradePlayers" class="board"></ol>
+        <ul id="tradePlayers" class="board"></ul>
         <div id="tradePanel" hidden>
           <p id="tradePartnerTitle" class="me"></p>
-          <p id="tradeMine" class="trade-offer">Ton offre : Aucun pet proposé</p>
-          <p id="tradeTheirs" class="trade-offer">Son offre : Aucun pet proposé</p>
-          <p id="tradeStatus" class="note"></p>
+          <p class="note">Choisis les pets non affectés que tu proposes. L’échange ne passe que lorsque vous confirmez tous les deux.</p>
           <div id="tradeInventory" class="trade-grid"></div>
+          <p id="tradeMine" class="trade-offer"></p>
+          <p id="tradeTheirs" class="trade-offer"></p>
+          <p id="tradeStatus" class="note"></p>
           <button id="tradeConfirm" class="btn" type="button">Confirmer mon offre</button>
           <button id="tradeCancel" class="btn danger" type="button">Annuler l’échange</button>
         </div>
+        <p class="note">Les pets affectés à tes machines ne peuvent pas être proposés. Les deux joueurs doivent confirmer avant le transfert.</p>
       </section>
       <section data-pane="room" hidden>
         <p id="roomInfo" class="me"></p>
@@ -81,7 +83,7 @@
         <button id="lookBtn" class="btn" type="button">🎨 Changer la couleur du soldat</button>
         <button id="qualBtn" class="btn" type="button">⚙️ Qualité : auto</button>
         <button id="resetBtn" class="btn danger" type="button">Tout recommencer</button>
-        <p class="note">Déplacement : ZQSD / WASD / flèches · Maj pour courir · glisse pour tourner la caméra · molette pour zoomer · E surcadence l’usine · F câline un Flocko · 1 à 8 : emotes.</p>
+        <p class="note">Déplacement : ZQSD / WASD / flèches · Maj pour courir · glisse pour tourner la caméra · molette pour zoomer · E active la surcadence un colis · F câline · 1 à 8 : emotes.</p>
       </section>
     </aside>
 
@@ -104,7 +106,7 @@
     <div id="touch" class="touch" hidden>
       <div id="stick" class="stick"><i id="knob"></i></div>
       <button id="petBtn" class="act pet" type="button" aria-label="Câliner">💖</button>
-      <button id="actBtn" class="act" type="button" aria-label="Activer la surcadence">⚡</button>
+      <button id="actBtn" class="act" type="button" aria-label="Pousser un colis">⚡</button>
     </div>
   </div>
 
@@ -123,7 +125,7 @@
     <form id="nameForm" class="card">
       <div class="emoji">📦</div>
       <h1>Flocko Factory</h1>
-      <p>Ouvre des packs, collectionne les compagnons Flocko de toutes les couleurs et développe ton usines. Seul ou jusqu’à 12 dans le même salon.</p>
+      <p>Construis ton usine, collectionne des compagnons Flocko en 3D, fabrique des colis et échange tes meilleurs pets avec tes amis.</p>
       <input id="nameFirst" maxlength="16" autocomplete="off" placeholder="Ton pseudo" required>
       <button id="goAuto" class="btn" type="button">🌍 Jouer en ligne</button>
       <button id="goCreate" class="btn alt" type="button">🔒 Créer un salon privé</button>
@@ -137,12 +139,11 @@
     <div class="card">
       <div class="emoji">🤝</div>
       <h1>Demande d’échange</h1>
-      <p id="tradeInviteText">Un joueur veut échanger des pets avec toi.</p>
+      <p id="tradeInviteText">Un joueur veut échanger.</p>
       <button id="tradeAccept" class="btn" type="button">Accepter</button>
-      <button id="tradeDecline" class="btn alt" type="button">Refuser</button>
+      <button id="tradeDecline" class="btn danger" type="button">Refuser</button>
     </div>
   </div>
-
   <div id="loading" class="loading"><div class="spin">📦</div><p>Construction de l’usine…</p></div>
   <script src="/socket.io/socket.io.js"></script>
   <script type="module" src="/tycoon/main.js"></script>
