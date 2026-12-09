@@ -58,7 +58,9 @@ for (const name of ['rf.js', 'body.js', 'stadium.js']) {
   source = source.replaceAll('../shared/ragfoot.js', '/ragdoll-flocko/shared/ragfoot.js');
   source = source.replaceAll('RAGDOLL FOOT', 'RAGDOLL FLOCKO').replaceAll('Ragdoll Foot', 'Ragdoll Flocko');
   if (name === 'rf.js') {
-    source = source.replace(/function wsUrl\\(\\) \\{[^\\n]*\\}/,
+    const wsLine = source.split('\\n').find((line) => line.includes('function wsUrl()'));
+    if (!wsLine) throw new Error('Fonction WebSocket introuvable dans rf.js.');
+    source = source.replace(wsLine,
       "function wsUrl() { return (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ragdoll-flocko-ws'; }");
     if (!source.includes('/ragdoll-flocko-ws')) throw new Error('Impossible de réécrire le WebSocket Ragdoll Flocko.');
   }
@@ -70,7 +72,7 @@ const ragIndex = path.join(ragdollPublic, 'index.html');
 let ragHtml = fs.readFileSync(ragIndex, 'utf8');
 ragHtml = ragHtml.replace('../vendor/three.module.js', '/ragdoll-flocko/vendor/three.module.js');
 ragHtml = ragHtml.replace('../jsm/', '/ragdoll-flocko/jsm/');
-ragHtml = ragHtml.replace(/"\\.\\.\\/shared\\/ragfoot\\.js"\\s*:\\s*"\\.\\.\\/shared\\/ragfoot\\.js\\?v=\\d+"/,
+ragHtml = ragHtml.replace('"../shared/ragfoot.js": "../shared/ragfoot.js?v=14"',
   '"/ragdoll-flocko/shared/ragfoot.js": "/ragdoll-flocko/shared/ragfoot.js?v=15"');
 ragHtml = ragHtml.replaceAll('RAGDOLL FOOT', 'RAGDOLL FLOCKO').replaceAll('Ragdoll Foot', 'Ragdoll Flocko');
 if (!ragHtml.includes('/mobile.css')) ragHtml = ragHtml.replace('</head>', '<link rel="stylesheet" href="/mobile.css?v=1"></head>');
