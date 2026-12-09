@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { clock, loadAssets, makeFlockoPet, makePortrait, makeVariantShot, TINTS } from './chars.js';
+import { clock, loadAssets, loadSoldier, Soldier, makeFlockoPet, makePortrait, makeVariantShot, TINTS } from './chars.js';
 import * as Account from './account.js';
 import { createObby } from './obby.js';
 import * as D from './data.js';
@@ -111,7 +111,7 @@ function applyQuality(level) {
 function qualBtnText() { $('qualBtn').textContent = '⚙️ Qualité : ' + ({ auto: 'auto' + (Q.level === 'low' ? ' (basse)' : ''), high: 'haute', low: 'basse' }[Q.pref]); }
 
 /* ============ le monde : place centrale, ta base, bases des autres ============ */
-let A, portrait, obby;
+let A, SD = null, portrait, obby;
 let hubObj;
 const base = new THREE.Group(); scene.add(base);
 let XF = slotXf(0);
@@ -235,12 +235,11 @@ function questEvent(type, amount) {
 
 /* ============ joueur, compagnon, caméra ============ */
 function makeAvatar(look = 0, shadow = Q.level !== 'low') {
-  // Le personnage principal est toujours un Flocko 3D, jamais le soldat d'Infection.
-  const flocko = makeFlockoPet(A, Math.max(0, Math.min(D.NV - 1, look)), { scale: 0.9, shadow });
-  return {
-    group: flocko.group,
-    update(dt, speed) { flocko.update(dt, clock.t.value, { move: speed > 0 ? 1 : 0 }); },
-  };
+  // Avatar historique du joueur : personnage animé d'Infection (repos, marche, course).
+  // Les Flockos restent les compagnons de collection et les ouvriers de l'usine.
+  if (SD) return new Soldier(SD, look, { shadow });
+  const fallback = makeFlockoPet(A, Math.max(0, Math.min(D.NV - 1, look)), { scale: 0.9, shadow });
+  return { group: fallback.group, update(dt, speed) { fallback.update(dt, clock.t.value, { move: speed > 0 ? 1 : 0 }); } };
 }
 const player = { x: 0, y: 0, z: 0, vy: 0, grounded: true, heading: 0, mv: 0, soldier: null, g: null, tag: null, emo: null, emoT: 0 };
 const parkourRun = { active: false, startedAt: 0, checkpoint: 0, fallLock: 0 };
@@ -1187,6 +1186,12 @@ addEventListener('resize', resize);
   } catch (e) {
     $('loading').querySelector('p').textContent = 'Chargement 3D impossible : ' + (e?.message || 'modèle Flocko indisponible') + '. Recharge la page.';
     console.error(e); return;
+  }
+  try {
+    SD = await withTimeout(loadSoldier(), 7000, 'Chargement de ton personnage');
+  } catch (e) {
+    SD = null;
+    console.warn('Avatar historique indisponible : utilisation du Flocko de secours.', e);
   }
   try {
   applyQuality(Q.pref === 'low' ? 'low' : 'high'); resize();
