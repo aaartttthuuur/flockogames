@@ -318,8 +318,9 @@ function setFree(on) {
     ch.state = 'idle'; ch.t = 0; ch.bites = 0; ch._first = false;
     endStroke(); say('🐾', 1);
   } else fw.back = true;   // il rentre tout seul à sa place
-  $('freeBtn').setAttribute('aria-pressed', String(on));
-  $('hint').textContent = on ? '🐾 ZQSD / flèches (ou glisse le doigt) · Maj pour courir · F pour revenir' : '✋ Caresse-le avec ton doigt ou ta souris · F pour te balader';
+  $('freeBtn').setAttribute('aria-pressed', String(on)); $('fBtn').setAttribute('aria-pressed', String(on));
+  document.body.classList.toggle('free', on); knob.style.transform = '';
+  $('hint').textContent = on ? (matchMedia('(pointer: coarse)').matches ? '🐾 Joystick pour avancer · glisse l’écran pour tourner la vue' : '🐾 ZQSD / flèches · Maj pour courir · glisse pour tourner la vue · F pour revenir') : '✋ Caresse-le avec ton doigt ou ta souris · F pour te balader';
 }
 function moveFree(dt) {
   let ix = 0, iz = 0; const k = fw.keys;
@@ -420,8 +421,7 @@ let stroking = false, lastPtr = null, accum = 0;
 function onPointer(e) {
   if (!charMesh) return;
   if (fw.on) {
-    if (fw.stick && e.pointerId === fw.stick.id) { fw.stick.dx = clamp((e.clientX - fw.stick.x) / 60, -1, 1); fw.stick.dy = clamp((e.clientY - fw.stick.y) / 60, -1, 1); }
-    else if (fw.drag && e.pointerId === fw.drag.id) { fw.camYaw -= (e.clientX - fw.drag.x) * 0.006; fw.drag.x = e.clientX; }
+    if (fw.drag && e.pointerId === fw.drag.id) { fw.camYaw -= (e.clientX - fw.drag.x) * 0.006; fw.drag.x = e.clientX; }
     return;
   }
   const x = e.clientX, y = e.clientY;
@@ -446,15 +446,28 @@ canvas.addEventListener('pointerdown', (e) => {
   ac();
   if (fw.on) {
     canvas.setPointerCapture?.(e.pointerId);
-    if (e.pointerType === 'mouse') fw.drag = { id: e.pointerId, x: e.clientX };
-    else fw.stick = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0 };
+    fw.drag = { id: e.pointerId, x: e.clientX };   // glisser = tourner la caméra
     return;
   }
   lastPtr = { x: e.clientX, y: e.clientY }; onPointer(e);
   const tag = pickChar(e.clientX, e.clientY);
   if (tag === 'head') { ch.squash = 1; S.joy = clamp(S.joy + 2, 0, 100); dirty = true; sfx.happy(); say(['😊', '🥰', '😆'][Math.floor(Math.random() * 3)], 1); floatText('boop !', 'coin', e.clientX, e.clientY - 20); }
 });
-const endFree = (e) => { if (fw.stick?.id === e.pointerId) fw.stick = null; if (fw.drag?.id === e.pointerId) fw.drag = null; };
+const endFree = (e) => { if (fw.drag?.id === e.pointerId) fw.drag = null; };
+// joystick tactile (visible en mode balade sur écran tactile)
+const joyEl = $('joy'), knob = joyEl.querySelector('i');
+function joyMove(e) {
+  if (!fw.stick || e.pointerId !== fw.stick.id) return;
+  const r = joyEl.getBoundingClientRect(), R = r.width / 2;
+  let dx = (e.clientX - r.left - R) / R, dy = (e.clientY - r.top - R) / R; const m = Math.hypot(dx, dy);
+  if (m > 1) { dx /= m; dy /= m; }
+  fw.stick.dx = dx; fw.stick.dy = dy; knob.style.transform = `translate(${dx * R * 0.6}px,${dy * R * 0.6}px)`;
+}
+function joyEnd(e) { if (fw.stick?.id !== e.pointerId) return; fw.stick = null; knob.style.transform = ''; joyEl.classList.remove('on'); }
+joyEl.addEventListener('pointerdown', (e) => { e.preventDefault(); ac(); joyEl.setPointerCapture?.(e.pointerId); fw.stick = { id: e.pointerId, dx: 0, dy: 0 }; joyEl.classList.add('on'); joyMove(e); });
+joyEl.addEventListener('pointermove', joyMove);
+for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) joyEl.addEventListener(ev, joyEnd);
+$('fBtn').addEventListener('click', () => { ac(); setFree(!fw.on); });
 for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(ev, endFree);
 const endStroke = () => { stroking = false; lastPtr = null; canvas.classList.remove('stroking'); };
 canvas.addEventListener('pointerup', endStroke); canvas.addEventListener('pointerleave', endStroke); canvas.addEventListener('pointercancel', endStroke);

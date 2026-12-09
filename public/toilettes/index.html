@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/toilettes/style.css?v=3">
+  <link rel="stylesheet" href="/toilettes/style.css?v=4">
   <script type="importmap">
     {
       "imports": {
@@ -53,6 +53,9 @@
 
     <div id="toast" class="toast" role="status" hidden></div>
 
+    <div id="joy" class="joy-stick" aria-hidden="true"><i></i></div>
+    <button id="fBtn" class="f-btn" type="button" aria-label="Se balader / revenir (F)" aria-pressed="false">F</button>
+
     <footer class="bottom">
       <p id="hint" class="hint">✋ Caresse-le avec ton doigt ou ta souris · F pour te balader</p>
       <div class="charge" aria-hidden="true"><i id="chargeFill"></i><b class="z1"></b><b class="z2"></b></div>
@@ -61,6 +64,6 @@
   </div>
 
   <div id="loading" class="loading"><div class="spin">💩</div><p>Chargement du perso…</p></div>
-  <script type="module" src="/toilettes/game.js?v=3"></script>
+  <script type="module" src="/toilettes/game.js?v=4"></script>
 </body>
 </html>
