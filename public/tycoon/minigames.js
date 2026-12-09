@@ -255,7 +255,7 @@ export function createMiniGames(scene) {
     if(y>0.85)return false;
     for(let i=0;i<7;i++){
       const cx=((i%2)?1:-1)*(3+i*1.4), angle=(i%2?0.12:-0.12);
-      const dx=x-cx, dz=z-worldZ(35), c=Math.cos(angle), s=Math.sin(angle);
+      const dx=x-cx, dz=(z-worldZ(35))/root.scale.z, c=Math.cos(angle), s=Math.sin(angle);
       const localX=dx*c-dz*s, localZ=dx*s+dz*c;
       if(Math.abs(localX)<1.25&&Math.abs(localZ)<13)return true;
     }
