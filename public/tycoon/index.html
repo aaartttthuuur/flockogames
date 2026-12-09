@@ -36,16 +36,12 @@
 
     <aside id="drawer" class="drawer" hidden aria-label="Menu du jeu">
       <nav class="tabs" role="tablist">
-        <button type="button" role="tab" data-tab="packs" aria-selected="true">🥚 Capsules</button>
+        <button type="button" role="tab" data-tab="up" aria-selected="false">⚙️ Amélior.</button>
         <button type="button" role="tab" data-tab="coll" aria-selected="false">🐾 Pets</button>
-        <button type="button" role="tab" data-tab="up" aria-selected="false">🛒</button>
-        <button type="button" role="tab" data-tab="quests" aria-selected="false">📜</button>
-        <button type="button" role="tab" data-tab="obby" aria-selected="false">🏁 Sky Run</button>
-        <button type="button" role="tab" data-tab="minigames" aria-selected="false">🎮 Mini-jeux</button>
-        <button type="button" role="tab" data-tab="trade" aria-selected="false">🔁 Échange</button>
-        <button type="button" role="tab" data-tab="room" aria-selected="false">👥</button>
-        <button type="button" role="tab" data-tab="board" aria-selected="false">🏆</button>
-        <button type="button" role="tab" data-tab="opts" aria-selected="false">⚙️</button>
+        <button type="button" role="tab" data-tab="packs" aria-selected="true">🥚 Capsules</button>
+        <button type="button" role="tab" data-tab="quests" aria-selected="false">📜 Quêtes</button>
+        <button type="button" role="tab" data-tab="minigames" aria-selected="false">🎮 Jeux</button>
+        <button type="button" role="tab" data-tab="more" aria-selected="false">••• Plus</button>
         <button id="drawerClose" class="x" type="button" aria-label="Fermer">✕</button>
       </nav>
       <section data-pane="packs"><ul id="packList" class="list"></ul><p id="packNote" class="note"></p></section>
@@ -73,6 +69,7 @@
             <button id="miniGameLeave" class="btn danger" type="button" hidden>Quitter le mini-jeu</button>
           </div>
           <p id="miniGameProgress" class="note"></p>
+          <p id="taxStatus" class="note"></p>
           <ol id="miniGameBoard" class="mini-board" aria-live="polite"></ol>
         </div>
         <h3 class="section-title">🎲 La rotation des défis</h3>
@@ -83,8 +80,20 @@
           <li>🚦 Feu rouge / feu vert — avance uniquement au feu vert.</li>
           <li>📦 Livraison Express — prends 3 colis et livre-les à temps.</li>
           <li>☄️ Meteor Dodge — évite les météores et atteins la zone sûre.</li>
+          <li>🪙 Coin Rush — ramasse six pièces avant les autres.</li>
+          <li>🗝️ Chasse au trésor — découvre cinq coffres cachés.</li>
+          <li>⭕ Ring Sprint — traverse six anneaux dans l’ordre.</li>
+          <li>🌋 Lava Escape — évite les couloirs de lave et rejoins le bunker.</li>
         </ol>
         <p class="note">Le premier joueur à terminer remporte le coffre du champion. Chaque défi est limité dans le temps.</p>
+      </section>
+      <section data-pane="more" hidden>
+        <p class="me">Autres fonctions</p>
+        <button type="button" class="btn alt" data-open-tab="obby">🏁 Sky Run et championnat</button>
+        <button type="button" class="btn alt" data-open-tab="trade">🔁 Échanger des pets</button>
+        <button type="button" class="btn alt" data-open-tab="room">👥 Salon et amis</button>
+        <button type="button" class="btn alt" data-open-tab="board">🏆 Classement mondial</button>
+        <button type="button" class="btn alt" data-open-tab="opts">⚙️ Compte et paramètres</button>
       </section>
       <section data-pane="trade" hidden>
         <p id="tradeInfo" class="me"></p>
@@ -236,6 +245,17 @@
     })();
   </script>
   <script src="/socket.io/socket.io.js"></script>
+  <div id="taxModal" class="modal" hidden>
+    <div class="card tax-card">
+      <div class="emoji">🧾</div>
+      <h1>Contrôle URSSAF</h1>
+      <p id="taxDialogue">Un inspecteur arrive…</p>
+      <div id="taxWheel" class="tax-wheel" role="img" aria-label="Roulette des prélèvements"><span>€</span></div>
+      <p id="taxResult" class="tax-result">La roulette n’a pas encore parlé…</p>
+      <button id="taxSpin" class="btn" type="button">🎰 Lancer la roulette</button>
+      <button id="taxClose" class="btn alt" type="button" hidden>Retour à l’usine</button>
+    </div>
+  </div>
   <script type="module" src="/tycoon/main.js"></script>
 </body>
 </html>
