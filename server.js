@@ -13,6 +13,7 @@ const { PresidentRoom } = require('./lib/president-room');
 const { attachInfection } = require('./public/infection/infection-integration');
 const { attachOps } = require('./lib/ops-server');
 const { attachMelee } = require('./lib/melee-relay');
+const { createBoard, createRouter } = require('./lib/tycoon-board');
 
 const MAX_ROOMS = 200;
 const ROOM_IDLE_MS = 30 * 60 * 1000;
@@ -91,6 +92,10 @@ app.use('/bourse-api', (req, res) => {
   });
   req.pipe(upstream);
 });
+
+// Classement global de Toilettes Tycoon (JSON sur disque, voir lib/tycoon-board.js).
+const tycoonBoard = createBoard({ file: process.env.TYCOON_BOARD_FILE || (process.env.NODE_ENV === 'test' ? null : path.join(__dirname, 'data', 'tycoon-board.json')) });
+app.use('/api/tycoon', createRouter(express, tycoonBoard, { adminKey: process.env.TYCOON_ADMIN_KEY }));
 
 // Les routes Infection doivent être enregistrées avant le serveur statique global :
 // /infection/ doit passer par l'injection du HUD couteau.
@@ -354,6 +359,7 @@ sweeper.unref();
 async function shutdown() {
   io.emit('errorMsg', 'Le serveur redémarre, reconnexion automatique…');
   clearInterval(sweeper);
+  tycoonBoard.flush();
   ops.close();
   melee.close();
   for (const room of rooms.values()) room.destroy();
@@ -373,4 +379,4 @@ if (require.main === module) {
     .catch((error) => { console.error('FlockoGames startup failed:', error); process.exit(1); });
 }
 
-module.exports = { app, server, io, rooms, presidentRooms, infectionReady };
+module.exports = { app, server, io, rooms, presidentRooms, infectionReady, tycoonBoard };

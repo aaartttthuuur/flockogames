@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#2b1a10">
+  <meta name="description" content="Toilettes Tycoon : construis ta base, des usines de persos, de voitures et de chiens fous, et grimpe au classement mondial. Gratuit sur FlockoGames.">
+  <title>Toilettes Tycoon 💩 · FlockoGames</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/tycoon/style.css">
+  <script type="importmap">
+    { "imports": { "three": "/infection/vendor/three.module.js", "three/addons/": "/infection/jsm/" } }
+  </script>
+</head>
+<body>
+  <canvas id="scene" aria-label="Ta base de tycoon en 3D"></canvas>
+
+  <div id="hud">
+    <header class="top">
+      <a class="back" href="/" aria-label="Retour à FlockoGames">←</a>
+      <div class="money">
+        <div class="cash">💵 <b id="cash">0</b></div>
+        <div class="sub"><span id="rate">0 $/s</span> · <span id="regTxt">Caisse 0</span></div>
+      </div>
+      <div class="tools">
+        <button id="muteBtn" class="icon-btn" type="button" aria-label="Son">🔊</button>
+        <button id="menuBtn" class="icon-btn menu" type="button" aria-label="Menu" aria-expanded="false">☰</button>
+      </div>
+    </header>
+
+    <aside id="drawer" class="drawer" hidden aria-label="Menu du jeu">
+      <nav class="tabs" role="tablist">
+        <button type="button" role="tab" data-tab="up" aria-selected="true">🛒 Boutique</button>
+        <button type="button" role="tab" data-tab="quests" aria-selected="false">📜 Quêtes</button>
+        <button type="button" role="tab" data-tab="board" aria-selected="false">🏆 Classement</button>
+        <button type="button" role="tab" data-tab="opts" aria-selected="false">⚙️</button>
+        <button id="drawerClose" class="x" type="button" aria-label="Fermer">✕</button>
+      </nav>
+      <section data-pane="up"><ul id="upList" class="list"></ul></section>
+      <section data-pane="quests" hidden><ul id="questList" class="list"></ul><p class="note">Terminer une quête rapporte une belle somme et en lance une nouvelle.</p></section>
+      <section data-pane="board" hidden>
+        <p id="boardMe" class="me"></p>
+        <ol id="boardList" class="board"></ol>
+        <p id="boardNote" class="note"></p>
+      </section>
+      <section data-pane="opts" hidden>
+        <label class="field">Ton pseudo<input id="nameInput" maxlength="16" autocomplete="off" placeholder="Pseudo (2 à 16)"></label>
+        <button id="nameSave" class="btn" type="button">Enregistrer le pseudo</button>
+        <button id="avatarBtn" class="btn" type="button" hidden>🐶 Jouer en chien fou</button>
+        <button id="resetBtn" class="btn danger" type="button">Tout recommencer</button>
+        <p class="note">Déplacement : ZQSD / WASD / flèches · Maj pour courir · glisse pour tourner la caméra · molette pour zoomer · E pour interagir.</p>
+      </section>
+    </aside>
+
+    <div id="fx" aria-hidden="true"></div>
+    <div id="toast" class="toast" role="status" hidden></div>
+    <div id="ctx" class="ctx" hidden></div>
+
+    <div id="touch" class="touch" hidden>
+      <div id="stick" class="stick"><i id="knob"></i></div>
+      <button id="actBtn" class="act" type="button" aria-label="Interagir">E</button>
+    </div>
+  </div>
+
+  <div id="nameModal" class="modal" hidden>
+    <form id="nameForm" class="card">
+      <div class="emoji">💩</div>
+      <h1>Toilettes Tycoon</h1>
+      <p>Choisis ton pseudo pour le classement mondial.</p>
+      <input id="nameFirst" maxlength="16" autocomplete="off" placeholder="Ton pseudo" required>
+      <button class="btn" type="submit">C’est parti !</button>
+    </form>
+  </div>
+
+  <div id="loading" class="loading"><div class="spin">💩</div><p>Construction de ta base…</p></div>
+  <script type="module" src="/tycoon/main.js"></script>
+</body>
+</html>

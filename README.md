@@ -44,6 +44,7 @@ Le mode local sort les parties du serveur Render, force les snapshots à 60 Hz e
 - `/infection/` : Infection Survival / Spike.
 - `/infection/foot/` : Ragdoll Foot, football 3D multijoueur avec ragdolls.
 - `/toilettes/` : Toilettes Flocko, jeu solo délirant (caca, perso 3D à câliner, boutique d'améliorations).
+- `/tycoon/` : Toilettes Tycoon, tycoon 3D (8 toilettes et 5 mangeurs, usines de persos / voitures / chiens fous, chien de compagnie, renaissances, quêtes) avec classement mondial (`/api/tycoon/*`, fichier `data/tycoon-board.json` ou `TYCOON_BOARD_FILE`, modération via `TYCOON_ADMIN_KEY`).
 
 ## Structure du dépôt
 - `public/index.html` et `public/home.css` : accueil et ses styles.
