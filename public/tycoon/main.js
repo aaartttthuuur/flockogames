@@ -267,12 +267,7 @@ function stationUpdate(L, dt, t) {
   L.timer = 0;
   const jackpot = Math.random() < 0.012;
   const gross = Math.max(1, Math.round(D.productValue(S, petIndex) * (jackpot ? 5 : 1)));
-  const credited = S.up.magnet ? gross : Math.min(gross, Math.max(0, D.registerCap(S) - S.register));
-  const rawTax = credited * Math.max(0, Math.min(50, S.taxRate || 0)) / 100 + (S.taxCarry || 0);
-  const tax = Math.min(credited, Math.floor(rawTax));
-  S.taxCarry = rawTax - tax; S.taxPaid = (S.taxPaid || 0) + tax;
-  const value = Math.max(0, credited - tax);
-  if (S.up.magnet) addCash(value); else addRegister(value);
+  const value = S.up.magnet ? applyFactoryTax(gross).net : addRegister(gross);
   S.stats.produced++;
   if (jackpot) { S.stats.golden++; sfx.fanfare(); }
   else sfx.coin();
@@ -282,10 +277,27 @@ function stationUpdate(L, dt, t) {
 
 /* ---- caisse, usines, renaissance ---- */
 let regPad, rebPad;
+function applyFactoryTax(gross) {
+  const amount = Math.max(0, Number(gross) || 0);
+  const rate = Math.max(0, Math.min(50, Number(S.taxRate) || 0));
+  const rawTax = amount * rate / 100 + (S.taxCarry || 0);
+  const tax = Math.min(amount, Math.floor(rawTax));
+  S.taxCarry = rawTax - tax;
+  S.taxPaid = (S.taxPaid || 0) + tax;
+  return { net: Math.max(0, amount - tax), tax };
+}
 function buildRegister() {
   regV = registerVisual(base); boxes.push(regV.box);
   regPad = makePad('reg', REG.x, REG.z - 2.5, 1.0);
-  regPad.enter = () => { if (S.register >= 1) { const v = S.register; S.register = 0; addCash(v); sfx.cash(); popAt(wpos(REG.x, 3, REG.z), '+$' + D.fmt(v), 'big'); mark(); } };
+  regPad.enter = () => {
+    if (S.register < 1) return;
+    const gross = S.register; S.register = 0;
+    const { net, tax } = applyFactoryTax(gross);
+    addCash(net); sfx.cash();
+    popAt(wpos(REG.x, 3, REG.z), '+$' + D.fmt(net), 'big');
+    toast(tax ? `🚚 Vente : +${D.fmt(net)} $ · URSSAF : -${D.fmt(tax)} $ (${S.taxRate}%)` : `🚚 Vente : +${D.fmt(net)} $`);
+    mark();
+  };
   regPad.refresh = () => { const cap = D.registerCap(S); setLabel(regPad.label, '🚚 Livrer le stock', '$' + D.fmt(S.register), '#b6ffb0'); padColor(regPad, true, 0x3aa0ff); setLabel(regV.label, 'Entrepôt', `${D.fmt(S.register)} / ${D.fmt(cap)}`, S.register >= cap ? '#ff9c9c' : '#ffd54a', clamp(S.register / cap, 0, 1)); };
 }
 function buildPacks() {
