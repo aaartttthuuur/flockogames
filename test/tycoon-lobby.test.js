@@ -13,7 +13,7 @@ test('cleanPlot : tout est borné, rien de libre', () => {
   const p = cleanPlot({ st: [0, 99, -9, 'x', 3, -1], c: 999, e: 1e30, r: -4, pet: 'oui', k: 77 });
   assert.deepEqual(p.st, [0, 27, -2, -2, 3, -1, -2, -2]);
   assert.equal(p.inv.length, 28);
-  assert.equal(p.c, 64); assert.equal(p.e, 1e18); assert.equal(p.r, 0); assert.equal(p.pet, 1); assert.equal(p.k, 5);
+  assert.equal(p.c, 64); assert.equal(p.e, 1e18); assert.equal(p.r, 0); assert.equal(p.pet, 1); assert.equal(p.k, 5);\n  assert.equal(p.inv[0], 0); assert.equal(p.inv.length, 32);
 });
 
 test('salon Flocko Factory : 12 joueurs max, positions et bases relayées', async (t) => {
@@ -105,4 +105,71 @@ test('échange multijoueur : deux confirmations transfèrent uniquement les pets
   const [da,db] = await Promise.all([doneA,doneB]);
   assert.deepEqual(da.given,[{id:1,qty:2}]); assert.deepEqual(da.received,[{id:3,qty:1}]);
   assert.deepEqual(db.given,[{id:3,qty:1}]); assert.deepEqual(db.received,[{id:1,qty:2}]);
+});
+
+
+test('échange : deux validations transfèrent les Flockos une seule fois', async (t) => {
+  const runtime = await infectionReady;
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const url = `http://127.0.0.1:${server.address().port}/tycoon`;
+  const socks = [];
+  t.after(() => { socks.forEach((s) => s.close()); for (const room of rooms.values()) room.destroy(); runtime.close(); io.close(); server.close(); });
+  const mk = () => { const s = connect(url, { transports: ['websocket'], forceNew: true }); socks.push(s); return s; };
+  const a = mk(), b = mk();
+  a.emit('join', { key: KEY, name: 'Alice', mode: 'auto', plot: { inv: [2, 0, 0] } });
+  const ja = await once(a, 'joined');
+  const gotJoin = once(a, 'pj');
+  b.emit('join', { key: KEY, name: 'Bob', mode: 'auto', plot: { inv: [0, 1, 0] } });
+  await once(b, 'joined'); await gotJoin;
+  const incoming = once(b, 'tradeIncoming');
+  a.emit('tradeRequest', b.id);
+  const request = await incoming;
+  const stateA = once(a, 'tradeState'), stateB = once(b, 'tradeState');
+  b.emit('tradeRespond', { requestId: request.requestId, accept: true });
+  const startedA = await once(a, 'tradeStarted');
+  const startedB = await once(b, 'tradeStarted');
+  const tradeId = startedA.tradeId;
+  assert.equal(startedB.tradeId, tradeId);
+  await stateA; await stateB;
+  const updateA = once(a, 'tradeState'), updateB = once(b, 'tradeState');
+  a.emit('tradeOffer', { tradeId, items: [{ v: 0, q: 1 }] });
+  await updateA; await updateB;
+  const updateC = once(a, 'tradeState'), updateD = once(b, 'tradeState');
+  b.emit('tradeOffer', { tradeId, items: [{ v: 1, q: 1 }] });
+  await updateC; await updateD;
+  const confirmA = once(a, 'tradeState'), confirmB = once(b, 'tradeState');
+  a.emit('tradeReady', { tradeId, ready: true });
+  await confirmA; await confirmB;
+  const doneA = once(a, 'tradeCompleted'), doneB = once(b, 'tradeCompleted');
+  b.emit('tradeReady', { tradeId, ready: true });
+  const da = await doneA, db = await doneB;
+  assert.equal(da.inv[0], 1); assert.equal(da.inv[1], 1);
+  assert.equal(db.inv[0], 1); assert.equal(db.inv[1], 0);
+});
+
+test('échange : le serveur refuse les quantités non possédées et les demandes hors salon', async (t) => {
+  const runtime = await infectionReady;
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const url = `http://127.0.0.1:${server.address().port}/tycoon`;
+  const socks = [];
+  t.after(() => { socks.forEach((s) => s.close()); for (const room of rooms.values()) room.destroy(); runtime.close(); io.close(); server.close(); });
+  const mk = () => { const s = connect(url, { transports: ['websocket'], forceNew: true }); socks.push(s); return s; };
+  const a = mk(), b = mk(), c = mk();
+  a.emit('join', { key: KEY, name: 'Alice', mode: 'auto', plot: { inv: [1] } });
+  const ja = await once(a, 'joined');
+  b.emit('join', { key: KEY, name: 'Bob', mode: 'auto', plot: { inv: [0, 1] } });
+  await once(b, 'joined');
+  c.emit('join', { key: KEY, name: 'Chloé', mode: 'create', plot: { inv: [9] } });
+  await once(c, 'joined');
+  const err = once(a, 'tradeError');
+  a.emit('tradeRequest', c.id);
+  assert.match((await err), /plus dans le salon/);
+  const incoming = once(b, 'tradeIncoming'); a.emit('tradeRequest', b.id);
+  const req = await incoming, started = once(a, 'tradeStarted');
+  b.emit('tradeRespond', { requestId: req.requestId, accept: true });
+  const info = await started; await once(b, 'tradeStarted');
+  await once(a, 'tradeState'); await once(b, 'tradeState');
+  const rejected = once(a, 'tradeError');
+  a.emit('tradeOffer', { tradeId: info.tradeId, items: [{ v: 0, q: 2 }] });
+  assert.match((await rejected), /quantité non possédée/);
 });
