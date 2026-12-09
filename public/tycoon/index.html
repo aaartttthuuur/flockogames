@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#2b1a10">
-  <meta name="description" content="Toilettes Tycoon : construis ta base, des usines de persos, de voitures et de chiens fous, et grimpe au classement mondial. Gratuit sur FlockoGames.">
+  <meta name="description" content="Toilettes Tycoon : tycoon 3D multijoueur (jusqu'à 12) où le perso mange tes cacas. Construis ta base, tes usines, ton chien fou et grimpe au classement mondial. Gratuit sur FlockoGames.">
   <title>Toilettes Tycoon 💩 · FlockoGames</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -16,7 +16,7 @@
   </script>
 </head>
 <body>
-  <canvas id="scene" aria-label="Ta base de tycoon en 3D"></canvas>
+  <canvas id="scene" aria-label="Le monde de Toilettes Tycoon en 3D"></canvas>
 
   <div id="hud">
     <header class="top">
@@ -24,8 +24,10 @@
       <div class="money">
         <div class="cash">💵 <b id="cash">0</b></div>
         <div class="sub"><span id="rate">0 $/s</span> · <span id="regTxt">Caisse 0</span></div>
+        <button id="roomTxt" class="room" type="button" hidden></button>
       </div>
       <div class="tools">
+        <button id="emoBtn" class="icon-btn" type="button" aria-label="Emotes" aria-expanded="false">😂</button>
         <button id="muteBtn" class="icon-btn" type="button" aria-label="Son">🔊</button>
         <button id="menuBtn" class="icon-btn menu" type="button" aria-label="Menu" aria-expanded="false">☰</button>
       </div>
@@ -35,12 +37,20 @@
       <nav class="tabs" role="tablist">
         <button type="button" role="tab" data-tab="up" aria-selected="true">🛒 Boutique</button>
         <button type="button" role="tab" data-tab="quests" aria-selected="false">📜 Quêtes</button>
-        <button type="button" role="tab" data-tab="board" aria-selected="false">🏆 Classement</button>
+        <button type="button" role="tab" data-tab="room" aria-selected="false">👥 Salon</button>
+        <button type="button" role="tab" data-tab="board" aria-selected="false">🏆 Monde</button>
         <button type="button" role="tab" data-tab="opts" aria-selected="false">⚙️</button>
         <button id="drawerClose" class="x" type="button" aria-label="Fermer">✕</button>
       </nav>
       <section data-pane="up"><ul id="upList" class="list"></ul></section>
       <section data-pane="quests" hidden><ul id="questList" class="list"></ul><p class="note">Terminer une quête rapporte une belle somme et en lance une nouvelle.</p></section>
+      <section data-pane="room" hidden>
+        <p id="roomInfo" class="me"></p>
+        <ol id="roomList" class="board"></ol>
+        <button id="inviteBtn" class="btn" type="button">🔗 Copier le lien d’invitation</button>
+        <button id="leaveBtn" class="btn danger" type="button">Quitter le salon</button>
+        <p id="roomNote" class="note"></p>
+      </section>
       <section data-pane="board" hidden>
         <p id="boardMe" class="me"></p>
         <ol id="boardList" class="board"></ol>
@@ -49,19 +59,22 @@
       <section data-pane="opts" hidden>
         <label class="field">Ton pseudo<input id="nameInput" maxlength="16" autocomplete="off" placeholder="Pseudo (2 à 16)"></label>
         <button id="nameSave" class="btn" type="button">Enregistrer le pseudo</button>
-        <button id="avatarBtn" class="btn" type="button" hidden>🐶 Jouer en chien fou</button>
+        <button id="lookBtn" class="btn" type="button">🎨 Changer la couleur du soldat</button>
+        <button id="qualBtn" class="btn" type="button">⚙️ Qualité : auto</button>
         <button id="resetBtn" class="btn danger" type="button">Tout recommencer</button>
-        <p class="note">Déplacement : ZQSD / WASD / flèches · Maj pour courir · glisse pour tourner la caméra · molette pour zoomer · E pour interagir.</p>
+        <p class="note">Déplacement : ZQSD / WASD / flèches · Maj pour courir · glisse pour tourner la caméra · molette pour zoomer · E pousse un caca · F câline · 1 à 8 : emotes.</p>
       </section>
     </aside>
 
     <div id="fx" aria-hidden="true"></div>
     <div id="toast" class="toast" role="status" hidden></div>
     <div id="ctx" class="ctx" hidden></div>
+    <div id="emoBar" class="emobar" hidden></div>
 
     <div id="touch" class="touch" hidden>
       <div id="stick" class="stick"><i id="knob"></i></div>
-      <button id="actBtn" class="act" type="button" aria-label="Interagir">E</button>
+      <button id="petBtn" class="act pet" type="button" aria-label="Câliner">💖</button>
+      <button id="actBtn" class="act" type="button" aria-label="Pousser un caca">💩</button>
     </div>
   </div>
 
@@ -69,13 +82,18 @@
     <form id="nameForm" class="card">
       <div class="emoji">💩</div>
       <h1>Toilettes Tycoon</h1>
-      <p>Choisis ton pseudo pour le classement mondial.</p>
+      <p>Le perso mange tes cacas, tes usines tournent, et le monde entier tourne autour de lui. Seul ou jusqu’à 12 dans le même salon.</p>
       <input id="nameFirst" maxlength="16" autocomplete="off" placeholder="Ton pseudo" required>
-      <button class="btn" type="submit">C’est parti !</button>
+      <button id="goAuto" class="btn" type="button">🌍 Jouer en ligne</button>
+      <button id="goCreate" class="btn alt" type="button">🔒 Créer un salon privé</button>
+      <div class="row"><input id="codeIn" maxlength="6" autocomplete="off" placeholder="CODE du salon" aria-label="Code du salon"><button id="goCode" class="btn alt" type="button">Rejoindre</button></div>
+      <button id="goSolo" class="btn ghost" type="button">🧍 Jouer solo</button>
+      <p id="modalErr" class="err" role="alert"></p>
     </form>
   </div>
 
-  <div id="loading" class="loading"><div class="spin">💩</div><p>Construction de ta base…</p></div>
+  <div id="loading" class="loading"><div class="spin">💩</div><p>Construction du monde…</p></div>
+  <script src="/socket.io/socket.io.js"></script>
   <script type="module" src="/tycoon/main.js"></script>
 </body>
 </html>

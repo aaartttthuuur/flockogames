@@ -18,3 +18,30 @@ async function call(path, opts = {}) {
 }
 export const fetchBoard = (limit = 50) => call('/leaderboard?limit=' + limit);
 export const submitScore = (S, unitsCount) => call('/score', { method: 'POST', body: JSON.stringify({ token, name: S.name, earned: Math.floor(S.lifetime), rebirths: S.rebirths, units: unitsCount }) });
+
+/* ---------- salon multijoueur (Socket.IO, espace /tycoon) : jusqu'à 12 joueurs, chacun sa base ---------- */
+export function createLobby(h) {
+  // h : { onJoined, onJoin, onLeft, onPos, onPlot, onEmote, onError, onState }
+  if (typeof window.io !== 'function') { setTimeout(() => h.onError?.('Connexion en ligne indisponible (socket.io non chargé).'), 0); return { join() {}, pos() {}, plot() {}, emote() {}, leave() {}, get connected() { return false; } }; }
+  const s = window.io('/tycoon', { transports: ['websocket', 'polling'], reconnectionDelayMax: 4000 });
+  let last = null, joined = false;
+  s.on('joined', (d) => { joined = true; if (last) { last.code = d.code; last._re = false; } h.onJoined?.(d); });
+  s.on('pj', (p) => h.onJoin?.(p));
+  s.on('left', (d) => h.onLeft?.(d.id));
+  s.on('p', (a) => h.onPos?.(a));
+  s.on('pl', (p) => h.onPlot?.(p));
+  s.on('em', (d) => h.onEmote?.(d.id, d.e));
+  s.on('err', (m) => { if (last && last._re) { last._re = false; delete last.code; s.emit('join', { ...last, mode: 'auto' }); return; } h.onError?.(String(m)); });
+  s.on('connect_error', () => h.onState?.('offline'));
+  s.on('disconnect', () => { joined = false; h.onState?.('offline'); });
+  // après une coupure, on retente le même salon (sinon un salon public)
+  s.on('connect', () => { if (last) { last._re = !!last.code; s.emit('join', { ...last, mode: last.code ? 'code' : 'auto' }); h.onState?.('online'); } });
+  return {
+    join(opts) { last = { ...opts }; if (s.connected) s.emit('join', opts); else s.connect(); },
+    pos(a) { if (joined) s.volatile.emit('pos', a); },
+    plot(name, plot) { if (joined) s.emit('plot', { name, plot }); },
+    emote(i) { if (joined) s.emit('emote', i); },
+    leave() { last = null; joined = false; s.emit('leave'); },
+    get connected() { return joined; },
+  };
+}

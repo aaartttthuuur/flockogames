@@ -14,6 +14,7 @@ const { attachInfection } = require('./public/infection/infection-integration');
 const { attachOps } = require('./lib/ops-server');
 const { attachMelee } = require('./lib/melee-relay');
 const { createBoard, createRouter } = require('./lib/tycoon-board');
+const { attachTycoon } = require('./lib/tycoon-lobby');
 
 const MAX_ROOMS = 200;
 const ROOM_IDLE_MS = 30 * 60 * 1000;
@@ -31,6 +32,7 @@ const rooms = new Map();
 const presidentRooms = new Map();
 const ops = attachOps(io);
 const melee = attachMelee(io);
+const tycoonLobby = attachTycoon(io);
 
 // Ancienne URL Render : redirection permanente vers le domaine principal.
 app.use((req, res, next) => {
@@ -94,6 +96,8 @@ app.use('/bourse-api', (req, res) => {
 });
 
 // Classement global de Toilettes Tycoon (JSON sur disque, voir lib/tycoon-board.js).
+// Toilettes Flocko a fusionné avec Toilettes Tycoon : l'ancienne adresse renvoie vers le nouveau jeu
+app.get(['/toilettes', '/toilettes/'], (_req, res) => res.redirect(301, '/tycoon/'));
 const tycoonBoard = createBoard({ file: process.env.TYCOON_BOARD_FILE || (process.env.NODE_ENV === 'test' ? null : path.join(__dirname, 'data', 'tycoon-board.json')) });
 app.use('/api/tycoon', createRouter(express, tycoonBoard, { adminKey: process.env.TYCOON_ADMIN_KEY }));
 
@@ -362,6 +366,7 @@ async function shutdown() {
   tycoonBoard.flush();
   ops.close();
   melee.close();
+  tycoonLobby.close();
   for (const room of rooms.values()) room.destroy();
   for (const room of presidentRooms.values()) room.destroy();
   try { const runtime = await infectionReady; runtime.close(); }

@@ -17,10 +17,16 @@ test('Toilettes Tycoon : pages, scripts et classement sont servis', async (t) =>
   const page = await fetch(`${url}/tycoon/`);
   assert.equal(page.status, 200);
   assert.match(await page.text(), /Toilettes Tycoon/);
-  for (const f of ['main.js', 'data.js', 'chars.js', 'net.js', 'style.css', 'models/collage.jpg']) {
+  for (const f of ['main.js', 'data.js', 'chars.js', 'net.js', 'kit.js', 'plot.js', 'hub.js', 'style.css', 'models/collage.jpg']) {
     assert.equal((await fetch(`${url}/tycoon/${f}`)).status, 200, f);
   }
-  assert.equal((await fetch(`${url}/toilettes/models/perso.glb`)).status, 200);
+  assert.equal((await fetch(`${url}/tycoon/models/perso.glb`)).status, 200);
+  assert.equal((await fetch(`${url}/infection/models/soldier.glb`)).status, 200);
+
+  // l'ancien jeu solo est fusionné : /toilettes/ redirige vers le tycoon
+  const old = await fetch(`${url}/toilettes/`, { redirect: 'manual' });
+  assert.equal(old.status, 301);
+  assert.equal(old.headers.get('location'), '/tycoon/');
 
   const board = await (await fetch(`${url}/api/tycoon/leaderboard`)).json();
   assert.ok(Array.isArray(board.list));

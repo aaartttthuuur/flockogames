@@ -2,12 +2,13 @@
 
 export const NS = 8;                                   // nombre d'emplacements de toilettes
 export const STATION_COST = [0, 60, 300, 1500, 8000, 40000, 200000, 1000000];
-export const TIERS = [
-  { id: 'perso', name: 'Perso', icon: '🧑', mult: 1, eat: 1.6, cost: 0 },
-  { id: 'dog', name: 'Chien fou', icon: '🐶', mult: 3, eat: 1.2, cost: 250 },
-  { id: 'car', name: 'Voiture-Perso', icon: '🚗', mult: 10, eat: 0.9, cost: 2500 },
-  { id: 'gold', name: 'Perso doré', icon: '👑', mult: 40, eat: 0.7, cost: 30000 },
-  { id: 'mega', name: 'Méga Chien', icon: '🦴', mult: 150, eat: 0.5, cost: 300000 },
+export const TIERS = [                                 // tous les mangeurs sont le perso : plus grand, doré, en voiture…
+  { id: 'perso', name: 'Perso', icon: '🧑', mult: 1, eat: 1.6, cost: 0, scale: 1 },
+  { id: 'grand', name: 'Grand Perso', icon: '💪', mult: 3, eat: 1.2, cost: 250, scale: 1.25 },
+  { id: 'car', name: 'Voiture-Perso', icon: '🚗', mult: 10, eat: 0.9, cost: 2500, scale: 1.2 },
+  { id: 'gold', name: 'Perso doré', icon: '👑', mult: 40, eat: 0.7, cost: 30000, scale: 1.45 },
+  { id: 'mega', name: 'Méga-Perso', icon: '🗿', mult: 150, eat: 0.5, cost: 300000, scale: 1.8 },
+  { id: 'king', name: 'Roi des Toilettes', icon: '🌈', mult: 600, eat: 0.4, cost: 3000000, scale: 2.1 },
 ];
 export const LINES = [
   { id: 'perso', name: 'Usine à Persos', icon: '🧑', unlock: 400, income: 1.5, interval: 9 },
@@ -23,7 +24,7 @@ export const UPGRADES = [
   { id: 'manual', icon: '💪', name: 'Gros pousseur', desc: 'Les cacas poussés à la main rapportent +50 %', base: 100, mult: 1.8, max: 20 },
   { id: 'hands', icon: '✋', name: 'Mains douces', desc: 'Les câlins rapportent plus de pourboires', base: 400, mult: 1.8, max: 15 },
   { id: 'magnet', icon: '🧲', name: 'Aimant à billets', desc: 'Les gains vont directement dans ton portefeuille', base: 20000, mult: 1, max: 1 },
-  { id: 'pet', icon: '🐕', name: 'Chien fou perso', desc: 'Un compagnon qui te suit (+25 % de gains)', base: 5000, mult: 1, max: 1 },
+  { id: 'pet', icon: '🐕', name: 'Chien fou de compagnie', desc: 'Un chien fou aux langues partout te suit (+25 % de gains)', base: 5000, mult: 1, max: 1 },
 ];
 
 export const upgradeCost = (u, lvl) => Math.round(u.base * Math.pow(u.mult, lvl));
@@ -36,7 +37,7 @@ export function freshState() {
     stations: [0, -1, -1, -1, -1, -1, -1, -1],         // palier du mangeur, -1 = pas encore acheté
     lines: { perso: { owned: false, units: 0 }, car: { owned: false, units: 0 }, dog: { owned: false, units: 0 } },
     up: Object.fromEntries(UPGRADES.map((u) => [u.id, 0])),
-    register: 0, avatar: 'perso', mute: false, lastSeen: Date.now(),
+    register: 0, look: 0, mute: false, lastSeen: Date.now(),
     stats: { eaten: 0, pets: 0, produced: 0, golden: 0 },
     quests: [],
   };
@@ -54,7 +55,7 @@ export function loadState(raw) {
   if (S.stations[0] < 0) S.stations[0] = 0;
   if (raw.lines && typeof raw.lines === 'object') for (const l of LINES) { const r = raw.lines[l.id]; if (r) S.lines[l.id] = { owned: !!r.owned, units: isNum(r.units) ? Math.min(500, Math.max(0, Math.floor(r.units))) : 0 }; }
   if (raw.up && typeof raw.up === 'object') for (const u of UPGRADES) if (isNum(raw.up[u.id])) S.up[u.id] = Math.min(u.max, Math.max(0, Math.floor(raw.up[u.id])));
-  S.avatar = raw.avatar === 'dog' && S.up.pet ? 'dog' : 'perso';
+  S.look = isNum(raw.look) ? Math.max(0, Math.min(5, Math.floor(raw.look))) : 0;
   S.mute = !!raw.mute;
   if (isNum(raw.lastSeen)) S.lastSeen = raw.lastSeen;
   if (raw.stats && typeof raw.stats === 'object') for (const k of Object.keys(S.stats)) if (isNum(raw.stats[k])) S.stats[k] = Math.max(0, raw.stats[k]);
@@ -114,7 +115,7 @@ export function progressQuests(S, type, amount, rnd) {
 
 /** Remise à zéro pour une renaissance : garde le prestige, le chien, les stats et le pseudo. */
 export function rebirth(S) {
-  const keep = { name: S.name, lifetime: S.lifetime, rebirths: S.rebirths + 1, stats: S.stats, mute: S.mute, avatar: S.avatar, pet: S.up.pet };
+  const keep = { name: S.name, lifetime: S.lifetime, rebirths: S.rebirths + 1, stats: S.stats, mute: S.mute, look: S.look, pet: S.up.pet };
   const N = freshState();
   Object.assign(N, keep); N.up.pet = keep.pet;
   N.quests = [];

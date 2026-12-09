@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 
 /* Personnages de Toilettes Tycoon : le perso (mesh animé par shader), le chien fou
    aux langues partout, la voiture-perso, plus les toilettes et les cacas. */
@@ -49,7 +51,7 @@ function injectDeform(material, U, withNormal) {
 
 /* ---------- chargement des ressources ---------- */
 export async function loadAssets() {
-  const gltf = await new GLTFLoader().loadAsync('/toilettes/models/perso.glb?v=1');
+  const gltf = await new GLTFLoader().loadAsync('/tycoon/models/perso.glb?v=1');
   let mesh; gltf.scene.traverse((o) => { if (o.isMesh) mesh = o; });
   const collage = await new THREE.TextureLoader().loadAsync('/tycoon/models/collage.jpg?v=1');
   collage.colorSpace = THREE.SRGBColorSpace; collage.wrapS = collage.wrapT = THREE.RepeatWrapping; collage.anisotropy = 4;
@@ -69,9 +71,12 @@ export async function loadAssets() {
 
 /* ---------- le perso ---------- */
 export class Perso {
-  constructor(A, { scale = 1, gold = false, shadow = false } = {}) {
+  constructor(A, { scale = 1, gold = false, rainbow = false, tint = 0, shadow = false } = {}) {
+    this.rainbow = rainbow;
     this.U = Object.fromEntries(['Bend', 'Neck', 'Yaw', 'Crouch', 'Belly', 'Squash', 'Tilt', 'Walk', 'WalkAmp'].map((k) => ['u' + k, { value: 0 }]));
     const m = A.persoMat.clone(); m.roughness = 0.8; m.metalness = 0;
+    if (tint) { m.color.set(tint); m.emissive = new THREE.Color(0x2a0606); }
+    if (rainbow) { m.emissive = new THREE.Color(0x222222); m.emissiveIntensity = 1; }
     if (gold) { m.color.set(0xffe27a); m.metalness = 0.7; m.roughness = 0.3; m.emissive = new THREE.Color(0x4a3200); }
     injectDeform(m, this.U, true);
     this.mesh = new THREE.Mesh(A.persoGeo, m);
@@ -83,11 +88,13 @@ export class Perso {
   set(o) { for (const k in o) this.U['u' + k[0].toUpperCase() + k.slice(1)].value = o[k]; }
   /** m = { move: 0..1 (vitesse de marche), eat: 0..1 (penché dans la cuvette), chewing } */
   update(dt, t, m) {
-    this.walk += dt * (6 + 8 * m.move); this.e += (m.eat - this.e) * (1 - Math.exp(-12 * dt));
+    const mv = m.move || 0, eatT = m.eat || 0;
+    this.walk += dt * (6 + 8 * mv); this.e += (eatT - this.e) * (1 - Math.exp(-12 * dt));
     this.chew += dt * 24;
+    if (this.rainbow) { const m = this.mesh.material; m.emissive.setHSL((t * 0.25) % 1, 0.9, 0.28); m.color.setHSL(((t * 0.25) + 0.5) % 1, 0.35, 0.82); }
     const e = this.e;
     this.set({
-      walk: this.walk, walkAmp: 0.75 * m.move,
+      walk: this.walk, walkAmp: 0.75 * mv,
       bend: 0.05 + 1.4 * e + Math.sin(t * 1.6) * 0.012, crouch: 0.44 * e,
       neck: 0.7 * e + (m.chewing ? Math.sin(this.chew) * 0.1 * e : 0),
       yaw: m.look || 0, tilt: Math.sin(t * 11) * (m.wiggle || 0) * 0.1, squash: m.squash || 0, belly: m.belly || 0,
@@ -149,40 +156,35 @@ export class Dog {
   }
 }
 
-/* ---------- la voiture-perso : livrée collage, yeux fous, langues au pare-chocs ---------- */
+/* ---------- la voiture-perso : le perso lui-même au volant d'un kart à sa gueule, qui mange comme les autres ---------- */
 export class Car {
-  constructor(A, { scale = 1, shadow = false } = {}) {
+  constructor(A, { scale = 1, shadow = false, gold = false } = {}) {
     const g = (this.group = new THREE.Group()), mk = (geo, mat, s, p, parent = g) => { const m = new THREE.Mesh(geo, mat); m.scale.set(...s); m.position.set(...p); m.castShadow = shadow; parent.add(m); return m; };
     this.body = new THREE.Group(); g.add(this.body);
-    mk(A.box, A.carMat, [1.25, 0.5, 2.3], [0, 0.58, 0], this.body);
-    mk(A.box, new THREE.MeshStandardMaterial({ map: A.collage, roughness: 0.3, metalness: 0.2, color: 0xffd0e8 }), [1.0, 0.42, 1.1], [0, 1.0, -0.25], this.body);
-    mk(A.box, new THREE.MeshStandardMaterial({ color: 0x9fd8ff, roughness: 0.05, metalness: 0.6 }), [1.02, 0.28, 0.5], [0, 1.02, 0.3], this.body);
-    mk(A.box, new THREE.MeshStandardMaterial({ color: 0x222222, roughness: 0.5 }), [1.3, 0.12, 0.2], [0, 0.4, 1.18], this.body);
-    for (const s of [-1, 1]) mk(A.sph, new THREE.MeshStandardMaterial({ color: 0xfff2a0, emissive: 0xffd24a, emissiveIntensity: 1.2 }), [0.16, 0.12, 0.08], [s * 0.45, 0.62, 1.15], this.body);
+    const paint = new THREE.MeshStandardMaterial({ map: gold ? null : A.collage, color: gold ? 0xffc83a : 0xffd0e8, roughness: 0.3, metalness: gold ? 0.9 : 0.25 });
+    mk(A.box, paint, [1.15, 0.28, 1.6], [0, 0.42, 0.1], this.body);                                   // châssis
+    mk(A.box, new THREE.MeshStandardMaterial({ color: 0xe5484d, roughness: 0.35 }), [1.2, 0.12, 0.4], [0, 0.62, 0.78], this.body);   // capot
+    mk(A.box, new THREE.MeshStandardMaterial({ color: 0x222222, roughness: 0.5 }), [1.25, 0.12, 0.16], [0, 0.4, 0.95], this.body);  // pare-chocs
+    for (const s of [-1, 1]) mk(A.sph, new THREE.MeshStandardMaterial({ color: 0xfff2a0, emissive: 0xffd24a, emissiveIntensity: 1.2 }), [0.15, 0.11, 0.07], [s * 0.42, 0.66, 0.97], this.body);
+    mk(A.box, new THREE.MeshStandardMaterial({ color: 0x1b1b1b, roughness: 0.5 }), [0.5, 0.06, 0.06], [0, 1.12, 0.56], this.body);   // volant
+    this.perso = new Perso(A, { shadow, gold });
+    this.perso.group.position.set(0, 0.54, 0.12); this.perso.group.scale.setScalar(0.9); this.body.add(this.perso.group);
     this.wheels = [];
-    for (const [x, z] of [[-0.66, 0.78], [0.66, 0.78], [-0.66, -0.78], [0.66, -0.78]]) {
+    for (const [x, z] of [[-0.66, 0.6], [0.66, 0.6], [-0.66, -0.45], [0.66, -0.45]]) {
       const w = new THREE.Group(); w.position.set(x, 0.32, z); g.add(w);
       const tire = mk(A.cyl, new THREE.MeshStandardMaterial({ color: 0x1b1b1b, roughness: 0.8 }), [0.32, 0.24, 0.32], [0, 0, 0], w); tire.rotation.z = Math.PI / 2;
       const rim = mk(A.cyl, new THREE.MeshStandardMaterial({ color: 0xd8dde2, metalness: 0.9, roughness: 0.2 }), [0.18, 0.26, 0.18], [0, 0, 0], w); rim.rotation.z = Math.PI / 2;
       this.wheels.push(w);
     }
-    this.eyes = [googly(A, this.body, new THREE.Vector3(-0.28, 1.34, 0.18), 0.2, 1), googly(A, this.body, new THREE.Vector3(0.3, 1.3, 0.15), 0.15, 1)];
-    this.tongues = [];
-    const V = (x, y, z) => new THREE.Vector3(x, y, z);
-    for (const [pos, dir, len] of [[V(0, 0.4, 1.25), V(0, -0.1, 1), 1.1], [V(-0.3, 0.42, 1.25), V(-0.5, 0.2, 1), 0.8], [V(0.3, 0.42, 1.25), V(0.5, 0.2, 1), 0.8], [V(-0.64, 0.7, 0.2), V(-1, 0.1, 0), 0.7], [V(0.64, 0.7, -0.2), V(1, 0.1, 0), 0.7], [V(0, 0.84, -1.15), V(0, 0.2, -1), 0.8]]) {
-      const t = addTongue(A, this.body, pos, dir, len); t.userData.base = len; this.tongues.push(t);
-    }
     g.scale.setScalar(scale); this.roll = 0; this.e = 0;
   }
-  /** m = { move, eat } */
+  /** m = { move, eat, chewing, wiggle } */
   update(dt, t, m) {
     this.e += (m.eat - this.e) * (1 - Math.exp(-10 * dt));
     this.roll += dt * (3 + 14 * m.move);
     this.wheels.forEach((w) => { w.children.forEach((c) => { c.rotation.x = this.roll; }); });
-    this.body.rotation.x = 0.22 * this.e + Math.sin(t * 8) * 0.02 * m.move; this.body.position.y = Math.abs(Math.sin(t * 12)) * 0.05 * m.move - 0.05 * this.e;
-    this.body.rotation.z = Math.sin(t * 5) * 0.03;
-    for (const eye of this.eyes) { const u = eye.userData; u.pupil.position.set(Math.sin(t * 6 + u.ph) * 0.28, Math.cos(t * 4.4 + u.ph * 2) * 0.28, 0.62); }
-    this.tongues.forEach((tg, i) => { tg.scale.y = (tg.userData.base / 2) * (1 + Math.sin(t * 7 + i * 1.3) * 0.25 + this.e * 0.4); });
+    this.perso.update(dt, t, { move: 0, eat: Math.min(1, 0.25 + this.e * 0.8), chewing: m.chewing, wiggle: (m.wiggle || 0) + m.move * 0.5 });
+    this.body.rotation.x = 0.12 * this.e + Math.sin(t * 9) * 0.015 * m.move; this.body.position.y = Math.abs(Math.sin(t * 12)) * 0.04 * m.move;
   }
 }
 
@@ -217,4 +219,48 @@ export function makePoop(gold, size = 1) {
     const p = new THREE.Mesh(sphG, black); p.scale.setScalar(0.012); p.position.set(sx * 0.033, 0.105, 0.093); g.add(p);
   }
   g.scale.setScalar(size); return g;
+}
+
+/* ---------- le soldat d'Infection : le personnage du joueur (modèle Mixamo, animations repos / marche / course) ---------- */
+export const TINTS = [[1, 1, 1], [0.62, 0.8, 0.55], [0.6, 0.72, 0.95], [0.95, 0.6, 0.5], [1, 0.85, 0.4], [0.8, 0.6, 1]];
+export async function loadSoldier() {
+  const L = new GLTFLoader(); L.setMeshoptDecoder(MeshoptDecoder);
+  const g = await L.loadAsync('/infection/models/soldier.glb');
+  g.scene.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(g.scene);
+  return { scene: g.scene, clips: g.animations, h: box.max.y - box.min.y, minY: box.min.y };
+}
+export class Soldier {
+  constructor(SD, look = 0, { height = 1.8, shadow = false } = {}) {
+    const root = cloneSkinned(SD.scene), k = height / SD.h, tint = TINTS[look % TINTS.length];
+    root.traverse((o) => {
+      if (!o.isMesh) return;
+      o.frustumCulled = false; o.castShadow = shadow;
+      o.material = o.material.clone();
+      if (!/visor/i.test(o.name) && o.material.color) o.material.color.setRGB(tint[0], tint[1], tint[2]);
+    });
+    root.scale.setScalar(k); root.position.y = -SD.minY * k; root.rotation.y = Math.PI;    // le modèle regarde vers -Z : on le retourne
+    this.group = new THREE.Group(); this.group.add(root);
+    this.mixer = new THREE.AnimationMixer(root); this.act = {}; this.w = { Idle: 1, Walk: 0, Run: 0 };
+    for (const n of ['Idle', 'Walk', 'Run']) { const c = SD.clips.find((x) => x.name === n); if (c) { const a = this.mixer.clipAction(c); a.play(); a.setEffectiveWeight(n === 'Idle' ? 1 : 0); this.act[n] = a; } }
+  }
+  /** speed : 0 = à l'arrêt, 1 = marche, 2 = course */
+  update(dt, speed) {
+    const tg = { Idle: speed < 0.2 ? 1 : 0, Walk: speed >= 0.2 && speed < 1.5 ? 1 : 0, Run: speed >= 1.5 ? 1 : 0 }, f = 1 - Math.exp(-10 * dt);
+    for (const n in this.act) { this.w[n] += (tg[n] - this.w[n]) * f; this.act[n].setEffectiveWeight(this.w[n]); }
+    if (this.act.Walk) this.act.Walk.timeScale = 0.8 + Math.min(speed, 1) * 0.5;
+    this.mixer.update(dt);
+  }
+}
+
+/* ---------- portrait : la tête du perso, photographiée une fois dans une texture pour la coller partout dans le monde ---------- */
+export function makePortrait(renderer, A) {
+  const size = 256, rt = new THREE.WebGLRenderTarget(size, size, { colorSpace: THREE.SRGBColorSpace });
+  const sc = new THREE.Scene(); sc.background = new THREE.Color(0xffe9a8);
+  sc.add(new THREE.AmbientLight(0xffffff, 1.6)); const d = new THREE.DirectionalLight(0xffffff, 2.2); d.position.set(1, 2, 3); sc.add(d);
+  const p = new Perso(A); p.set({ bend: 0, neck: 0 }); sc.add(p.group);
+  const cam = new THREE.PerspectiveCamera(15, 1, 0.5, 10); cam.position.set(0, 1.7, 2.6); cam.lookAt(0, 1.7, 0);
+  const prev = renderer.getRenderTarget(); renderer.setRenderTarget(rt); renderer.render(sc, cam); renderer.setRenderTarget(prev);
+  rt.texture.colorSpace = THREE.SRGBColorSpace;
+  return rt.texture;
 }
