@@ -847,8 +847,9 @@ function miniCountdown(ms) {
 }
 function renderMiniGame() {
   const title = $('miniGameTitle'), info = $('miniGameInfo'), status = $('miniGameStatus');
-  const join = $('miniGameJoin'), leave = $('miniGameLeave'), progress = $('miniGameProgress');
+  const join = $('miniGameJoin'), leave = $('miniGameLeave'), progress = $('miniGameProgress'), board = $('miniGameBoard');
   if (!title || !info || !status || !join || !leave || !progress) return;
+  if (board) board.replaceChildren();
   if (miniGameState && !miniRun.active && !miniRun.pending) {
     $('miniGameNotice').hidden = false;
     $('miniGameNoticeText').textContent = (miniGameState.startsAt > Date.now() ? '🎮 ' + miniGameState.title + ' commence bientôt !' : '🏁 Défi en cours : ' + miniGameState.title);
@@ -875,6 +876,36 @@ function renderMiniGame() {
   join.disabled = !room.online || !miniGameState || Date.now() > miniGameState.endsAt;
   join.textContent = miniRun.pending ? 'Connexion…' : 'Participer au défi';
   leave.hidden = !miniRun.active && !miniRun.pending;
+  if (board) {
+    const ordered = [...miniGameProgress].sort((a, b) => {
+      if (!!a.disqualified !== !!b.disqualified) return a.disqualified ? 1 : -1;
+      return Number(b.value || 0) - Number(a.value || 0);
+    });
+    if (!ordered.length) {
+      const empty = document.createElement('li');
+      empty.textContent = 'En attente des participants…';
+      board.appendChild(empty);
+    } else ordered.forEach((p, index) => {
+      const item = document.createElement('li');
+      if (p.playerId === room.id) item.classList.add('me');
+      if (p.disqualified) item.classList.add('eliminated');
+      const rank = document.createElement('span');
+      rank.className = 'mini-rank';
+      rank.textContent = ['🥇', '🥈', '🥉'][index] || String(index + 1) + '.';
+      const name = document.createElement('span');
+      name.className = 'mini-name';
+      name.textContent = p.name || 'Joueur';
+      const score = document.createElement('span');
+      score.className = 'mini-score' + (p.disqualified ? ' eliminated' : '');
+      score.textContent = p.disqualified
+        ? 'Éliminé'
+        : (miniGameState.mode === 'red-light' || miniGameState.mode === 'meteor-dodge')
+          ? 'En course'
+          : Math.max(0, Number(p.value) || 0) + ' / ' + (Number(p.total) || miniGameState.total || 0);
+      item.append(rank, name, score);
+      board.appendChild(item);
+    });
+  }
   const mine = miniGameProgress.find((p) => p.playerId === room.id);
   if (miniRun.disqualified) progress.textContent = '⛔ Tu es éliminé de cette manche. Tu peux quitter ou regarder la fin.';
   else if (miniRun.active) progress.textContent = miniRun.mode === 'delivery-dash'
