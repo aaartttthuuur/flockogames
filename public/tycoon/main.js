@@ -1215,10 +1215,13 @@ function updateParkour(dt, time, previousY, previousX, previousZ) {
     player.grounded = true;
     if (landed.checkpoint && landed.index > parkourRun.checkpoint) {
       parkourRun.checkpoint = landed.index;
-      S.parkourCheckpoint = landed.index;
-      mark();
-      save();
-      toast('💚 CHECKPOINT ' + (landed.index + 1) + ' sauvegardé');
+      // Le Sky Run compétitif utilise ses checkpoints de manche et ne remplace pas la sauvegarde du parcours solo.
+      if (!(miniRun.active && miniRun.mode === 'sky-run')) {
+        S.parkourCheckpoint = landed.index;
+        mark();
+        save();
+      }
+      toast('💚 CHECKPOINT ' + (landed.index + 1) + ' ' + (miniRun.active ? 'validé pour cette manche' : 'sauvegardé'));
     }
     if (miniRun.active && miniRun.mode === 'sky-run' && miniGameState) {
       if (landed.index > 0) {
