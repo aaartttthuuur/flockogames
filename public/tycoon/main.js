@@ -640,6 +640,13 @@ const lobby = createLobby({
     renderMiniGame();
     toast('🎮 Nouveau défi : ' + d.title + ' · 8 secondes avant le départ !');
   },
+  onMiniGameBomb(d) {
+    if (!miniGameState || d.id !== miniGameState.id) return;
+    miniGameState.bombCarrierId = d.carrierId || null;
+    miniGameState.bombEndsAt = d.endsAt || 0;
+    if (d.carrierId === room.id) toast('💣 TU AS LA BOMBE ! Approche-toi d’un joueur pour lui passer.');
+    renderMiniGame();
+  },
   onMiniGameUpdate(d) {
     if (!miniGameState || d.id !== miniGameState.id) return;
     miniGameState.players = d.players;
@@ -994,6 +1001,13 @@ function renderMiniGame() {
   if (startsIn > 0) status.textContent = '⏳ Départ dans ' + miniCountdown(startsIn) + ' · ' + (miniGameState.players || 0) + ' participant(s)';
   else status.textContent = '🔥 Manche en cours · ' + miniCountdown(remaining) + ' restantes · ' + (miniGameState.players || 0) + ' participant(s)';
   if (miniGameState.mode === 'red-light') status.textContent += miniGameState.phase === 'red' ? ' · 🛑 FEU ROUGE' : ' · 🟢 FEU VERT';
+  if (miniGameState.mode === 'bomb-tag') {
+    const carrierId = miniGameState.bombCarrierId;
+    const carrierName = carrierId === room.id ? 'TOI' : (remotes.get(carrierId)?.name || 'un joueur');
+    status.textContent += ` · 💣 Bombe : ${carrierName} · ${miniCountdown((miniGameState.bombEndsAt || Date.now()) - Date.now())}`;
+  }
+  if (miniGameState.mode === 'factory-survival') status.textContent += ' · ⚠️ Survis aux presses jusqu’au gong.';
+  if (miniGameState.mode === 'king-of-hill') status.textContent += ' · 👑 Contrôle la zone lumineuse mobile pour marquer des points.';
   if (!room.online) status.textContent = 'Rejoins un salon multijoueur pour participer.';
   join.hidden = miniRun.active || miniRun.pending;
   join.disabled = !room.online || !miniGameState || Date.now() > miniGameState.endsAt;
@@ -1022,9 +1036,11 @@ function renderMiniGame() {
       score.className = 'mini-score' + (p.disqualified ? ' eliminated' : '');
       score.textContent = p.disqualified
         ? 'Éliminé'
-        : (miniGameState.mode === 'red-light' || miniGameState.mode === 'meteor-dodge')
-          ? 'En course'
-          : Math.max(0, Number(p.value) || 0) + ' / ' + (Number(p.total) || miniGameState.total || 0);
+        : miniGameState.mode === 'king-of-hill' ? Math.max(0, Number(p.value) || 0) + ' pts'
+          : miniGameState.mode === 'bomb-tag' ? (p.bombCarrier ? '💣 Bombe' : 'Survivant')
+          : (miniGameState.mode === 'red-light' || miniGameState.mode === 'meteor-dodge' || miniGameState.mode === 'factory-survival')
+            ? 'En course'
+            : Math.max(0, Number(p.value) || 0) + ' / ' + (Number(p.total) || miniGameState.total || 0);
       item.append(rank, name, score);
       board.appendChild(item);
     });
@@ -1033,6 +1049,9 @@ function renderMiniGame() {
   if (miniRun.disqualified) progress.textContent = '⛔ Tu es éliminé de cette manche. Tu peux quitter ou regarder la fin.';
   else if (miniRun.active) progress.textContent = miniRun.mode === 'delivery-dash'
     ? (miniRun.carrying ? '📦 Colis en main : retourne au dépôt !' : '📦 Ramasse un colis puis rapporte-le au dépôt.')
+    : miniRun.mode === 'bomb-tag' ? (miniGameState.bombCarrierId === room.id ? '💣 Tu portes la bombe ! Touche un autre joueur pour la lui transmettre.' : '💣 Repère le porteur de la bombe et reste loin de lui !')
+    : miniRun.mode === 'factory-survival' ? '🏭 Les presses balaient quatre couloirs. Déplace-toi latéralement et observe leurs trajectoires.'
+    : miniRun.mode === 'king-of-hill' ? `👑 Garde le contrôle de la zone mobile. Tes points : ${Math.max(0, Number(mine?.value) || 0)}.`
     : mine ? 'Ta progression : ' + Math.max(0, mine.value) + ' / ' + mine.total : 'Tu participes. Bonne chance !';
   else progress.textContent = '🏆 Le premier joueur à terminer gagne 25 000 $ et un coffre contenant un Flocko.';
 }
@@ -1408,7 +1427,13 @@ $('obbyTeleport').addEventListener('click', () => { beginParkourRun(); setDrawer
 
 function updateLiveMiniGame(dt) {
   if (!miniArena) return;
-  miniArena.update(dt, Date.now() / 1000, miniGameState?.phase || 'green');
+  const gameTime = Date.now() / 1000;
+  miniArena.update(dt, gameTime, miniGameState?.phase || 'green');
+  if (miniGameState?.mode === 'bomb-tag' && miniGameState.bombCarrierId) {
+    const carrierId = miniGameState.bombCarrierId;
+    if (carrierId === room.id) miniArena.setBombPosition(player.x, player.z);
+    else { const carrier = remotes.get(carrierId); if (carrier) miniArena.setBombPosition(carrier.av.x, carrier.av.z); else miniArena.setBombPosition(NaN, NaN); }
+  } else miniArena.setBombPosition(NaN, NaN);
   if (!miniRun.active || !miniGameState || miniRun.disqualified || Date.now() < miniGameState.startsAt) return;
   const now = Date.now(), id = miniGameState.id;
   const send = (kind, extra = {}) => lobby.miniAction({ id, kind, ...extra });
@@ -1452,6 +1477,14 @@ function updateLiveMiniGame(dt) {
     if (Math.hypot(player.x, player.z - 47) < 2.8 && now - miniGameState.startsAt >= 20000 && now - miniRun.lastActionAt > 1000) { miniRun.lastActionAt = now; send('finish'); }
     return;
   }
+  if (miniRun.mode === 'factory-survival') {
+    if (miniArena.factoryHit(player.x, player.z, gameTime) && now - miniRun.lastActionAt > 800) {
+      miniRun.lastActionAt = now; miniRun.disqualified = true; send('hit');
+      toast('🏭 Écrasé par une presse ! Tu es éliminé.'); renderMiniGame();
+    }
+    return;
+  }
+  if (miniRun.mode === 'bomb-tag' || miniRun.mode === 'king-of-hill') return;
   if (miniRun.mode === 'coin-rush') { const item = miniArena.collectCoin(player.x, player.z); if (item >= 0) send('coin', { item }); return; }
   if (miniRun.mode === 'treasure-hunt') { const item = miniArena.collectTreasure(player.x, player.z); if (item >= 0) send('treasure', { item }); return; }
   if (miniRun.mode === 'ring-sprint') { const step = miniArena.touchRing(player.x, player.z, miniRun.nextCheckpoint); if (step >= 0) { miniRun.nextCheckpoint = step + 1; send('ring', { step }); renderMiniGame(); } return; }
