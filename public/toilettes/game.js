@@ -22,24 +22,25 @@ const UPS = [
   { id: 'skin', icon: '🚽', name: 'Toilettes en or', desc: 'Pour le style (+20 % de pièces)', base: 600, mult: 1, max: 1 },
 ];
 const fresh = () => ({ coins: 0, eaten: 0, joy: 15, belly: 0, up: Object.fromEntries(UPS.map(u => [u.id, 0])), mute: false });
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 let S = fresh();
 try {
   const raw = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
   if (raw && typeof raw === 'object') {
     S = { ...S, ...raw, up: { ...S.up, ...(raw.up || {}) } };
     for (const k of ['coins', 'eaten', 'joy', 'belly']) if (!Number.isFinite(S[k])) S[k] = 0;
+    for (const u of UPS) { const l = Math.floor(Number(S.up[u.id])); S.up[u.id] = Number.isFinite(l) ? clamp(l, 0, u.max) : 0; }
   }
 } catch { /* stockage indisponible */ }
 let dirty = false;
-const save = () => { if (!dirty) return; dirty = false; try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch { /* ignore */ } };
+const save = (force) => { if (!dirty && !force) return; dirty = false; try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch { /* ignore */ } };
 setInterval(save, 4000);
-addEventListener('pagehide', save);
-document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+addEventListener('pagehide', () => save(true));
+document.addEventListener('visibilitychange', () => { if (document.hidden) save(true); });
 
 const $ = (id) => document.getElementById(id);
 const costOf = (u) => Math.round(u.base * Math.pow(u.mult, S.up[u.id]));
 const rnd = (a, b) => a + Math.random() * (b - a);
-const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 /* ---------------- audio synthétisé ---------------- */
 const A = { ctx: null, noiseBuf: null };
@@ -154,8 +155,7 @@ for (let i = 0; i < 7; i++) {
 const holder = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.2), new THREE.MeshStandardMaterial({ color: 0xbfc7cc, metalness: 0.8, roughness: 0.3 }));
 holder.position.set(-0.95, 0.75, -0.7); room.add(holder);
 const roll = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.13, 20), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 }));
-roll.rotation.z = Math.PI / 2; roll.rotation.y = Math.PI / 2; roll.position.set(-0.95, 0.75, -0.7); roll.rotation.set(0, 0, Math.PI / 2); roll.castShadow = true; room.add(roll);
-roll.rotation.set(0, Math.PI / 2, Math.PI / 2);
+roll.position.set(-0.95, 0.75, -0.7); roll.rotation.set(0, Math.PI / 2, Math.PI / 2); roll.castShadow = true; room.add(roll);
 
 /* ---------------- toilettes ---------------- */
 const toilet = new THREE.Group(); scene.add(toilet);
@@ -299,7 +299,7 @@ let flyPoops = [];               // cacas en chute
 let lockUntil = 0, autoT = 0, lastPet = -9, time = 0, bubbleT = 0;
 const look = { x: 0, y: 0 };
 const eatTime = () => Math.max(0.38, 1.5 * Math.pow(0.82, S.up.fork));
-const joyMult = () => (S.joy >= 90 ? 3 : 1 + S.joy / 100);
+const joyMult = () => 1 + S.joy / 50;   // continu : x1 à 0, x3 à 100
 
 function say(emoji, dur = 1.3) { const b = $('bubble'); b.textContent = emoji; b.hidden = false; bubbleT = dur; }
 function floatText(txt, cls, x, y) {
@@ -372,7 +372,7 @@ function onPointer(e) {
   canvas.classList.toggle('over', !!tag);
   if (tag && lastPtr) {
     const d = Math.hypot(x - lastPtr.x, y - lastPtr.y);
-    if (d > 0.5 && (e.pointerType === 'mouse' ? true : e.buttons || e.pointerType === 'touch')) {
+    if (d > 0.5 && (e.buttons || e.pointerType === 'touch')) {
       stroking = true; canvas.classList.add('stroking');
       const gain = Math.min(d, 60) * 0.03 * (1 + S.up.pet * 0.4);
       S.joy = clamp(S.joy + gain, 0, 100); dirty = true; lastPet = time;
@@ -397,7 +397,7 @@ let holding = false, holdT = 0;
 const pooBtn = $('pooBtn'), chargeEl = document.querySelector('.charge'), chargeFill = $('chargeFill');
 function holdStart() { if (holding) return; ac(); holding = true; holdT = 0; pooBtn.classList.add('held'); chargeEl.classList.add('on'); }
 function holdEnd() {
-  if (!holding) return; holding = false; pooBtn.classList.remove('held'); chargeEl.classList.remove('on'); chargeFill.style.width = '0';
+  if (!holding) return; holding = false; pooBtn.classList.remove('held'); chargeEl.classList.remove('on', 'danger'); chargeFill.style.width = '0';
   if (holdT > 1.6) { sfx.fart(); say('💨', 1.2); floatText('Pfrrrt…', 'coin', innerWidth / 2, innerHeight - 160); S.joy = clamp(S.joy - 4, 0, 100); pooped(1); return; }
   pooped(holdT < 0.34 ? 1 : holdT < 0.9 ? 1.5 : 2.1);
 }
@@ -458,9 +458,9 @@ let shopTick = 0;
 function frame() {
   const dt = Math.min(clock.getDelta(), 0.05); time += dt;
   // charge du bouton
-  if (holding) { holdT += dt; chargeFill.style.width = Math.min(100, holdT / 1.6 * 100) + '%'; if (holdT > 1.6) chargeFill.style.width = '100%'; }
+  if (holding) { holdT += dt; chargeFill.style.width = Math.min(100, holdT / 1.6 * 100) + '%'; chargeEl.classList.toggle('danger', holdT > 1.2); }
   // caca automatique
-  if (S.up.auto > 0) { autoT += dt; if (autoT >= 5.5 / (0.6 + S.up.auto * 0.45)) { autoT = 0; if (bowlPoops.length + flyPoops.length < CAPACITY - 1) pooped(1); } }
+  if (S.up.auto > 0) { autoT += dt; if (autoT >= 5.5 / (0.6 + S.up.auto * 0.45)) { autoT = 0; if (performance.now() >= lockUntil && bowlPoops.length + flyPoops.length < CAPACITY - 1) pooped(1); } }
   // chute des cacas
   for (const f of flyPoops) {
     f.vy -= 11 * dt; f.p.position.y += f.vy * dt; f.p.rotation.y += dt * 3;
@@ -506,7 +506,7 @@ function frame() {
   U.uBelly.value = approach(U.uBelly.value, S.belly / 100, 4, dt);
 
   // joie : décroissance lente, cœurs quand elle est haute
-  if (time - lastPet > 2.5) { S.joy = Math.max(0, S.joy - dt * 1.4); dirty = true; }
+  if (time - lastPet > 2.5) { S.joy = Math.max(0, S.joy - dt * 1.4); }   // sauvé avec le reste, ou à la sortie
   if (S.joy >= 90 && Math.random() < dt * 0.9) { const h = headScreen(); floatText('💖', 'heart', h.x + rnd(-50, 50), h.y); }
   if (S.joy >= 90 && ch.state === 'idle' && bubbleT <= 0 && Math.random() < dt * 0.4) say('😍', 1.4);
 

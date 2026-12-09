@@ -25,6 +25,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:#2b1a10;color:var(--cr
 .hint{margin:0;font-size:.85rem;opacity:.9;background:var(--glass);padding:5px 12px;border-radius:99px;backdrop-filter:blur(6px);text-align:center}
 .charge{position:relative;width:min(320px,80vw);height:12px;border-radius:99px;background:rgba(255,255,255,.14);overflow:hidden;opacity:0;transition:opacity .15s}
 .charge.on{opacity:1}
+.charge.danger{animation:chargeWarn .18s steps(2) infinite;box-shadow:0 0 0 2px #ff5a4d}
+@keyframes chargeWarn{50%{background:rgba(255,90,77,.45)}}
 .charge i{display:block;height:100%;width:0;background:linear-gradient(90deg,#9ae66e,#ffd54a 60%,#ff5a4d)}
 .charge b{position:absolute;top:0;bottom:0;width:2px;background:rgba(0,0,0,.5)}
 .charge .z1{left:21%}.charge .z2{left:56%}
