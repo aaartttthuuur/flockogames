@@ -64,7 +64,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#87c9ee;color:var(--cr
 .loading.done{opacity:0;pointer-events:none}
 .spin{font-size:3.4rem;animation:spin 1s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
-@media (max-width:640px){.money{min-width:0;padding:5px 12px}.cash{font-size:1.3rem}.drawer{top:64px}}
+@media (max-width:640px){.money{min-width:0;padding:5px 12px}.cash{font-size:1.3rem}.drawer{top:64px}.tabs{gap:3px}.tabs button[role=tab]{padding:7px 7px;font-size:.72rem}}
 @media (prefers-reduced-motion:reduce){.fl{animation-duration:.01s}}
 
 .room{display:block;margin:3px auto 0;border:0;border-radius:99px;padding:2px 10px;background:rgba(255,213,74,.2);color:var(--gold);font:700 .72rem 'Outfit',sans-serif;cursor:pointer}
@@ -130,6 +130,16 @@ html,body{margin:0;height:100%;overflow:hidden;background:#87c9ee;color:var(--cr
 /* Flocko Factory : interface des contrats quotidiens et des échanges */
 .daily-card{padding:10px;border:1px solid rgba(255,213,74,.28);background:rgba(255,213,74,.07);border-radius:16px;margin-bottom:12px}
 .daily-card .btn{margin:0}
+.tax-card{width:min(390px,92vw)!important;max-height:92vh;overflow:auto}
+.tax-card h1{font-size:1.55rem}
+.tax-card p{line-height:1.45}
+.tax-wheel{position:relative;width:164px;height:164px;margin:14px auto;border:6px solid #fff3d3;border-radius:50%;background:conic-gradient(#ef6c59 0 45deg,#ffbf45 45deg 90deg,#63c9a1 90deg 135deg,#5888e8 135deg 180deg,#b56be8 180deg 225deg,#f47eae 225deg 270deg,#8fcf50 270deg 315deg,#e1a34b 315deg 360deg);box-shadow:0 8px 26px rgba(0,0,0,.4);display:grid;place-items:center;transition:transform 3.4s cubic-bezier(.12,.78,.12,1)}
+.tax-wheel:before{content:"";position:absolute;inset:13px;border:2px dashed rgba(255,255,255,.72);border-radius:50%}
+.tax-wheel:after{content:"▼";position:absolute;top:-19px;left:calc(50% - 11px);font-size:1.35rem;color:#fff4dc;text-shadow:0 2px 6px #000}
+.tax-wheel span{z-index:1;width:52px;height:52px;border-radius:50%;display:grid;place-items:center;background:#fff4dc;color:#39240e;font-size:1.55rem;font-weight:900;box-shadow:0 3px 8px rgba(0,0,0,.25)}
+.tax-result{font-weight:900;color:#ffe08a;min-height:1.4em}
+.drawer [data-pane="more"]:not([hidden]){display:flex;flex-direction:column;gap:6px}
+.drawer [data-pane="more"] .btn{margin:0}
 .trade-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:10px 0}
 .trade-item{min-width:0;padding:9px;border:1px solid rgba(255,255,255,.14);border-radius:13px;background:rgba(255,255,255,.06);display:flex;flex-direction:column;gap:6px}
 .trade-item b{font-size:.82rem;line-height:1.2}
