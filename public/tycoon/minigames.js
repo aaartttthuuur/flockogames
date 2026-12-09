@@ -45,7 +45,7 @@ export function createMiniGames(scene) {
     white: new THREE.MeshStandardMaterial({ color: 0xf6f7ff, roughness: 0.45 }),
   };
   const groups = {};
-  for (const id of ['crystal-rush', 'checkpoint-race', 'red-light', 'delivery-dash', 'meteor-dodge', 'coin-rush', 'treasure-hunt', 'ring-sprint', 'lava-escape']) {
+  for (const id of ['crystal-rush', 'checkpoint-race', 'red-light', 'delivery-dash', 'meteor-dodge', 'coin-rush', 'treasure-hunt', 'ring-sprint', 'lava-escape', 'bomb-tag', 'factory-survival', 'king-of-hill']) {
     groups[id] = new THREE.Group(); groups[id].visible = false; root.add(groups[id]);
   }
 
@@ -166,6 +166,41 @@ export function createMiniGames(scene) {
   const bunkerRing=new THREE.Mesh(new THREE.TorusGeometry(2.7,0.12,10,36),mats.green);
   bunkerRing.rotation.x=Math.PI/2; bunkerRing.position.y=0.42; bunker.add(bunkerRing);
 
+  // BOMB TAG — une bombe lumineuse suit le porteur désigné par le serveur.
+  const bombGroup=groups['bomb-tag'];
+  box(bombGroup,[34,0.2,34],[0,-0.2,35],mats.floor,false);
+  for(let i=0;i<5;i++){const rail=box(bombGroup,[0.18,0.08,30],[(-14+i*7),-0.06,35],i%2?mats.blue:mats.edge,false);rail.material=rail.material.clone();rail.material.transparent=true;rail.material.opacity=0.42;}
+  const bombMarker=new THREE.Group(); bombGroup.add(bombMarker);
+  const bombBody=new THREE.Mesh(new THREE.SphereGeometry(0.58,20,16),mats.red); bombBody.castShadow=true; bombMarker.add(bombBody);
+  const bombBand=new THREE.Mesh(new THREE.TorusGeometry(0.68,0.1,10,28),mats.gold); bombBand.rotation.x=Math.PI/2; bombMarker.add(bombBand);
+  const fuse=new THREE.Mesh(new THREE.CylinderGeometry(0.1,0.14,0.38,10),mats.white); fuse.position.y=0.62; bombMarker.add(fuse);
+  const fuseLight=new THREE.Mesh(new THREE.SphereGeometry(0.16,12,10),mats.gold); fuseLight.position.y=0.88; bombMarker.add(fuseLight); bombMarker.visible=false;
+
+  // FACTORY SURVIVAL — quatre presses mécaniques glissent latéralement sur des rails.
+  const factoryGroup=groups['factory-survival'];
+  box(factoryGroup,[34,0.2,35],[0,-0.2,36],mats.floor,false);
+  const crusherLanes=[24,32,40,48];
+  const crusherItems=crusherLanes.map((lane,i)=>{
+    box(factoryGroup,[29,0.16,2.5],[0,-0.08,lane],mats.edge,false);
+    for(let n=-12;n<=12;n+=4) box(factoryGroup,[0.3,0.05,2.65],[n,0.02,lane],mats.white,false);
+    const g=new THREE.Group(); g.position.z=lane; factoryGroup.add(g);
+    const body=box(g,[3.2,1.65,2.25],[0,2.2,0],mats.red);
+    const top=box(g,[3.5,0.22,2.5],[0,3.12,0],mats.gold);
+    const teeth=[]; for(let n=-1;n<=1;n++) teeth.push(box(g,[0.38,0.42,2.05],[n*0.9,1.15,0],mats.white));
+    const warning=box(g,[3.8,0.08,2.65],[0,0.08,0],mats.pink,false);
+    return {g,body,top,teeth,warning,lane,index:i};
+  });
+
+  // KING OF THE HILL — la zone de contrôle se déplace lentement dans l'arène.
+  const hillGroup=groups['king-of-hill'];
+  box(hillGroup,[34,0.2,35],[0,-0.2,36],mats.floor,false);
+  const hillZone=new THREE.Group(); hillGroup.add(hillZone);
+  const hillBase=new THREE.Mesh(new THREE.CylinderGeometry(5.5,5.9,0.24,40),mats.blue); hillBase.position.y=0.13; hillZone.add(hillBase);
+  const hillRing=new THREE.Mesh(new THREE.TorusGeometry(5.2,0.16,12,48),mats.gold); hillRing.rotation.x=Math.PI/2; hillRing.position.y=0.45; hillZone.add(hillRing);
+  const hillBeacon=new THREE.Mesh(new THREE.CylinderGeometry(0.18,0.34,4.2,12),new THREE.MeshStandardMaterial({color:0x78edff,emissive:0x1686a8,emissiveIntensity:0.65,transparent:true,opacity:0.52})); hillBeacon.position.y=2.3; hillZone.add(hillBeacon);
+  const hillCrown=new THREE.Mesh(new THREE.TorusGeometry(1.0,0.1,10,32),mats.white); hillCrown.position.y=4.5; hillZone.add(hillCrown);
+
+  const crusherXAt=(i,time)=>Math.sin(time*1.35+i*1.7)*10.5;
   function setActive(mode) {
     for (const [id, group] of Object.entries(groups)) group.visible = id === mode;
     reset();
@@ -176,6 +211,7 @@ export function createMiniGames(scene) {
     meteorItems.forEach((m) => { m.impact = false; });
     coinItems.forEach((c) => { c.collected = false; c.group.visible = true; });
     treasureItems.forEach((c) => { c.collected = false; c.group.visible = true; });
+    bombMarker.visible=false;
   }
   function update(dt, time, phase = 'green') {
     for (const c of crystalItems) if (groups['crystal-rush'].visible && !c.collected) {
@@ -197,6 +233,9 @@ export function createMiniGames(scene) {
     if (groups['treasure-hunt'].visible) treasureItems.forEach(c => { if(!c.collected)c.group.rotation.y=Math.sin(time*1.5+c.phase)*0.08; });
     if (groups['ring-sprint'].visible) sprintRings.forEach((g,i)=>{g.rotation.y=Math.PI/2+Math.sin(time*0.8+i)*0.05;});
     if (groups['lava-escape'].visible) bunkerRing.rotation.z+=dt*0.7;
+    if (groups['bomb-tag'].visible) { bombMarker.rotation.y += dt*1.9; bombMarker.position.y = 2.35 + Math.sin(time*5)*0.12; fuseLight.material.emissiveIntensity = 0.6 + Math.sin(time*12)*0.35; }
+    if (groups['factory-survival'].visible) crusherItems.forEach(item=>{ item.g.position.x=crusherXAt(item.index,time); item.body.rotation.z=Math.sin(time*5+item.index)*0.04; item.warning.material.emissiveIntensity=0.4+Math.sin(time*8+item.index)*0.4; });
+    if (groups['king-of-hill'].visible) { hillZone.position.set(Math.sin(time*0.42)*7,0,35+Math.cos(time*0.36)*4); hillRing.rotation.z+=dt*1.1; hillCrown.rotation.y+=dt*1.4; }
     if (groups['meteor-dodge'].visible) {
       meteorItems.forEach((m) => {
         const cycle = (time + m.phase) % 7.5;
@@ -218,6 +257,9 @@ export function createMiniGames(scene) {
     if (mode === 'coin-rush' || mode === 'treasure-hunt') return { x: -16, y: 0, z: worldZ(19) };
     if (mode === 'ring-sprint') return { x: -16, y: 0, z: worldZ(19) };
     if (mode === 'lava-escape') return { x: 0, y: 0, z: worldZ(18) };
+    if (mode === 'bomb-tag') return { x: -12, y: 0, z: worldZ(35) };
+    if (mode === 'factory-survival') return { x: 0, y: 0, z: worldZ(18) };
+    if (mode === 'king-of-hill') return { x: 0, y: 0, z: worldZ(18) };
     return { x: 0, y: 0, z: 0 };
   }
   function collectCrystal(x, z) {
@@ -263,9 +305,19 @@ export function createMiniGames(scene) {
   }
   function deactivate() {
     for (const group of Object.values(groups)) group.visible = false;
+    bombMarker.visible=false;
   }
+  function setBombPosition(x,z) {
+    if(!Number.isFinite(x)||!Number.isFinite(z)){bombMarker.visible=false;return;}
+    bombMarker.position.set(x,2.35,(z-root.position.z)/root.scale.z);
+    bombMarker.visible=groups['bomb-tag'].visible;
+  }
+  function factoryHit(x,z,time) {
+    return crusherLanes.some((lane,i)=>Math.abs(x-crusherXAt(i,time))<2.35 && Math.abs(z-worldZ(lane))<2.55);
+  }
+  function hillPosition(time) { return {x:Math.sin(time*0.42)*7,z:worldZ(35+Math.cos(time*0.36)*4)}; }
   return {
-    activate: setActive, deactivate, update, reset,
+    activate: setActive, deactivate, update, reset, setBombPosition, factoryHit, hillPosition,
     startPosition, collectCrystal, touchCheckpoint, collectParcel, resetParcels,
     atDepot, atRedFinish, meteorHit,
     collectCoin(x,z){return collectFrom(coinItems,x,z,1.8);},
