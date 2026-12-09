@@ -541,6 +541,8 @@ const lobby = createLobby({
     miniRun.nextCheckpoint = d.mode === 'checkpoint-race' ? 0 : 0;
     miniRun.carrying = false; miniRun.disqualified = false;
     miniRun.startedAt = Date.now(); miniRun.lastActionAt = 0;
+    $('runControls').querySelector('span').textContent = '🎮 ' + (miniGameState.title || 'Mini-jeu') + ' en cours';
+    $('runControls').hidden = false;
     if (parkourRun.active) exitParkour(false);
     if (d.mode === 'sky-run') {
       miniArena?.deactivate();
@@ -585,6 +587,7 @@ const lobby = createLobby({
     if (wasPlaying) {
       const mode = miniRun.mode;
       miniRun.active = false; miniRun.pending = false; miniRun.id = null; miniRun.mode = null;
+      if ($('runControls')) $('runControls').hidden = true;
       miniArena?.deactivate();
       if (mode === 'sky-run' && parkourRun.active) exitParkour(false);
       else { player.y = 0; player.vy = 0; player.grounded = true; spawnPlayer(); }
