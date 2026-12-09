@@ -1,10 +1,9 @@
 import * as THREE from 'three';
-import { Perso, makeToilet } from './chars.js';
+import { Perso } from './chars.js';
 import { circleMask, rnd } from './kit.js';
 import { RING } from './plot.js';
 
-/* La place centrale : le monde tourne autour du perso. Statue dorée géante qui te regarde, manège de minis-persos et de toilettes dorées
-   autour d'elle, fans qui l'acclament, ballons et médaillons à sa tête, drapeaux, et sa tête géante qui dépasse à l'horizon. */
+/* La place centrale : statue dorée, manège de minis-Flockos, fans, ballons, médaillons, drapeaux et tête géante à l'horizon. */
 export const PLAZA_R = 49;
 
 function plazaTexture() {
@@ -28,14 +27,16 @@ export function buildHub(scene, A, portrait, { shadow = true } = {}) {
   const sign = new THREE.Mesh(new THREE.TorusGeometry(5.5, 0.15, 8, 48), new THREE.MeshStandardMaterial({ color: 0xff7aa8, emissive: 0x551028 })); sign.rotation.x = Math.PI / 2; sign.position.y = 0.15;
   hub.add(ped, statue.group, sign);
 
-  // manège : toilettes dorées et minis-persos qui tournent autour de la statue
+  // manège : une ronde de minis-Flockos autour de la statue
   const carousel = new THREE.Group(); hub.add(carousel);
   const plat = new THREE.Mesh(new THREE.RingGeometry(9.5, 14.5, 64), new THREE.MeshStandardMaterial({ color: 0xff7aa8, roughness: 0.5, side: THREE.DoubleSide })); plat.rotation.x = -Math.PI / 2; plat.position.y = 0.12; plat.receiveShadow = true; carousel.add(plat);
   const minis = [];
   for (let i = 0; i < 12; i++) {
     const a = (i / 12) * Math.PI * 2, r = 12;
-    if (i % 2) { const t = makeToilet(true); t.scale.setScalar(1.5); t.position.set(Math.sin(a) * r, 0.12, Math.cos(a) * r); t.rotation.y = a + Math.PI / 2; t.traverse((o) => { if (o.isMesh) o.castShadow = shadow; }); carousel.add(t); }
-    else { const p = new Perso(A, { scale: 1.1, shadow }); p.group.position.set(Math.sin(a) * r, 0.12, Math.cos(a) * r); p.group.rotation.y = a + Math.PI / 2 + 0.3; carousel.add(p.group); minis.push(p); }
+    const p = new Perso(A, { scale: i % 2 ? 0.92 : 1.1, gold: i % 3 === 0, tint: i % 3 === 1 ? 0xff9ecb : 0x8bcaff, shadow });
+    p.group.position.set(Math.sin(a) * r, 0.12, Math.cos(a) * r);
+    p.group.rotation.y = a + Math.PI / 2 + 0.3;
+    carousel.add(p.group); minis.push(p);
   }
 
   // fans : un cercle de persos qui acclament la statue
