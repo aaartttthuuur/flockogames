@@ -251,6 +251,16 @@ export function createMiniGames(scene) {
     const p=RING_POS[index]; if(!p||Math.hypot(x-p[0],z-worldZ(p[1]))>2.7)return -1; return index;
   }
   function atLavaSafe(x,z){return Math.hypot(x,z-worldZ(50))<3.8;}
+  function lavaHit(x,z,y=0){
+    if(y>0.85)return false;
+    for(let i=0;i<7;i++){
+      const cx=((i%2)?1:-1)*(3+i*1.4), angle=(i%2?0.12:-0.12);
+      const dx=x-cx, dz=z-worldZ(35), c=Math.cos(angle), s=Math.sin(angle);
+      const localX=dx*c-dz*s, localZ=dx*s+dz*c;
+      if(Math.abs(localX)<1.25&&Math.abs(localZ)<13)return true;
+    }
+    return false;
+  }
   function deactivate() {
     for (const group of Object.values(groups)) group.visible = false;
   }
@@ -260,6 +270,6 @@ export function createMiniGames(scene) {
     atDepot, atRedFinish, meteorHit,
     collectCoin(x,z){return collectFrom(coinItems,x,z,1.8);},
     collectTreasure(x,z){return collectFrom(treasureItems,x,z,2.1);},
-    touchRing, atLavaSafe,
+    touchRing, atLavaSafe, lavaHit,
   };
 }
