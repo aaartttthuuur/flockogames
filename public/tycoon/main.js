@@ -664,7 +664,12 @@ function renderColl() {
     const R = D.RARITIES[v.rar], have = S.inv[i] > 0, placed = D.placedCount(S, i), sell = D.sellable(S, i);
     const c = document.createElement('div'); c.className = 'cc' + (have ? '' : ' lock'); c.style.setProperty('--rc', R.color);
     const img = document.createElement('div'); img.className = 'im';
-    if (have && shots[i]) { const im = document.createElement('img'); im.src = shots[i]; im.alt = v.name; img.appendChild(im); } else img.textContent = have ? v.icon : '?';
+    if (shots[i]) {
+      const im = document.createElement('img');
+      im.src = shots[i]; im.alt = have ? v.name : 'Silhouette à découvrir';
+      if (!have) im.style.filter = 'brightness(.16) grayscale(1)';
+      img.appendChild(im);
+    } else img.textContent = have ? v.icon : '?';
     const nm = document.createElement('b'); nm.textContent = have ? v.name : '???';
     const sub = document.createElement('small'); sub.textContent = have ? `${R.name} · ×${D.fmt(v.mult)}` : R.name;
     c.append(img, nm, sub);
