@@ -540,7 +540,8 @@ const lobby = createLobby({
     miniRun.mode = d.mode; miniRun.progress = d.progress ?? -1;
     miniRun.nextCheckpoint = d.mode === 'checkpoint-race' ? 0 : 0;
     miniRun.carrying = false; miniRun.disqualified = false;
-    miniRun.startedAt = performance.now(); miniRun.lastActionAt = 0;
+    miniRun.startedAt = Date.now(); miniRun.lastActionAt = 0;
+    if (parkourRun.active) exitParkour(false);
     if (d.mode === 'sky-run') {
       miniArena?.deactivate();
       beginParkourRun(true);
@@ -1260,7 +1261,7 @@ function updateLiveMiniGame(dt) {
         renderMiniGame();
       }
     } else if (now - miniRun.lastActionAt > 900 && miniArena.atDepot(player.x, player.z)) {
-      miniRun.lastActionAt = now; miniRun.carrying = false;
+      miniRun.lastActionAt = now;
       send('deliver');
       renderMiniGame();
     }
@@ -1278,7 +1279,7 @@ function updateLiveMiniGame(dt) {
       renderMiniGame();
       return;
     }
-    if (Math.hypot(player.x, player.z - 47) < 2.8 && now - miniRun.startedAt >= 20000 && now - miniRun.lastActionAt > 1000) {
+    if (Math.hypot(player.x, player.z - 47) < 2.8 && now - miniGameState.startsAt >= 20000 && now - miniRun.lastActionAt > 1000) {
       miniRun.lastActionAt = now;
       send('finish');
     }
