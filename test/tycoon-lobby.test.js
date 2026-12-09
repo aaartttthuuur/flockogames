@@ -160,7 +160,7 @@ test('échange : le serveur refuse les offres sur des pets équipés ou non poss
   });
   const mk = () => { const socket = connect(url, { transports: ['websocket'], forceNew: true }); sockets.push(socket); return socket; };
   const a = mk(), b = mk(), outsider = mk();
-  a.emit('join', { key: KEY, name: 'Alice', mode: 'auto', plot: { st: [0], inv: [1, 1] } });
+  a.emit('join', { key: KEY, name: 'Alice', mode: 'auto', plot: { st: [0], inv: [1, 25] } });
   await once(a, 'joined');
   b.emit('join', { key: KEY, name: 'Bob', mode: 'auto', plot: { inv: [0, 1] } });
   await once(b, 'joined');
@@ -183,7 +183,7 @@ test('échange : le serveur refuse les offres sur des pets équipés ou non poss
   assert.match(await equippedError, /Offre invalide/);
 
   const missingError = once(a, 'tradeError');
-  a.emit('tradeOffer', { tradeId: tradeA.tradeId, items: [{ id: 1, qty: 2 }] });
+  a.emit('tradeOffer', { tradeId: tradeA.tradeId, items: [{ id: 2, qty: 2 }] });
   assert.match(await missingError, /Offre invalide/);
 
   const tooManyError = once(a, 'tradeError');
