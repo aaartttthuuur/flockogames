@@ -9,6 +9,7 @@ const { Server } = require('socket.io');
 process.env.FLOCKO_MINI_FIRST_DELAY_MS = '100';
 process.env.FLOCKO_MINI_START_DELAY_MS = '100';
 process.env.FLOCKO_MINI_DURATION_MS = '20000';
+process.env.FLOCKO_MINI_MIN_WIN_MS = '100'; // keep integration tests fast; production default is 30 seconds
 process.env.FLOCKO_MINI_INTERVAL_MS = '60000';
 
 const { io: connectClient } = require('socket.io-client');
