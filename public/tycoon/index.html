@@ -41,6 +41,7 @@
         <button type="button" role="tab" data-tab="up" aria-selected="false">🛒</button>
         <button type="button" role="tab" data-tab="quests" aria-selected="false">📜</button>
         <button type="button" role="tab" data-tab="obby" aria-selected="false">🏁 Sky Run</button>
+        <button type="button" role="tab" data-tab="minigames" aria-selected="false">🎮 Mini-jeux</button>
         <button type="button" role="tab" data-tab="trade" aria-selected="false">🔁 Échange</button>
         <button type="button" role="tab" data-tab="room" aria-selected="false">👥</button>
         <button type="button" role="tab" data-tab="board" aria-selected="false">🏆</button>
@@ -59,6 +60,29 @@
         <h3 class="section-title">🏆 Classement des champions</h3>
         <ol id="obbyBoard" class="board"></ol>
         <p id="obbyNote" class="note"></p>
+      </section>
+      <section data-pane="minigames" hidden>
+        <div class="mini-card">
+          <p class="me">🎮 LES DÉFIS FLOCKO</p>
+          <h3 id="miniGameTitle">Prochain mini-jeu</h3>
+          <p id="miniGameInfo" class="note">Un nouveau défi apparaît automatiquement dans ton salon toutes les 4 minutes.</p>
+          <p id="miniGameStatus" class="mini-status">Rejoins un salon en ligne pour participer avec les autres joueurs.</p>
+          <div class="mini-actions">
+            <button id="miniGameJoin" class="btn" type="button" disabled>Participer</button>
+            <button id="miniGameLeave" class="btn danger" type="button" hidden>Quitter le mini-jeu</button>
+          </div>
+          <p id="miniGameProgress" class="note"></p>
+        </div>
+        <h3 class="section-title">🎲 La rotation des défis</h3>
+        <ol class="mini-list">
+          <li>🏁 Sky Run — parcours vertical avec obstacles et tourniquet.</li>
+          <li>💎 Crystal Rush — récupère 5 cristaux avant les autres.</li>
+          <li>🚩 Checkpoint Race — passe les 5 portiques dans l’ordre.</li>
+          <li>🚦 Feu rouge / feu vert — avance uniquement au feu vert.</li>
+          <li>📦 Livraison Express — prends 3 colis et livre-les à temps.</li>
+          <li>☄️ Meteor Dodge — évite les météores et atteins la zone sûre.</li>
+        </ol>
+        <p class="note">Le premier joueur à terminer remporte le coffre du champion. Chaque défi est limité dans le temps.</p>
       </section>
       <section data-pane="trade" hidden>
         <p id="tradeInfo" class="me"></p>
@@ -104,6 +128,15 @@
     <div id="toast" class="toast" role="status" hidden></div>
     <div id="ctx" class="ctx" hidden></div>
     <div id="emoBar" class="emobar" hidden></div>
+    <div id="runControls" class="run-controls" hidden>
+      <span>🏁 Sky Run en cours</span>
+      <button id="obbyExit" type="button">Quitter</button>
+    </div>
+    <div id="miniGameNotice" class="mini-notice" hidden>
+      <span id="miniGameNoticeText">🎮 Un défi Flocko commence !</span>
+      <button id="miniGameOpen" type="button">Voir</button>
+    </div>
+
 
     <div id="reveal" class="reveal" hidden aria-live="polite">
       <div id="revBg" class="bg"></div>
