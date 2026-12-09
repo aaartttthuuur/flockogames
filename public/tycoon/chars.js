@@ -332,6 +332,34 @@ export function makeFlockoPet(A, variantIndex, { scale = 0.62, shadow = false } 
   };
 }
 
+/* Image 3D d'une seule carte, appelée progressivement après l'ouverture du jeu pour éviter un blocage. */
+export function makeVariantShot(renderer, A, v, w = 168, h = 224) {
+  const rt = new THREE.WebGLRenderTarget(w, h, { colorSpace: THREE.SRGBColorSpace, samples: 2 });
+  const sc = new THREE.Scene();
+  sc.add(new THREE.HemisphereLight(0xffffff, 0x8a7a6a, 1.5));
+  const d = new THREE.DirectionalLight(0xffffff, 2.4); d.position.set(1.5, 3, 4); sc.add(d);
+  const cam = new THREE.PerspectiveCamera(28, w / h, 0.5, 30);
+  const prev = renderer.getRenderTarget(), pc = renderer.getClearColor(new THREE.Color()), pa = renderer.getClearAlpha();
+  const buf = new Uint8Array(w * h * 4);
+  const L = v.look || {}, sc1 = L.scale || 1;
+  const o = L.car ? new Car(A, { ...L, scale: 1 }) : new Perso(A, { ...L, scale: 1 });
+  if (L.car) o.update(0, 0.3, { move: 0, eat: 0 }); else o.update(0, 0.9, { move: 0, eat: 0 });
+  o.group.rotation.y = L.car ? 0.7 : 0.35; sc.add(o.group);
+  const hgt = L.car ? 1.6 : 1.9 * sc1, wid = L.car ? 2 : 1.2 * sc1;
+  const dist = Math.max(hgt / (2 * Math.tan(THREE.MathUtils.degToRad(14))), wid / (2 * Math.tan(THREE.MathUtils.degToRad(14)) * (w / h))) * 1.12;
+  if (!L.car) o.group.scale.setScalar(sc1);
+  const cy = L.car ? 0.7 : 0.95 * sc1; cam.position.set(0, cy + 0.15, dist); cam.lookAt(0, cy, 0);
+  renderer.setClearColor(0x000000, 0);
+  renderer.setRenderTarget(rt); renderer.clear(); renderer.render(sc, cam);
+  renderer.readRenderTargetPixels(rt, 0, 0, w, h, buf);
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+  const ctx = cv.getContext('2d'), img = ctx.createImageData(w, h);
+  for (let y = 0; y < h; y++) img.data.set(buf.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4);
+  ctx.putImageData(img, 0, 0);
+  sc.remove(o.group); rt.dispose(); renderer.setRenderTarget(prev); renderer.setClearColor(pc, pa);
+  return cv.toDataURL('image/webp', 0.82);
+}
+
 /* ---------- cartes de collection : chaque variante est « photographiée » une fois (fond transparent) et réutilisée dans l'interface ---------- */
 export function makeVariantShots(renderer, A, variants, w = 168, h = 224) {
   const rt = new THREE.WebGLRenderTarget(w, h, { colorSpace: THREE.SRGBColorSpace, samples: 4 });
