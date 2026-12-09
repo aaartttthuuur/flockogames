@@ -58,7 +58,7 @@ for (const name of ['rf.js', 'body.js', 'stadium.js']) {
   source = source.replaceAll('../shared/ragfoot.js', '/ragdoll-flocko/shared/ragfoot.js');
   source = source.replaceAll('RAGDOLL FOOT', 'RAGDOLL FLOCKO').replaceAll('Ragdoll Foot', 'Ragdoll Flocko');
   if (name === 'rf.js') {
-    const wsLine = source.split('\\n').find((line) => line.includes('function wsUrl()'));
+    const wsLine = source.split(String.fromCharCode(10)).find((line) => line.includes('function wsUrl()'));
     if (!wsLine) throw new Error('Fonction WebSocket introuvable dans rf.js.');
     source = source.replace(wsLine,
       "function wsUrl() { return (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ragdoll-flocko-ws'; }");
