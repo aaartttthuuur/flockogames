@@ -28,7 +28,8 @@ function makeArch(parent, x, z, material, label = false) {
 
 /* Six mini-jeux 3D partagent une arène, sans dépendance au navigateur ou au stockage local. */
 export function createMiniGames(scene) {
-  const root = new THREE.Group(); root.name = 'Flocko Mini-Games'; scene.add(root);
+  const root = new THREE.Group(); root.name = 'Flocko Mini-Games'; root.position.z = 66; root.scale.z = 0.56; scene.add(root);
+  const worldZ = (z) => root.position.z + z * root.scale.z;
   const mats = {
     floor: new THREE.MeshStandardMaterial({ color: 0x243449, metalness: 0.25, roughness: 0.72 }),
     edge: new THREE.MeshStandardMaterial({ color: 0xffc83a, metalness: 0.7, roughness: 0.24, emissive: 0x604000, emissiveIntensity: 0.3 }),
@@ -150,35 +151,35 @@ export function createMiniGames(scene) {
   }
   function startPosition(mode) {
     if (mode === 'sky-run') return { x: -41, y: 0.25, z: -10 };
-    if (mode === 'crystal-rush') return { x: -17, y: 0, z: 20 };
-    if (mode === 'checkpoint-race') return { x: -17, y: 0, z: 20 };
-    if (mode === 'red-light') return { x: 0, y: 0, z: 17 };
-    if (mode === 'delivery-dash') return { x: -12, y: 0, z: 20 };
-    if (mode === 'meteor-dodge') return { x: 0, y: 0, z: 23 };
+    if (mode === 'crystal-rush') return { x: -17, y: 0, z: worldZ(20) };
+    if (mode === 'checkpoint-race') return { x: -17, y: 0, z: worldZ(20) };
+    if (mode === 'red-light') return { x: 0, y: 0, z: worldZ(17) };
+    if (mode === 'delivery-dash') return { x: -12, y: 0, z: worldZ(20) };
+    if (mode === 'meteor-dodge') return { x: 0, y: 0, z: worldZ(23) };
     return { x: 0, y: 0, z: 0 };
   }
   function collectCrystal(x, z) {
-    const index = crystalItems.findIndex((c) => !c.collected && Math.hypot(x - c.group.position.x, z - c.group.position.z) < 1.55);
+    const index = crystalItems.findIndex((c) => !c.collected && Math.hypot(x - c.group.position.x, z - worldZ(c.group.position.z)) < 1.55);
     if (index < 0) return -1;
     crystalItems[index].collected = true; crystalItems[index].group.visible = false;
     return index;
   }
   function touchCheckpoint(x, z, nextIndex) {
     const p = CHECKPOINT_POS[nextIndex];
-    if (!p || Math.hypot(x - p[0], z - p[1]) > 1.9) return -1;
+    if (!p || Math.hypot(x - p[0], z - worldZ(p[1])) > 1.9) return -1;
     return nextIndex;
   }
   function collectParcel(x, z) {
-    const index = parcels.findIndex((p) => p.visible && Math.hypot(x - p.group.position.x, z - p.group.position.z) < 1.8);
+    const index = parcels.findIndex((p) => p.visible && Math.hypot(x - p.group.position.x, z - worldZ(p.group.position.z)) < 1.8);
     if (index < 0) return -1;
     parcels[index].visible = false; parcels[index].group.visible = false;
     return index;
   }
   function resetParcels() { parcels.forEach((p) => { p.visible = true; p.group.visible = true; }); }
-  function atDepot(x, z) { return Math.hypot(x, z - 48) < 3.1; }
-  function atRedFinish(x, z) { return Math.hypot(x, z - 49) < 2.4; }
+  function atDepot(x, z) { return Math.hypot(x, z - worldZ(48)) < 3.1; }
+  function atRedFinish(x, z) { return Math.hypot(x, z - worldZ(49)) < 2.4; }
   function meteorHit(x, z) {
-    return meteorItems.some((m) => m.impact && Math.hypot(x - m.group.position.x, z - m.group.position.z) < 1.7);
+    return meteorItems.some((m) => m.impact && Math.hypot(x - m.group.position.x, z - worldZ(m.group.position.z)) < 1.7);
   }
   function deactivate() {
     for (const group of Object.values(groups)) group.visible = false;
