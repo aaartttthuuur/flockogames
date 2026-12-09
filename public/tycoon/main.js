@@ -1121,10 +1121,10 @@ function spawnBonusCrate() {
   bonusCrate = { g, life:35 }; toast('🎁 Une caisse surprise est apparue dans ta base !');
 }
 
-function beginParkourRun() {
+function beginParkourRun(fresh = false) {
   if (!obby || parkourRun.active) return;
   const maxCheckpoint = Math.max(0, obby.finishIndex - 1);
-  const index = clamp(S.parkourCheckpoint || 0, 0, maxCheckpoint);
+  const index = fresh ? 0 : clamp(S.parkourCheckpoint || 0, 0, maxCheckpoint);
   const pos = obby.moveToPlatform(obby.checkpoint(index));
   player.x = pos.x; player.y = pos.y; player.z = pos.z; player.vy = 0; player.grounded = true;
   parkourRun.active = true; parkourRun.startedAt = performance.now(); parkourRun.checkpoint = index; parkourRun.fallLock = 1.0;
@@ -1141,7 +1141,7 @@ function exitParkour(showMessage = true) {
   if ($('runControls')) $('runControls').hidden = true;
   if (showMessage) toast('🏭 Retour à ton usine. Ton checkpoint est conservé.');
 }
-$('obbyExit').addEventListener('click', () => exitParkour(true));
+$('obbyExit').addEventListener('click', () => { if (miniRun.active || miniRun.pending) leaveMiniGame(true); else exitParkour(true); });
 
 function respawnParkour(message) {
   const pos = obby.moveToPlatform(obby.checkpoint(parkourRun.checkpoint));
@@ -1206,7 +1206,17 @@ function updateParkour(dt, time, previousY, previousX, previousZ) {
       save();
       toast('💚 CHECKPOINT ' + (landed.index + 1) + ' sauvegardé');
     }
-    if (landed.finish) completeParkourRun();
+    if (miniRun.active && miniRun.mode === 'sky-run' && miniGameState) {
+      if (landed.index > 0) {
+        miniRun.progress = landed.index;
+        lobby.miniAction({ id: miniGameState.id, kind: 'step', step: landed.index });
+      }
+      if (landed.finish) {
+        parkourRun.active = false;
+        $('runControls').hidden = true;
+        toast('🏁 Arrivée franchie ! Le serveur valide ton résultat…');
+      }
+    } else if (landed.finish) completeParkourRun();
     return;
   }
 
