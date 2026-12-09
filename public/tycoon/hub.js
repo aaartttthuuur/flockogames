@@ -27,17 +27,7 @@ export function buildHub(scene, A, portrait, { shadow = true } = {}) {
   const sign = new THREE.Mesh(new THREE.TorusGeometry(5.5, 0.15, 8, 48), new THREE.MeshStandardMaterial({ color: 0xff7aa8, emissive: 0x551028 })); sign.rotation.x = Math.PI / 2; sign.position.y = 0.15;
   hub.add(ped, statue.group, sign);
 
-  // manège : une ronde de minis-Flockos autour de la statue
-  const carousel = new THREE.Group(); hub.add(carousel);
-  const plat = new THREE.Mesh(new THREE.RingGeometry(9.5, 14.5, 64), new THREE.MeshStandardMaterial({ color: 0xff7aa8, roughness: 0.5, side: THREE.DoubleSide })); plat.rotation.x = -Math.PI / 2; plat.position.y = 0.12; plat.receiveShadow = true; carousel.add(plat);
-  const minis = [];
-  for (let i = 0; i < 12; i++) {
-    const a = (i / 12) * Math.PI * 2, r = 12;
-    const p = new Perso(A, { scale: i % 2 ? 0.92 : 1.1, gold: i % 3 === 0, tint: i % 3 === 1 ? 0xff9ecb : 0x8bcaff, shadow });
-    p.group.position.set(Math.sin(a) * r, 0.12, Math.cos(a) * r);
-    p.group.rotation.y = a + Math.PI / 2 + 0.3;
-    carousel.add(p.group); minis.push(p);
-  }
+  // La place centrale reste dégagée : plus de manège tournant autour de la statue.
 
   // fans : un cercle de persos qui acclament la statue
   const fans = [];
@@ -84,14 +74,11 @@ export function buildHub(scene, A, portrait, { shadow = true } = {}) {
   return {
     hub, statue,
     update(dt, t, px, pz) {
-      carousel.rotation.y += dt * 0.25;
-      for (const p of minis) p.update(dt, t, { move: 0, wiggle: 0.6, squash: 0.6 });
       for (const f of fans) f.p.update(dt, t, { move: 0, wiggle: 0.8 + Math.sin(t * 3 + f.ph) * 0.2, squash: Math.sin(t * 6 + f.ph) * 0.5 + 0.5 });
       // la statue suit le joueur du regard
       const want = Math.atan2(px, pz); let d = want - statue.group.rotation.y; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
       statue.group.rotation.y += d * Math.min(1, dt * 1.5);
       statue.update(dt, t, { move: 0, wiggle: 0.3, squash: Math.sin(t * 2) * 0.3 + 0.3, look: 0 });
-      for (const b of balloons) { b.a += b.sp * dt; b.s.position.set(Math.sin(b.a) * b.r, b.h + Math.sin(t * 0.8 + b.ph) * 1.2, Math.cos(b.a) * b.r); }
     },
   };
 }
