@@ -2,6 +2,11 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { io: connect } = require('socket.io-client');
+process.env.FLOCKO_MINI_FIRST_DELAY_MS = '150';
+process.env.FLOCKO_MINI_START_DELAY_MS = '100';
+process.env.FLOCKO_MINI_DURATION_MS = '12000';
+process.env.FLOCKO_MINI_INTERVAL_MS = '60000';
+process.env.FLOCKO_MINI_MIN_WIN_MS = '100';
 const { server, io, rooms, infectionReady } = require('../server');
 const { cleanPlot } = require('../lib/tycoon-lobby');
 const { KEY } = require('../lib/tycoon-access');
@@ -18,6 +23,41 @@ test('cleanPlot : état public borné et inventaire normalisé', () => {
   assert.equal(p.r, 0);
   assert.equal(p.pet, 1);
   assert.equal(p.k, 5);
+});
+
+test('mini-jeux : tous les joueurs d’un salon reçoivent le même départ', async (t) => {
+  const runtime = await infectionReady;
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const url = 'http://127.0.0.1:' + server.address().port + '/tycoon';
+  const sockets = [];
+  t.after(() => {
+    sockets.forEach((socket) => socket.close());
+    for (const room of rooms.values()) room.destroy();
+    runtime.close(); io.close(); server.close();
+  });
+  const mk = () => {
+    const socket = connect(url, { transports: ['websocket'], forceNew: true });
+    sockets.push(socket);
+    return socket;
+  };
+  const a = mk(), b = mk();
+  const startedA = once(a, 'miniGameStarted'), joinedA = once(a, 'miniGameJoined');
+  const startedB = once(b, 'miniGameStarted'), joinedB = once(b, 'miniGameJoined');
+  a.emit('join', { key: KEY, name: 'Alice', mode: 'auto' });
+  const ja = await once(a, 'joined');
+  b.emit('join', { key: KEY, name: 'Bob', mode: 'auto' });
+  const jb = await once(b, 'joined');
+  assert.equal(ja.code, jb.code);
+  const [gameA, gameB, playerA, playerB] = await Promise.all([startedA, startedB, joinedA, joinedB]);
+  assert.equal(gameA.id, gameB.id);
+  assert.equal(gameA.mode, 'sky-run');
+  assert.equal(playerA.id, gameA.id);
+  assert.equal(playerB.id, gameA.id);
+  assert.equal(playerA.mode, 'sky-run');
+  assert.equal(playerB.mode, 'sky-run');
+  const left = once(a, 'miniGameLeft');
+  a.emit('miniGameLeave', { id: gameA.id });
+  assert.equal((await left).id, gameA.id);
 });
 
 test('salon Flocko Factory : 12 joueurs max, positions et bases relayées', async (t) => {
