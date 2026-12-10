@@ -43,6 +43,7 @@ export function createLobby(h) {
   s.on('miniGameSchedule', (d) => h.onMiniGameSchedule?.(d));
   s.on('miniGameStarted', (d) => h.onMiniGameStart?.(d));
   s.on('miniGameUpdate', (d) => h.onMiniGameUpdate?.(d));
+  s.on('miniGameActionResult', (d) => h.onMiniGameActionResult?.(d));
   s.on('miniGamePhase', (d) => h.onMiniGamePhase?.(d));
   s.on('miniGameBomb', (d) => h.onMiniGameBomb?.(d));
   s.on('miniGameJoined', (d) => h.onMiniGameJoined?.(d));
@@ -59,7 +60,7 @@ export function createLobby(h) {
   s.on('connect', () => { if (last) { last._re = !!last.code; s.emit('join', { ...last, mode: last.code ? 'code' : 'auto' }); h.onState?.('online'); } });
   return {
     join(opts) { last = { ...opts }; if (s.connected) s.emit('join', opts); else s.connect(); },
-    pos(a) { if (joined) s.volatile.emit('pos', a); },
+    pos(a, reliable = false) { if (joined) { const payload = reliable ? [...a, true] : a; if (reliable) s.emit('pos', payload); else s.volatile.emit('pos', payload); } },
     plot(name, plot) { if (joined) s.emit('plot', { name, plot }); },
     emote(i) { if (joined) s.emit('emote', i); },
     tradeRequest(target) { if (joined) s.emit('tradeRequest', { target }); },
