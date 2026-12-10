@@ -374,7 +374,7 @@ export function createMiniGames(scene) {
     rock(lavaGroup,-18.8,2.0,z,2.7,3.4,2.5,mats.rock);
     rock(lavaGroup,18.8,2.0,z+1.7,2.8,3.1,2.5,mats.rock);
   }
-  for(const x of [-15.4,15.4]){
+  for(const x of [-18.1,18.1]){
     for(const z of [25,36,47]){
       const vent=new THREE.Group(); vent.position.set(x,0,z); lavaGroup.add(vent);
       cylinder(vent,0.8,1.05,0.5,[0,0.25,0],mats.steel,10);
@@ -412,11 +412,11 @@ export function createMiniGames(scene) {
       for(let n=-2;n<=2;n++)box(vent,[0.08,0.46,0.15],[n*0.36,0.78,1.13],mats.white,false);
     }
   }
-  const waterTower=new THREE.Group();waterTower.position.set(14.5,0,23);bombGroup.add(waterTower);
+  const waterTower=new THREE.Group();waterTower.position.set(18.2,0,23);bombGroup.add(waterTower);
   cylinder(waterTower,0.16,0.2,3.8,[0,1.9,0],mats.steel,8);
   cylinder(waterTower,1.2,1.35,1.8,[0,4.4,0],mats.roof,16);
   cylinder(waterTower,1.25,1.25,0.22,[0,5.35,0],mats.edge,16);
-  for(const x of [-11,11]){
+  for(const x of [-17,17]){
     for(const z of [25,47]) lampPost(bombGroup,x,z,3.8,mats.steel,mats.red);
   }
   for(let i=0;i<5;i++){const rail=box(bombGroup,[0.18,0.08,30],[(-14+i*7),-0.06,35],i%2?mats.blue:mats.edge,false);rail.material=rail.material.clone();rail.material.transparent=true;rail.material.opacity=0.42;}
@@ -432,10 +432,10 @@ export function createMiniGames(scene) {
   for(const x of [-17.2,17.2]){
     box(factoryGroup,[0.42,8,36],[x,4,36],mats.rock);
     for(const z of [22,34,46]){
-      cylinder(factoryGroup,0.7,0.7,5.4,[x*0.9,3.8,z],mats.steel,12).rotation.z=Math.PI/2;
-      const tank=cylinder(factoryGroup,1.2,1.2,2.7,[x*0.9,1.35,z+2],mats.rock,16);
-      cylinder(factoryGroup,1.28,1.28,0.18,[x*0.9,2.75,z+2],mats.gold,16);
-      lampPost(factoryGroup,x*0.78,z+3.8,3.2,mats.steel,z%2?mats.red:mats.green);
+      cylinder(factoryGroup,0.7,0.7,5.4,[x*1.08,3.8,z],mats.steel,12).rotation.z=Math.PI/2;
+      const tank=cylinder(factoryGroup,1.2,1.2,2.7,[x*1.08,1.35,z+2],mats.rock,16);
+      cylinder(factoryGroup,1.28,1.28,0.18,[x*1.08,2.75,z+2],mats.gold,16);
+      lampPost(factoryGroup,x*0.99,z+3.8,3.2,mats.steel,z%2?mats.red:mats.green);
     }
   }
   for(let z=20;z<=52;z+=8){
@@ -470,7 +470,7 @@ export function createMiniGames(scene) {
   box(templeGate,[16,0.85,2.6],[0,6.6,0],mats.temple);
   const templeCrest=new THREE.Mesh(new THREE.ConeGeometry(4.2,3.4,4),mats.gold);
   templeCrest.position.set(0,8.5,0);templeCrest.rotation.y=Math.PI/4;templeGate.add(templeCrest);
-  for(const x of [-12.5,12.5]){
+  for(const x of [-17.2,17.2]){
     const torch=new THREE.Group();torch.position.set(x,0,49);hillGroup.add(torch);
     pillar(torch,0,0,2.7,mats.rock);
     const flame=new THREE.Mesh(new THREE.ConeGeometry(0.48,1.3,8),mats.red);flame.position.y=4.2;torch.add(flame);
