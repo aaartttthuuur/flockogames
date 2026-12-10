@@ -114,3 +114,55 @@ test('account, session and cloud save survive a service restart', async (t) => {
   assert.equal(payload.save.parkourWins, 2);
   assert.equal(payload.save.parkourBestMs, 45678);
 });
+
+
+test('Enes can sign in with only the username and retrieve the same cloud progression on another device', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flocko-enes-account-'));
+  const file = path.join(dir, 'accounts.json');
+  const app = express();
+  app.use('/account', createAccounts({ file }).createRouter(express));
+  const server = http.createServer(app);
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const base = 'http://127.0.0.1:' + server.address().port;
+
+  const firstLogin = await fetch(base + '/account/login', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ username: 'Enes' }),
+  });
+  assert.equal(firstLogin.status, 200);
+  const firstCookie = (firstLogin.headers.get('set-cookie') || '').split(';')[0];
+  assert.match(firstCookie, /^flocko_account=/);
+
+  const firstSave = await fetch(base + '/account/save', {
+    method: 'POST', headers: { 'content-type': 'application/json', cookie: firstCookie },
+    body: JSON.stringify({ save: fixtureSave() }),
+  });
+  assert.equal(firstSave.status, 200);
+
+  const secondLogin = await fetch(base + '/account/login', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ username: 'eNeS' }),
+  });
+  assert.equal(secondLogin.status, 200);
+  const secondCookie = (secondLogin.headers.get('set-cookie') || '').split(';')[0];
+
+  const cloud = await fetch(base + '/account/save', { headers: { cookie: secondCookie } });
+  assert.equal(cloud.status, 200);
+  const payload = await cloud.json();
+  assert.equal(payload.save.cash, 400);
+  assert.equal(payload.save.parkourWins, 2);
+
+  const otherWithoutPassword = await fetch(base + '/account/login', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ username: 'AutreJoueur' }),
+  });
+  assert.equal(otherWithoutPassword.status, 401);
+
+  const reservedRegistration = await fetch(base + '/account/register', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ username: 'Enes', password: 'motdepasse-solide' }),
+  });
+  assert.equal(reservedRegistration.status, 409);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
