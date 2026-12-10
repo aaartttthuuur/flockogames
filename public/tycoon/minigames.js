@@ -9,6 +9,7 @@ const PARCEL_POS = [[-12, 23], [12, 23], [-12, 42], [12, 42]];
 const COIN_POS = [[-12,22],[-5,27],[3,31],[12,37],[-10,42],[1,46],[13,47],[-1,38]];
 const TREASURE_POS = [[-11,25],[10,25],[-10,37],[10,44],[0,48],[-2,31]];
 const RING_POS = [[-13,22],[-8,28],[-3,34],[3,40],[9,46],[14,50]];
+const BOOST_POS = [[-8,33],[8,43]];
 
 function box(parent, size, pos, material, cast = true) {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), material);
@@ -29,7 +30,7 @@ function makeArch(parent, x, z, material, label = false) {
   return g;
 }
 
-/* Six mini-jeux 3D partagent une arène, sans dépendance au navigateur ou au stockage local. */
+/* Treize mini-jeux 3D partagent une arène, avec effets, bonus et difficulté progressive. */
 export function createMiniGames(scene) {
   const root = new THREE.Group(); root.name = 'Flocko Mini-Games'; root.position.z = 66; root.scale.z = 0.56; scene.add(root);
   const worldZ = (z) => root.position.z + z * root.scale.z;
@@ -127,6 +128,16 @@ export function createMiniGames(scene) {
     core.castShadow = true; g.add(core);
     return {group:g,collected:false,phase:i*0.9};
   });
+  const boostPads = BOOST_POS.map(([x,z],i) => {
+    const g = new THREE.Group(); g.position.set(x,0,z); coinGroup.add(g);
+    const disk = new THREE.Mesh(new THREE.CylinderGeometry(1.05,1.18,0.18,24),mats.blue);
+    disk.position.y = 0.08; disk.receiveShadow = true; g.add(disk);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.15,0.08,10,32),mats.white);
+    ring.rotation.x = Math.PI/2; ring.position.y = 0.2; g.add(ring);
+    const bolt = new THREE.Mesh(new THREE.TorusKnotGeometry(0.38,0.12,40,8),mats.gold);
+    bolt.position.y = 0.8; g.add(bolt);
+    return {group:g, ring, bolt, collected:false, phase:i*1.7};
+  });
 
   // TREASURE HUNT — six coffres cachés dans les coins de l'arène.
   const treasureGroup = groups['treasure-hunt'];
@@ -200,26 +211,82 @@ export function createMiniGames(scene) {
   const hillBeacon=new THREE.Mesh(new THREE.CylinderGeometry(0.18,0.34,4.2,12),new THREE.MeshStandardMaterial({color:0x78edff,emissive:0x1686a8,emissiveIntensity:0.65,transparent:true,opacity:0.52})); hillBeacon.position.y=2.3; hillZone.add(hillBeacon);
   const hillCrown=new THREE.Mesh(new THREE.TorusGeometry(1.0,0.1,10,32),mats.white); hillCrown.position.y=4.5; hillZone.add(hillCrown);
 
-  const crusherXAt=(i,time)=>Math.sin(time*1.35+i*1.7)*10.5;
+  const crusherXAt=(i,time,startsAt=0)=>{
+    const elapsed=Math.max(0,time-startsAt/1000);
+    const speed=1.35+Math.min(0.55,elapsed/75*0.55);
+    return Math.sin(time*speed+i*1.7)*10.5;
+  };
+  const particleGeometry=new THREE.IcosahedronGeometry(0.13,0);
+  const particleColors={
+    'crystal-rush':0x8ffaff,'coin-rush':0xffdf6c,'treasure-hunt':0xffc15c,
+    'delivery-dash':0x78edc4,'checkpoint-race':0x66dfff,'ring-sprint':0xff8ad1
+  };
+  const particles=[];
   function setActive(mode) {
     for (const [id, group] of Object.entries(groups)) group.visible = id === mode;
     reset();
   }
+  let raceTarget = { mode: null, index: 0 };
+  function clearParticles() {
+    for (const p of particles) { p.mesh.parent?.remove(p.mesh); p.mesh.material.dispose(); }
+    particles.length=0;
+  }
+  function burstAt(mode,x,y,z) {
+    const parent=groups[mode];
+    if(!parent) return;
+    const color=particleColors[mode]||0xffffff;
+    for(let i=0;i<9;i++){
+      const mat=new THREE.MeshBasicMaterial({color,transparent:true,opacity:0.95});
+      const mesh=new THREE.Mesh(particleGeometry,mat);
+      mesh.position.set(x,y,z); parent.add(mesh);
+      const angle=Math.PI*2*i/9+(Math.random()-0.5)*0.25, speed=2.2+Math.random()*2.2;
+      particles.push({mesh,vx:Math.cos(angle)*speed,vy:1.8+Math.random()*2.8,vz:Math.sin(angle)*speed,life:0.72,maxLife:0.72});
+    }
+  }
+  function burst(mode,index=-1) {
+    let pos={x:0,y:1.2,z:48};
+    if(mode==='crystal-rush' && crystalItems[index]) pos=crystalItems[index].group.position;
+    else if(mode==='coin-rush' && coinItems[index]) pos=coinItems[index].group.position;
+    else if(mode==='treasure-hunt' && treasureItems[index]) pos=treasureItems[index].group.position;
+    else if(mode==='delivery-dash' && parcels[index]) pos={x:parcels[index].group.position.x,y:1.4,z:parcels[index].group.position.z};
+    else if(mode==='checkpoint-race' && CHECKPOINT_POS[index]) pos={x:CHECKPOINT_POS[index][0],y:2.4,z:CHECKPOINT_POS[index][1]};
+    else if(mode==='ring-sprint' && RING_POS[index]) pos={x:RING_POS[index][0],y:2.4,z:RING_POS[index][1]};
+    burstAt(mode,pos.x,pos.y,pos.z);
+  }
+  function setRaceTarget(mode,index) { raceTarget={mode,index:Math.max(0,Number(index)||0)}; }
+  function treasureDistance(x,z) {
+    let best=Infinity;
+    for(const t of treasureItems) if(!t.collected) best=Math.min(best,Math.hypot(x-t.group.position.x,z-worldZ(t.group.position.z)));
+    return best;
+  }
+  function collectBoost(x,z) {
+    const i=boostPads.findIndex(p=>!p.collected&&Math.hypot(x-p.group.position.x,z-worldZ(p.group.position.z))<1.85);
+    if(i<0)return -1;
+    const pad=boostPads[i]; pad.collected=true; pad.group.visible=false;
+    burstAt('coin-rush',pad.group.position.x,1.25,pad.group.position.z);
+    return i;
+  }
   function reset() {
+    clearParticles();
     crystalItems.forEach((c) => { c.collected = false; c.group.visible = true; });
     parcels.forEach((p) => { p.visible = true; p.group.visible = true; });
-    meteorItems.forEach((m) => { m.impact = false; });
+    meteorItems.forEach((m) => { m.impact = false; m.shadow.scale.setScalar(1); });
     coinItems.forEach((c) => { c.collected = false; c.group.visible = true; });
+    boostPads.forEach((p) => { p.collected=false; p.group.visible=true; });
     treasureItems.forEach((c) => { c.collected = false; c.group.visible = true; });
+    raceTarget = { mode:null, index:0 };
     bombMarker.visible=false;
   }
-  function update(dt, time, phase = 'green') {
+  function update(dt, time, phase = 'green', startsAt = 0) {
     for (const c of crystalItems) if (groups['crystal-rush'].visible && !c.collected) {
       c.group.rotation.y += dt * 1.6;
       c.group.position.y = 1.15 + Math.sin(time * 2.1 + c.phase) * 0.18;
     }
-    for (const g of checkpointItems) if (groups['checkpoint-race'].visible) {
+    for (let i=0;i<checkpointItems.length;i++) if (groups['checkpoint-race'].visible) {
+      const g=checkpointItems[i];
       g.rotation.y = Math.sin(time * 0.7) * 0.08;
+      const target=raceTarget.mode==='checkpoint-race'&&i===raceTarget.index;
+      g.scale.setScalar(target?1.08+Math.sin(time*5)*0.08:i<raceTarget.index?0.9:1);
     }
     if (groups['delivery-dash'].visible) {
       for (const p of parcels) if (p.visible) p.group.rotation.y = Math.sin(time * 1.7 + p.phase) * 0.1;
@@ -229,22 +296,46 @@ export function createMiniGames(scene) {
       lamps[0].material = phase === 'red' ? mats.red : mats.dark || mats.floor;
       lamps[2].material = phase === 'green' ? mats.green : mats.dark || mats.floor;
     }
-    if (groups['coin-rush'].visible) coinItems.forEach(c => { if(!c.collected){c.group.rotation.y+=dt*1.8;c.group.position.y=1.05+Math.sin(time*2.4+c.phase)*0.18;} });
+    if (groups['coin-rush'].visible) {
+      coinItems.forEach(c => { if(!c.collected){c.group.rotation.y+=dt*1.8;c.group.position.y=1.05+Math.sin(time*2.4+c.phase)*0.18;} });
+      boostPads.forEach(p=>{if(!p.collected){p.ring.rotation.z+=dt*1.4;p.bolt.rotation.y+=dt*2.2;p.group.position.y=0.04+Math.sin(time*3+p.phase)*0.1;}});
+    }
     if (groups['treasure-hunt'].visible) treasureItems.forEach(c => { if(!c.collected)c.group.rotation.y=Math.sin(time*1.5+c.phase)*0.08; });
-    if (groups['ring-sprint'].visible) sprintRings.forEach((g,i)=>{g.rotation.y=Math.PI/2+Math.sin(time*0.8+i)*0.05;});
+    if (groups['ring-sprint'].visible) sprintRings.forEach((g,i)=>{
+      g.rotation.y=Math.PI/2+Math.sin(time*0.8+i)*0.05;
+      const target=raceTarget.mode==='ring-sprint'&&i===raceTarget.index;
+      g.scale.setScalar(target?1.12+Math.sin(time*5)*0.09:i<raceTarget.index?0.88:1);
+    });
     if (groups['lava-escape'].visible) bunkerRing.rotation.z+=dt*0.7;
     if (groups['bomb-tag'].visible) { bombMarker.rotation.y += dt*1.9; bombMarker.position.y = 2.35 + Math.sin(time*5)*0.12; fuseLight.material.emissiveIntensity = 0.6 + Math.sin(time*12)*0.35; }
-    if (groups['factory-survival'].visible) crusherItems.forEach(item=>{ item.g.position.x=crusherXAt(item.index,time); item.body.rotation.z=Math.sin(time*5+item.index)*0.04; item.warning.material.emissiveIntensity=0.4+Math.sin(time*8+item.index)*0.4; });
+    if (groups['factory-survival'].visible) crusherItems.forEach(item=>{
+      item.g.position.x=crusherXAt(item.index,time,startsAt);
+      item.body.rotation.z=Math.sin(time*5+item.index)*0.04;
+      item.warning.material.emissiveIntensity=0.4+Math.sin(time*8+item.index)*0.4;
+    });
     if (groups['king-of-hill'].visible) { hillZone.position.set(Math.sin(time*0.42)*7,0,35+Math.cos(time*0.36)*4); hillRing.rotation.z+=dt*1.1; hillCrown.rotation.y+=dt*1.4; }
     if (groups['meteor-dodge'].visible) {
+      const elapsed=Math.max(0,time-startsAt/1000);
+      const period=Math.max(4.8,7.5-elapsed/75*2.7);
       meteorItems.forEach((m) => {
-        const cycle = (time + m.phase) % 7.5;
-        m.impact = cycle > 5.5 && cycle < 6.15;
-        const fall = Math.max(0, Math.min(1, (cycle - 0.8) / 4.9));
+        const cycle = (elapsed + m.phase) % period;
+        const impactStart=period-0.72;
+        m.impact = cycle > impactStart && cycle < period-0.12;
+        const fall = Math.max(0, Math.min(1, (cycle - 0.8) / Math.max(0.5,impactStart-0.8)));
         m.meteor.position.y = cycle < 0.8 ? 12 : 12 - 12 * fall;
         m.flames.position.y = m.meteor.position.y + 0.9;
-        m.shadow.material.opacity = m.impact ? 0.58 : 0.2;
+        const warning=cycle>impactStart-1.0&&cycle<impactStart;
+        m.shadow.material.opacity = m.impact ? 0.72 : warning ? 0.48 : 0.18;
+        const pulse=warning?1+Math.sin(time*17+m.phase)*0.18:1;
+        m.shadow.scale.set(pulse,pulse,1);
       });
+    }
+    for(let i=particles.length-1;i>=0;i--){
+      const p=particles[i]; p.life-=dt; p.vy-=4.2*dt;
+      p.mesh.position.x+=p.vx*dt; p.mesh.position.y+=p.vy*dt; p.mesh.position.z+=p.vz*dt;
+      p.mesh.material.opacity=Math.max(0,p.life/p.maxLife);
+      p.mesh.scale.setScalar(Math.max(0.05,p.life/p.maxLife));
+      if(p.life<=0){p.mesh.parent?.remove(p.mesh);p.mesh.material.dispose();particles.splice(i,1);}
     }
   }
   function startPosition(mode) {
@@ -312,14 +403,14 @@ export function createMiniGames(scene) {
     bombMarker.position.set(x,2.35,(z-root.position.z)/root.scale.z);
     bombMarker.visible=groups['bomb-tag'].visible;
   }
-  function factoryHit(x,z,time) {
-    return crusherLanes.some((lane,i)=>Math.abs(x-crusherXAt(i,time))<2.35 && Math.abs(z-worldZ(lane))<2.55);
+  function factoryHit(x,z,time,startsAt=0) {
+    return crusherLanes.some((lane,i)=>Math.abs(x-crusherXAt(i,time,startsAt))<2.35 && Math.abs(z-worldZ(lane))<2.55);
   }
   function hillPosition(time) { return {x:Math.sin(time*0.42)*7,z:worldZ(35+Math.cos(time*0.36)*4)}; }
   return {
     activate: setActive, deactivate, update, reset, setBombPosition, factoryHit, hillPosition,
     startPosition, collectCrystal, touchCheckpoint, collectParcel, resetParcels,
-    atDepot, atRedFinish, meteorHit,
+    atDepot, atRedFinish, meteorHit, burst, setRaceTarget, treasureDistance, collectBoost,
     collectCoin(x,z){return collectFrom(coinItems,x,z,1.8);},
     collectTreasure(x,z){return collectFrom(treasureItems,x,z,2.1);},
     touchRing, atLavaSafe, lavaHit,
