@@ -62,7 +62,7 @@
         <div class="mini-card">
           <p class="me">🎮 LES DÉFIS FLOCKO</p>
           <h3 id="miniGameTitle">Prochain mini-jeu</h3>
-          <p id="miniGameInfo" class="note">Un nouveau défi apparaît automatiquement dans ton salon toutes les 4 minutes.</p>
+          <p id="miniGameInfo" class="note">Un nouveau défi apparaît automatiquement dans ton salon environ toutes les 1 min 45.</p>
           <p id="miniGameStatus" class="mini-status">Rejoins un salon en ligne pour participer avec les autres joueurs.</p>
           <div class="mini-actions">
             <button id="miniGameJoin" class="btn" type="button" disabled>Participer</button>
@@ -74,13 +74,19 @@
         </div>
         <h3 class="section-title">🎲 La rotation des défis</h3>
         <ol class="mini-list">
-          <li>🏁 Sky Run — parcours vertical avec obstacles et tourniquet.</li>
-          <li>🚦 Feu rouge / feu vert — avance quand le feu passe au vert, arrête-toi net au rouge.</li>
-          <li>📦 Livraison Express — transporte des colis entre plusieurs dépôts sous pression.</li>
-          <li>☄️ Meteor Dodge — esquive les impacts et tiens jusqu’à la fin du round.</li>
-          <li>💣 Bomb Tag — passe la bombe avant l’explosion ; ne reste jamais le porteur.</li>
-          <li>🏭 Factory Survival — évite les presses et les bras mécaniques pendant toute la manche.</li>
-          <li>👑 King of the Hill — tiens la zone centrale pour marquer des points chaque seconde.</li>
+          <li>🏁 Sky Run — saute de plateforme en plateforme jusqu’au trophée.</li>
+          <li>💎 Crystal Rush — récupère 5 cristaux lumineux.</li>
+          <li>🚩 Checkpoint Race — traverse les 5 arches dans le bon ordre.</li>
+          <li>🚦 Feu rouge / feu vert — avance au vert et arrête-toi au rouge.</li>
+          <li>📦 Livraison Express — rapporte 3 colis au dépôt vert.</li>
+          <li>🪙 Coin Rush — ramasse 6 pièces dorées.</li>
+          <li>🗝️ Treasure Hunt — trouve 5 coffres cachés.</li>
+          <li>⭕ Ring Sprint — traverse les 6 anneaux dans l’ordre.</li>
+          <li>🌋 Lava Escape — saute au-dessus de la lave et atteins le bunker.</li>
+          <li>☄️ Meteor Dodge — évite les météorites et rejoins la zone sûre.</li>
+          <li>💣 Patate chaude — passe la bombe avant son explosion.</li>
+          <li>🏭 Factory Survival — évite les presses mécaniques.</li>
+          <li>👑 King of the Hill — contrôle la zone mobile pour marquer des points.</li>
         </ol>
         <p class="note">Les manches durent jusqu’à 75 secondes. Certains défis se jouent à l’élimination ou au score : survivre et bien se placer compte autant que courir vite.</p>
       </section>
@@ -151,6 +157,11 @@
     <div id="runControls" class="run-controls" hidden>
       <span>🏁 Sky Run en cours</span>
       <button id="obbyExit" type="button">Quitter</button>
+    </div>
+    <div id="miniHud" class="mini-hud" hidden aria-live="polite">
+      <div class="mini-hud-top"><strong id="miniHudTitle">🎮 Défi Flocko</strong><span id="miniHudTimer">DÉPART · 00:06</span></div>
+      <p id="miniHudObjective">Prépare-toi !</p>
+      <div class="mini-hud-track"><i id="miniHudFill"></i></div>
     </div>
     <div id="miniGameNotice" class="mini-notice" hidden>
       <span id="miniGameNoticeText">🎮 Un défi Flocko commence !</span>
