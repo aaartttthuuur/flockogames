@@ -115,7 +115,7 @@ function qualBtnText() { $('qualBtn').textContent = '⚙️ Qualité : ' + ({ au
 
 /* ============ le monde : place centrale, ta base, bases des autres ============ */
 let A, SD = null, portrait, obby, miniArena;
-const miniRun = { active: false, pending: false, id: null, mode: null, progress: -1, nextCheckpoint: 0, carrying: false, disqualified: false, startedAt: 0, lastActionAt: 0, boostUntil: 0, powerups: new Set() };
+const miniRun = { active: false, pending: false, id: null, mode: null, progress: -1, nextCheckpoint: 0, carrying: false, disqualified: false, startedAt: 0, lastActionAt: 0, boostUntil: 0, powerups: new Set(), pendingActions: new Map(), retryAfter: new Map() };
 let miniGameState = null, miniGameScheduleAt = 0, miniGameProgress = [], miniGameUiTimer = 0;
 const rewardedMiniGames = new Set();
 let urssafNpc = null;
@@ -747,6 +747,44 @@ const lobby = createLobby({
     if (!miniGameState || d.id !== miniGameState.id) return;
     miniGameState.players = d.players;
     miniGameProgress = d.progress || [];
+    const mine = miniGameProgress.find((p) => p.playerId === room.id);
+    if (mine && miniRun.active && miniRun.id === d.id && miniRun.pendingActions.size === 0) {
+      if (['checkpoint-race','ring-sprint'].includes(miniRun.mode)) miniRun.nextCheckpoint = Math.max(0, Number(mine.value) || 0);
+      if (miniRun.mode === 'sky-run') miniRun.progress = Math.max(0, Number(mine.value) || 0);
+      miniArena?.syncItems?.(miniRun.mode, mine.items || []);
+      if (miniRun.mode === 'delivery-dash') miniRun.carrying = !!mine.carrying;
+    }
+    renderMiniGame();
+  },
+  onMiniGameActionResult(d) {
+    if (!d || d.id !== miniRun.id) return;
+    const key = miniActionKey(d.kind, { item: d.item, step: d.step, parcel: d.parcel });
+    miniRun.pendingActions.delete(key);
+    if (d.accepted) {
+      miniRun.retryAfter.delete(key);
+      if (d.kind === 'checkpoint' && Number.isInteger(d.step)) miniRun.nextCheckpoint = Math.max(miniRun.nextCheckpoint, d.step + 1);
+      if (d.kind === 'ring' && Number.isInteger(d.step)) miniRun.nextCheckpoint = Math.max(miniRun.nextCheckpoint, d.step + 1);
+      if (d.kind === 'step' && Number.isInteger(d.step)) miniRun.progress = Math.max(miniRun.progress, d.step);
+      return;
+    }
+    miniRun.retryAfter.set(key, Date.now() + 260);
+    if (['crystal','coin','treasure'].includes(d.kind) && Number.isInteger(d.item)) miniArena?.restoreItem?.(miniRun.mode, d.item);
+    if (d.kind === 'checkpoint' && Number.isInteger(d.step)) {
+      miniRun.nextCheckpoint = Math.min(miniRun.nextCheckpoint, d.step);
+      miniArena?.setRaceTarget?.('checkpoint-race', miniRun.nextCheckpoint);
+    }
+    if (d.kind === 'ring' && Number.isInteger(d.step)) {
+      miniRun.nextCheckpoint = Math.min(miniRun.nextCheckpoint, d.step);
+      miniArena?.setRaceTarget?.('ring-sprint', miniRun.nextCheckpoint);
+    }
+    if (d.kind === 'step' && Number.isInteger(d.step)) {
+      const mine = miniGameProgress.find((p) => p.playerId === room.id);
+      miniRun.progress = Math.max(0, Number(mine?.value) || 0);
+    }
+    if (d.kind === 'pickup') { miniRun.carrying = false; miniArena?.resetParcels?.(); }
+    if (d.kind === 'deliver') miniRun.lastActionAt = Date.now() - 700;
+    if (d.kind === 'finish') miniRun.lastActionAt = Date.now() - 800;
+    if (d.kind === 'hit') { miniRun.disqualified = false; miniRun.lastActionAt = Date.now() - 500; }
     renderMiniGame();
   },
   onMiniGamePhase(d) {
@@ -759,6 +797,7 @@ const lobby = createLobby({
   onMiniGameJoined(d) {
     if (!miniGameState || d.id !== miniGameState.id) return;
     miniRun.pending = false; miniRun.active = true; miniRun.id = d.id;
+    miniRun.pendingActions = new Map(); miniRun.retryAfter = new Map();
     miniRun.mode = d.mode; miniRun.progress = d.progress ?? -1;
     miniRun.nextCheckpoint = 0;
     miniRun.carrying = false; miniRun.disqualified = false;
@@ -815,10 +854,12 @@ const lobby = createLobby({
     if (wasPlaying) {
       const mode = miniRun.mode;
       miniRun.active = false; miniRun.pending = false; miniRun.id = null; miniRun.mode = null; miniRun.boostUntil = 0; miniRun.powerups = new Set();
+      miniRun.pendingActions = new Map(); miniRun.retryAfter = new Map();
       if ($('runControls')) $('runControls').hidden = true;
       if (mode === 'sky-run' && parkourRun.active) exitParkour(false);
       else { player.y = 0; player.vy = 0; player.grounded = true; spawnPlayer(); }
     }
+    if (miniRun.id === d.id) { miniRun.pending = false; miniRun.active = false; miniRun.id = null; miniRun.mode = null; miniRun.pendingActions = new Map(); miniRun.retryAfter = new Map(); }
     miniGameState = null; miniGameProgress = [];
     miniArena?.deactivate(); if (obby?.group) obby.group.visible = false;
     $('miniGameNotice').hidden = true;
@@ -832,7 +873,10 @@ const lobby = createLobby({
     toast(d.message || 'Éliminé de cette manche.');
     renderMiniGame();
   },
-  onMiniGameError(message) { toast(String(message)); },
+  onMiniGameError(message) {
+    if (miniRun.pending) { miniRun.pending = false; miniRun.id = null; miniRun.pendingActions = new Map(); miniRun.retryAfter = new Map(); renderMiniGame(); }
+    toast(String(message));
+  },
   onTradeRequest(d) {
     if (activeTrade || pendingTradeRequest) { lobby.tradeRespond(d.requestId,false); return; }
     pendingTradeRequest=d; $('tradeInviteText').textContent=d.from.name+' veut échanger des pets avec toi.';
@@ -1219,7 +1263,7 @@ function renderMiniGame() {
 function joinMiniGame() {
   if (!room.online) { toast('Rejoins d’abord un salon en ligne pour participer.'); return; }
   if (!miniGameState || miniRun.active || miniRun.pending) return;
-  miniRun.pending = true;
+  miniRun.pending = true; miniRun.id = miniGameState.id;
   lobby.miniJoin(miniGameState.id);
   renderMiniGame();
 }
@@ -1228,6 +1272,7 @@ function leaveMiniGame(showMessage = true) {
   const mode = miniRun.mode, id = miniRun.id || miniGameState?.id;
   miniRun.active = false; miniRun.pending = false; miniRun.id = null; miniRun.mode = null;
   miniRun.carrying = false; miniRun.disqualified = false; miniRun.boostUntil = 0; miniRun.powerups = new Set();
+  miniRun.pendingActions = new Map(); miniRun.retryAfter = new Map();
   if (id) lobby.miniLeave(id);
   if (parkourRun.active) exitParkour(false);
   else { player.y = 0; player.vy = 0; player.grounded = true; spawnPlayer(); }
@@ -1566,7 +1611,7 @@ function updateParkour(dt, time, previousY, previousX, previousZ) {
     if (miniRun.active && miniRun.mode === 'sky-run' && miniGameState) {
       if (landed.index > 0) {
         miniRun.progress = landed.index;
-        lobby.miniAction({ id: miniGameState.id, kind: 'step', step: landed.index });
+        sendMiniGameAction('step', { step: landed.index });
       }
       if (landed.finish) {
         parkourRun.active = false;
@@ -1587,6 +1632,26 @@ function updateParkour(dt, time, previousY, previousX, previousZ) {
 }
 $('obbyTeleport').addEventListener('click', () => { beginParkourRun(); setDrawer(false); });
 
+
+function miniActionKey(kind, extra = {}) {
+  const target = extra.item ?? extra.step ?? extra.parcel ?? '';
+  return String(kind) + ':' + String(target);
+}
+function sendMiniGameAction(kind, extra = {}) {
+  const id = miniRun.id || miniGameState?.id;
+  if (!id || !room.online || !lobby.connected) return false;
+  const key = miniActionKey(kind, extra), now = Date.now();
+  if (miniRun.pendingActions.has(key) || (miniRun.retryAfter.get(key) || 0) > now) return false;
+  miniRun.pendingActions.set(key, now);
+  const position = [
+    +player.x.toFixed(2), +player.z.toFixed(2), +player.heading.toFixed(2),
+    player.mv, +player.y.toFixed(2), +player.vy.toFixed(2),
+  ];
+  lobby.pos(position, true);
+  lobby.miniAction({ id, kind, ...extra });
+  return true;
+}
+
 function updateLiveMiniGame(dt) {
   if (!miniArena) return;
   const gameTime = Date.now() / 1000;
@@ -1598,11 +1663,11 @@ function updateLiveMiniGame(dt) {
   } else miniArena.setBombPosition(NaN, NaN);
   if (!miniRun.active || !miniGameState || miniRun.disqualified || Date.now() < miniGameState.startsAt) return;
   const now = Date.now(), id = miniGameState.id;
-  const send = (kind, extra = {}) => lobby.miniAction({ id, kind, ...extra });
+  const send = (kind, extra = {}) => sendMiniGameAction(kind, extra);
 
   if (miniRun.mode === 'crystal-rush') {
     const item = miniArena.collectCrystal(player.x, player.z);
-    if (item >= 0) { miniArena.burst('crystal-rush',item); send('crystal', { item }); sfx.coin(); }
+    if (item >= 0) { if (send('crystal', { item })) { miniArena.burst('crystal-rush',item); sfx.coin(); } else miniArena.restoreItem('crystal-rush',item); }
     return;
   }
   if (miniRun.mode === 'checkpoint-race') {
@@ -1610,9 +1675,8 @@ function updateLiveMiniGame(dt) {
     if (step >= 0) {
       miniRun.nextCheckpoint = step + 1;
       miniArena.setRaceTarget('checkpoint-race',miniRun.nextCheckpoint);
-      miniArena.burst('checkpoint-race',step);
-      send('checkpoint', { step });
-      sfx.pop(); renderMiniGame();
+      if (send('checkpoint', { step })) { miniArena.burst('checkpoint-race',step); sfx.pop(); renderMiniGame(); }
+      else { miniRun.nextCheckpoint = step; miniArena.setRaceTarget('checkpoint-race',step); }
     }
     return;
   }
@@ -1620,33 +1684,34 @@ function updateLiveMiniGame(dt) {
     if (!miniRun.carrying) {
       const parcel = miniArena.collectParcel(player.x, player.z);
       if (parcel >= 0) {
-        miniRun.carrying = true; miniRun.lastActionAt = now;
-        miniArena.burst('delivery-dash',parcel);
-        send('pickup', { parcel });
-        sfx.coin(); renderMiniGame();
+        if (send('pickup', { parcel })) {
+          miniRun.carrying = true; miniRun.lastActionAt = now;
+          miniArena.burst('delivery-dash',parcel); sfx.coin(); renderMiniGame();
+        } else miniArena.restoreItem('delivery-dash',parcel);
       }
     } else if (now - miniRun.lastActionAt > 900 && miniArena.atDepot(player.x, player.z)) {
-      miniRun.lastActionAt = now;
-      miniArena.burst('delivery-dash',-1);
-      send('deliver');
-      sfx.fanfare(); renderMiniGame();
+      if (send('deliver')) {
+        miniRun.lastActionAt = now; miniArena.burst('delivery-dash',-1);
+        sfx.fanfare(); renderMiniGame();
+      }
     }
     return;
   }
   if (miniRun.mode === 'red-light' && miniArena.atRedFinish(player.x, player.z) && now - miniRun.lastActionAt > 1000) {
-    miniRun.lastActionAt = now;
-    send('finish');
+    if (send('finish')) miniRun.lastActionAt = now;
     return;
   }
   if (miniRun.mode === 'meteor-dodge') {
-    if (miniArena.meteorHit(player.x, player.z) && now - miniRun.lastActionAt > 900) { miniRun.lastActionAt = now; miniRun.disqualified = true; send('hit'); toast('☄️ Météore ! Tu es éliminé de cette manche.'); renderMiniGame(); return; }
-    if (Math.hypot(player.x, player.z - 47) < 2.8 && now - miniGameState.startsAt >= 20000 && now - miniRun.lastActionAt > 1000) { miniRun.lastActionAt = now; send('finish'); }
+    if (miniArena.meteorHit(player.x, player.z) && now - miniRun.lastActionAt > 900) {
+      if (send('hit')) { miniRun.lastActionAt = now; miniRun.disqualified = true; toast('☄️ Impact détecté : vérification…'); renderMiniGame(); }
+      return;
+    }
+    if (Math.hypot(player.x, player.z - 47) < 2.8 && now - miniGameState.startsAt >= 20000 && now - miniRun.lastActionAt > 1000) { if (send('finish')) miniRun.lastActionAt = now; }
     return;
   }
   if (miniRun.mode === 'factory-survival') {
     if (miniArena.factoryHit(player.x, player.z, gameTime, miniGameState.startsAt) && now - miniRun.lastActionAt > 800) {
-      miniRun.lastActionAt = now; send('hit');
-      toast('🏭 Une presse t’a touché : vérification…'); renderMiniGame();
+      if (send('hit')) { miniRun.lastActionAt = now; toast('🏭 Une presse t’a touché : vérification…'); renderMiniGame(); }
     }
     return;
   }
@@ -1659,14 +1724,17 @@ function updateLiveMiniGame(dt) {
       sfx.fanfare(); renderMiniGame();
     }
     const item = miniArena.collectCoin(player.x, player.z);
-    if (item >= 0) { miniArena.burst('coin-rush',item); send('coin', { item }); sfx.coin(); }
+    if (item >= 0) { if (send('coin', { item })) { miniArena.burst('coin-rush',item); sfx.coin(); } else miniArena.restoreItem('coin-rush',item); }
     return;
   }
-  if (miniRun.mode === 'treasure-hunt') { const item = miniArena.collectTreasure(player.x, player.z); if (item >= 0) { miniArena.burst('treasure-hunt',item); send('treasure', { item }); sfx.fanfare(); } return; }
-  if (miniRun.mode === 'ring-sprint') { const step = miniArena.touchRing(player.x, player.z, miniRun.nextCheckpoint); if (step >= 0) { miniRun.nextCheckpoint = step + 1; miniArena.setRaceTarget('ring-sprint',miniRun.nextCheckpoint); miniArena.burst('ring-sprint',step); send('ring', { step }); sfx.pop(); renderMiniGame(); } return; }
+  if (miniRun.mode === 'treasure-hunt') { const item = miniArena.collectTreasure(player.x, player.z); if (item >= 0) { if (send('treasure', { item })) { miniArena.burst('treasure-hunt',item); sfx.fanfare(); } else miniArena.restoreItem('treasure-hunt',item); } return; }
+  if (miniRun.mode === 'ring-sprint') { const step = miniArena.touchRing(player.x, player.z, miniRun.nextCheckpoint); if (step >= 0) { miniRun.nextCheckpoint = step + 1; miniArena.setRaceTarget('ring-sprint',miniRun.nextCheckpoint); if (send('ring', { step })) { miniArena.burst('ring-sprint',step); sfx.pop(); renderMiniGame(); } else { miniRun.nextCheckpoint = step; miniArena.setRaceTarget('ring-sprint',step); } } return; }
   if (miniRun.mode === 'lava-escape') {
-    if (miniArena.lavaHit(player.x, player.z, player.y) && now - miniRun.lastActionAt > 700) { miniRun.lastActionAt = now; miniRun.disqualified = true; send('hit'); toast('🌋 La lave t’a rattrapé ! Tu es éliminé.'); renderMiniGame(); return; }
-    if (now - miniGameState.startsAt >= 15000 && miniArena.atLavaSafe(player.x, player.z) && now - miniRun.lastActionAt > 1000) { miniRun.lastActionAt = now; send('finish'); }
+    if (miniArena.lavaHit(player.x, player.z, player.y) && now - miniRun.lastActionAt > 700) {
+      if (send('hit')) { miniRun.lastActionAt = now; miniRun.disqualified = true; toast('🌋 Contact avec la lave : vérification…'); renderMiniGame(); }
+      return;
+    }
+    if (now - miniGameState.startsAt >= 15000 && miniArena.atLavaSafe(player.x, player.z) && now - miniRun.lastActionAt > 1000) { if (send('finish')) miniRun.lastActionAt = now; }
   }
 }
 
