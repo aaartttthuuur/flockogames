@@ -632,10 +632,26 @@ $('tradeDecline').addEventListener('click',()=>{
 const remotes = new Map();                                     // id -> { id, name, slot, plot, rp: RemotePlot, av: RemoteAvatar }
 const room = { online: false, code: '', id: '', max: 12 };
 class RemoteAvatar {
-  constructor(name, look, slot) {
+  constructor(name, look, slot, inventory = []) {
     this.s = makeAvatar(look, Q.level !== 'low'); this.g = this.s.group; scene.add(this.g);
     this.tag = nameTag(name); this.tag.position.y = 2.35; this.g.add(this.tag);
-    [this.x, this.z] = toWorld(slotXf(slot), 0, 8.2); this.tx = this.x; this.tz = this.z; this.y = 0; this.ty = 0; this.vy = 0; this.tvy = 0; this.h = 0; this.th = 0; this.mv = 0; this.sp = 0; this.emo = null; this.emoT = 0;
+    [this.x, this.z] = toWorld(slotXf(slot), 0, 8.2); this.tx = this.x; this.tz = this.z; this.y = 0; this.ty = 0; this.vy = 0; this.tvy = 0; this.h = 0; this.th = 0; this.mv = 0; this.sp = 0; this.emo = null; this.emoT = 0; this.petObj = null; this.petVariant = -1; this.petX = this.x + 1.5; this.petZ = this.z + 1;
+    this.setPetInventory(inventory);
+  }
+  setPetInventory(inventory) {
+    let best = -1;
+    const items = Array.isArray(inventory) ? inventory : [];
+    for (let i = 0; i < Math.min(D.NV, D.VARIANTS.length, items.length); i++) {
+      if (Number(items[i]) > 0 && (best < 0 || D.VARIANTS[i].mult > D.VARIANTS[best].mult)) best = i;
+    }
+    if (best === this.petVariant) return;
+    if (this.petObj) { scene.remove(this.petObj.group); this.petObj = null; }
+    this.petVariant = best;
+    if (best >= 0) {
+      this.petObj = makeFlockoPet(A, best, { scale: 0.48, shadow: Q.level !== 'low' });
+      this.petX = this.x + 1.5; this.petZ = this.z + 1;
+      scene.add(this.petObj.group);
+    }
   }
   update(dt) {
     const f = 1 - Math.exp(-12 * dt);
@@ -644,19 +660,28 @@ class RemoteAvatar {
     this.sp += (this.mv - this.sp) * Math.min(1, dt * 8);
     this.g.position.set(this.x, this.y, this.z); this.g.rotation.y = this.h; this.g.rotation.x = Math.max(-0.12, Math.min(0.12, -this.vy * 0.004));
     this.s.update(dt, this.sp);
+    if (this.petObj) {
+      const bx = this.x - Math.sin(this.h) * 1.7 + Math.cos(this.h) * 0.9;
+      const bz = this.z - Math.cos(this.h) * 1.7 - Math.sin(this.h) * 0.9;
+      const dx = bx - this.petX, dz = bz - this.petZ, dist = Math.hypot(dx, dz), moving = dist > 0.5 ? 1 : 0;
+      if (dist > 0.05) { const step = Math.min(dist, (4 + dist * 2) * dt); this.petX += dx / dist * step; this.petZ += dz / dist * step; }
+      if (moving) this.petObj.group.rotation.y = Math.atan2(dx, dz);
+      this.petObj.group.position.set(this.petX, this.y, this.petZ);
+      this.petObj.update(dt, clock.t.value, { move: moving, excited: 0.45 });
+    }
     if (this.emoT > 0) { this.emoT -= dt; if (this.emoT <= 0 && this.emo) { this.g.remove(this.emo); this.emo = null; } }
   }
   say(e) { if (this.emo) this.g.remove(this.emo); this.emo = emoteSprite(EMOTES[e] || '👋'); this.emo.position.y = 2.95; this.g.add(this.emo); this.emoT = 3; }
-  dispose() { scene.remove(this.g); }
+  dispose() { scene.remove(this.g); if (this.petObj) { scene.remove(this.petObj.group); this.petObj = null; } }
 }
 function addRemote(p) {
   if (p.id === room.id || remotes.has(p.id)) { const r = remotes.get(p.id); if (r) updateRemotePlot(r, p.name, p.plot); return; }
   const r = { id: p.id, name: p.name, slot: p.slot, plot: p.plot };
-  r.rp = new RemotePlot(A, scene, p.slot, portrait, { shadow: Q.level !== 'low' }); r.av = new RemoteAvatar(p.name, p.plot.k, p.slot);
+  r.rp = new RemotePlot(A, scene, p.slot, portrait, { shadow: Q.level !== 'low' }); r.av = new RemoteAvatar(p.name, p.plot.k, p.slot, p.plot.inv);
   remotes.set(p.id, r); updateRemotePlot(r, p.name, p.plot); renderRoom();
 }
 function updateRemotePlot(r, name, plot) {
-  r.plot = plot; r.rp.apply(name, plot);
+  r.plot = plot; r.rp.apply(name, plot); r.av.setPetInventory(plot.inv);
   if (r.name !== name || !r.tagged) { r.name = name; r.tagged = true; r.av.g.remove(r.av.tag); r.av.tag.material.map?.dispose?.(); r.av.tag = nameTag(name); r.av.tag.position.y = 2.35; r.av.g.add(r.av.tag); }
   renderRoom();
 }
