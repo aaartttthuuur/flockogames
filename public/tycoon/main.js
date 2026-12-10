@@ -115,7 +115,7 @@ function qualBtnText() { $('qualBtn').textContent = '⚙️ Qualité : ' + ({ au
 
 /* ============ le monde : place centrale, ta base, bases des autres ============ */
 let A, SD = null, portrait, obby, miniArena;
-const miniRun = { active: false, pending: false, id: null, mode: null, progress: -1, nextCheckpoint: 0, carrying: false, disqualified: false, startedAt: 0, lastActionAt: 0 };
+const miniRun = { active: false, pending: false, id: null, mode: null, progress: -1, nextCheckpoint: 0, carrying: false, disqualified: false, startedAt: 0, lastActionAt: 0, boostUntil: 0, powerups: new Set() };
 let miniGameState = null, miniGameScheduleAt = 0, miniGameProgress = [], miniGameUiTimer = 0;
 const rewardedMiniGames = new Set();
 let urssafNpc = null;
@@ -760,9 +760,10 @@ const lobby = createLobby({
     if (!miniGameState || d.id !== miniGameState.id) return;
     miniRun.pending = false; miniRun.active = true; miniRun.id = d.id;
     miniRun.mode = d.mode; miniRun.progress = d.progress ?? -1;
-    miniRun.nextCheckpoint = d.mode === 'checkpoint-race' ? 0 : 0;
+    miniRun.nextCheckpoint = 0;
     miniRun.carrying = false; miniRun.disqualified = false;
-    miniRun.startedAt = Date.now(); miniRun.lastActionAt = 0;
+    miniRun.startedAt = Date.now(); miniRun.lastActionAt = 0; miniRun.boostUntil = 0; miniRun.powerups = new Set();
+    if (d.mode === 'checkpoint-race' || d.mode === 'ring-sprint') miniArena?.setRaceTarget(d.mode,0);
     $('runControls').querySelector('span').textContent = '🎮 ' + (miniGameState.title || 'Mini-jeu') + ' en cours';
     $('runControls').hidden = false;
     if (parkourRun.active) exitParkour(false);
@@ -813,7 +814,7 @@ const lobby = createLobby({
     const wasPlaying = miniRun.active && miniRun.id === d.id;
     if (wasPlaying) {
       const mode = miniRun.mode;
-      miniRun.active = false; miniRun.pending = false; miniRun.id = null; miniRun.mode = null;
+      miniRun.active = false; miniRun.pending = false; miniRun.id = null; miniRun.mode = null; miniRun.boostUntil = 0; miniRun.powerups = new Set();
       if ($('runControls')) $('runControls').hidden = true;
       if (mode === 'sky-run' && parkourRun.active) exitParkour(false);
       else { player.y = 0; player.vy = 0; player.grounded = true; spawnPlayer(); }
@@ -1101,7 +1102,7 @@ function updateMiniHud() {
   $('miniHudTitle').textContent = '🎮 ' + (miniGameState.title || 'Défi Flocko');
   $('miniHudTimer').textContent = startsIn > 0
     ? 'DÉPART · ' + miniCountdown(startsIn)
-    : 'TEMPS · ' + miniCountdown(remaining);
+    : mode === 'bomb-tag' ? '💣 ' + miniCountdown((miniGameState.bombEndsAt || now)-now) : 'TEMPS · ' + miniCountdown(remaining);
 
   let objective = MINI_HINTS[mode] || miniGameState.description || 'Termine le défi !';
   if (mode === 'red-light' && startsIn <= 0) objective = miniGameState.phase === 'red'
@@ -1110,6 +1111,11 @@ function updateMiniHud() {
     ? '💣 TU AS LA BOMBE : rapproche-toi vite d’un joueur !'
     : '💣 Éloigne-toi du porteur de la bombe !';
   if (mode === 'delivery-dash' && miniRun.carrying) objective = '📦 Colis récupéré : retourne au dépôt vert !';
+  if (mode === 'treasure-hunt' && !miniRun.disqualified) {
+    const distance=miniArena?.treasureDistance?.(player.x,player.z);
+    if(Number.isFinite(distance)) objective += distance<3?' · 📍 Coffre tout proche !':distance<7?' · 📡 Radar très chaud':distance<12?' · 📡 Le radar chauffe':' · 📡 Radar froid';
+  }
+  if (mode === 'coin-rush' && now < miniRun.boostUntil) objective = '⚡ TURBO ACTIF · ' + (Math.max(0,(miniRun.boostUntil-now)/1000)).toFixed(1) + ' s · Continue de ramasser les pièces !';
   if (miniRun.disqualified) objective = '⛔ Éliminé : observe la fin de la manche.';
   $('miniHudObjective').textContent = objective;
 
@@ -1126,6 +1132,7 @@ function updateMiniHud() {
   }
   $('miniHudFill').style.width = (Math.max(0, Math.min(1, ratio)) * 100).toFixed(1) + '%';
   hud.classList.toggle('is-out', !!miniRun.disqualified);
+  hud.classList.toggle('is-boost', mode === 'coin-rush' && now < miniRun.boostUntil);
 }
 function renderMiniGame() {
   const title = $('miniGameTitle'), info = $('miniGameInfo'), status = $('miniGameStatus');
@@ -1220,7 +1227,7 @@ function leaveMiniGame(showMessage = true) {
   if (!miniRun.active && !miniRun.pending) return;
   const mode = miniRun.mode, id = miniRun.id || miniGameState?.id;
   miniRun.active = false; miniRun.pending = false; miniRun.id = null; miniRun.mode = null;
-  miniRun.carrying = false; miniRun.disqualified = false;
+  miniRun.carrying = false; miniRun.disqualified = false; miniRun.boostUntil = 0; miniRun.powerups = new Set();
   if (id) lobby.miniLeave(id);
   if (parkourRun.active) exitParkour(false);
   else { player.y = 0; player.vy = 0; player.grounded = true; spawnPlayer(); }
@@ -1583,7 +1590,7 @@ $('obbyTeleport').addEventListener('click', () => { beginParkourRun(); setDrawer
 function updateLiveMiniGame(dt) {
   if (!miniArena) return;
   const gameTime = Date.now() / 1000;
-  miniArena.update(dt, gameTime, miniGameState?.phase || 'green');
+  miniArena.update(dt, gameTime, miniGameState?.phase || 'green', miniGameState?.startsAt || 0);
   if (miniGameState?.mode === 'bomb-tag' && miniGameState.bombCarrierId) {
     const carrierId = miniGameState.bombCarrierId;
     if (carrierId === room.id) miniArena.setBombPosition(player.x, player.z);
@@ -1595,15 +1602,17 @@ function updateLiveMiniGame(dt) {
 
   if (miniRun.mode === 'crystal-rush') {
     const item = miniArena.collectCrystal(player.x, player.z);
-    if (item >= 0) send('crystal', { item });
+    if (item >= 0) { miniArena.burst('crystal-rush',item); send('crystal', { item }); sfx.coin(); }
     return;
   }
   if (miniRun.mode === 'checkpoint-race') {
     const step = miniArena.touchCheckpoint(player.x, player.z, miniRun.nextCheckpoint);
     if (step >= 0) {
       miniRun.nextCheckpoint = step + 1;
+      miniArena.setRaceTarget('checkpoint-race',miniRun.nextCheckpoint);
+      miniArena.burst('checkpoint-race',step);
       send('checkpoint', { step });
-      renderMiniGame();
+      sfx.pop(); renderMiniGame();
     }
     return;
   }
@@ -1612,13 +1621,15 @@ function updateLiveMiniGame(dt) {
       const parcel = miniArena.collectParcel(player.x, player.z);
       if (parcel >= 0) {
         miniRun.carrying = true; miniRun.lastActionAt = now;
+        miniArena.burst('delivery-dash',parcel);
         send('pickup', { parcel });
-        renderMiniGame();
+        sfx.coin(); renderMiniGame();
       }
     } else if (now - miniRun.lastActionAt > 900 && miniArena.atDepot(player.x, player.z)) {
       miniRun.lastActionAt = now;
+      miniArena.burst('delivery-dash',-1);
       send('deliver');
-      renderMiniGame();
+      sfx.fanfare(); renderMiniGame();
     }
     return;
   }
@@ -1633,16 +1644,26 @@ function updateLiveMiniGame(dt) {
     return;
   }
   if (miniRun.mode === 'factory-survival') {
-    if (miniArena.factoryHit(player.x, player.z, gameTime) && now - miniRun.lastActionAt > 800) {
+    if (miniArena.factoryHit(player.x, player.z, gameTime, miniGameState.startsAt) && now - miniRun.lastActionAt > 800) {
       miniRun.lastActionAt = now; send('hit');
       toast('🏭 Une presse t’a touché : vérification…'); renderMiniGame();
     }
     return;
   }
   if (miniRun.mode === 'bomb-tag' || miniRun.mode === 'king-of-hill') return;
-  if (miniRun.mode === 'coin-rush') { const item = miniArena.collectCoin(player.x, player.z); if (item >= 0) send('coin', { item }); return; }
-  if (miniRun.mode === 'treasure-hunt') { const item = miniArena.collectTreasure(player.x, player.z); if (item >= 0) send('treasure', { item }); return; }
-  if (miniRun.mode === 'ring-sprint') { const step = miniArena.touchRing(player.x, player.z, miniRun.nextCheckpoint); if (step >= 0) { miniRun.nextCheckpoint = step + 1; send('ring', { step }); renderMiniGame(); } return; }
+  if (miniRun.mode === 'coin-rush') {
+    const pad=miniArena.collectBoost(player.x,player.z);
+    if(pad>=0 && !miniRun.powerups.has(pad)){
+      miniRun.powerups.add(pad); miniRun.boostUntil=now+4500;
+      toast('⚡ BOOST TURBO ! Vitesse augmentée pendant 4,5 secondes.');
+      sfx.fanfare(); renderMiniGame();
+    }
+    const item = miniArena.collectCoin(player.x, player.z);
+    if (item >= 0) { miniArena.burst('coin-rush',item); send('coin', { item }); sfx.coin(); }
+    return;
+  }
+  if (miniRun.mode === 'treasure-hunt') { const item = miniArena.collectTreasure(player.x, player.z); if (item >= 0) { miniArena.burst('treasure-hunt',item); send('treasure', { item }); sfx.fanfare(); } return; }
+  if (miniRun.mode === 'ring-sprint') { const step = miniArena.touchRing(player.x, player.z, miniRun.nextCheckpoint); if (step >= 0) { miniRun.nextCheckpoint = step + 1; miniArena.setRaceTarget('ring-sprint',miniRun.nextCheckpoint); miniArena.burst('ring-sprint',step); send('ring', { step }); sfx.pop(); renderMiniGame(); } return; }
   if (miniRun.mode === 'lava-escape') {
     if (miniArena.lavaHit(player.x, player.z, player.y) && now - miniRun.lastActionAt > 700) { miniRun.lastActionAt = now; miniRun.disqualified = true; send('hit'); toast('🌋 La lave t’a rattrapé ! Tu es éliminé.'); renderMiniGame(); return; }
     if (now - miniGameState.startsAt >= 15000 && miniArena.atLavaSafe(player.x, player.z) && now - miniRun.lastActionAt > 1000) { miniRun.lastActionAt = now; send('finish'); }
@@ -1672,7 +1693,9 @@ function frame(now) {
   const [fx, rx] = miniLocked ? [0, 0] : inputVec(), run = down('shift') ? 1 : 0, mv = Math.hypot(fx, rx);
   const fwdX = -Math.sin(cam.yaw), fwdZ = -Math.cos(cam.yaw), rgtX = -fwdZ, rgtZ = fwdX;
   if (mv > 0.05) {
-    const sp = parkourRun.active ? ((run || touchUI) ? 12 : 10.4) : miniRun.active ? ((run || touchUI) ? 10.5 : 8.2) : (run ? 9.5 : 5.4);
+    const baseSpeed = parkourRun.active ? ((run || touchUI) ? 12 : 10.4) : miniRun.active ? ((run || touchUI) ? 10.5 : 8.2) : (run ? 9.5 : 5.4);
+    const gameBoost = miniRun.active && miniRun.mode === 'coin-rush' && Date.now() < miniRun.boostUntil ? 1.55 : 1;
+    const sp = baseSpeed * gameBoost;
     const vx = (fwdX * fx + rgtX * rx), vz = (fwdZ * fx + rgtZ * rx);
     player.x += vx * sp * dt; player.z += vz * sp * dt; const th = Math.atan2(vx, vz);
     let d = th - player.heading; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; player.heading += d * Math.min(1, dt * 14);
