@@ -46,12 +46,14 @@ test('salon Flocko Factory : 12 joueurs max, positions et bases relayées', asyn
   assert.equal((await arrived).name, 'Bob');
 
   const position = once(b, 'p');
-  a.emit('pos', [12.345, -3.2, 1.5, 2]);
-  const [id, x, z, , movement] = await position;
+  a.emit('pos', [12.345, -3.2, 1.5, 2, 4.75, 8.5]);
+  const [id, x, z, , movement, y, vy] = await position;
   assert.equal(id, a.id);
   assert.equal(x, 12.35);
   assert.equal(z, -3.2);
   assert.equal(movement, 2);
+  assert.equal(y, 4.75);
+  assert.equal(vy, 8.5);
 
   const update = once(b, 'pl');
   a.emit('plot', { name: 'Alice', plot: { st: [2, 0, -1, -2, -2, -2, -2, -2], inv: [1, 2], c: 3, e: 5000, r: 1, pet: 1, k: 2 } });
