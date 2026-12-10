@@ -232,3 +232,5 @@ html,body{margin:0;height:100%;overflow:hidden;background:#87c9ee;color:var(--cr
 .mini-hud.is-out{border-color:rgba(255,110,110,.65)}
 .mini-hud.is-out .mini-hud-top span{color:#ff9b9b}
 @media(max-width:640px){.mini-hud{top:126px;width:min(420px,calc(100vw - 22px));padding:9px 11px}.mini-hud-top strong{font-size:.82rem}.mini-hud p{font-size:.74rem}}
+
+.mini-hud.is-boost{border-color:rgba(255,215,90,.9);box-shadow:0 0 24px rgba(255,190,50,.18),0 8px 26px rgba(0,0,0,.32)}
