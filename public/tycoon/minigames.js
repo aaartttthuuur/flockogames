@@ -651,6 +651,20 @@ export function createMiniGames(scene) {
     const index=items.findIndex(item=>!item.collected && Math.hypot(x-item.group.position.x,z-worldZ(item.group.position.z))<radius);
     if(index<0)return -1; items[index].collected=true; items[index].group.visible=false; return index;
   }
+  function restoreItem(mode,index){
+    if(!Number.isInteger(Number(index)))return;
+    const i=Number(index);
+    const items=mode==='crystal-rush'?crystalItems:mode==='coin-rush'?coinItems:mode==='treasure-hunt'?treasureItems:mode==='delivery-dash'?parcels:null;
+    const item=items?.[i]; if(!item)return;
+    if(mode==='delivery-dash')item.visible=true; else item.collected=false;
+    item.group.visible=true;
+  }
+  function syncItems(mode,indexes){
+    const items=mode==='crystal-rush'?crystalItems:mode==='coin-rush'?coinItems:mode==='treasure-hunt'?treasureItems:null;
+    if(!items)return;
+    const collected=new Set(Array.isArray(indexes)?indexes.filter(Number.isInteger):[]);
+    items.forEach((item,index)=>{item.collected=collected.has(index);item.group.visible=!item.collected;});
+  }
   function touchRing(x,z,index){
     const p=RING_POS[index]; if(!p||Math.hypot(x-p[0],z-worldZ(p[1]))>2.7)return -1; return index;
   }
@@ -681,7 +695,7 @@ export function createMiniGames(scene) {
   return {
     activate: setActive, deactivate, update, reset, setBombPosition, factoryHit, hillPosition,
     startPosition, collectCrystal, touchCheckpoint, collectParcel, resetParcels,
-    atDepot, atRedFinish, meteorHit, burst, setRaceTarget, treasureDistance, collectBoost,
+    atDepot, atRedFinish, meteorHit, burst, setRaceTarget, treasureDistance, collectBoost, restoreItem, syncItems,
     collectCoin(x,z){return collectFrom(coinItems,x,z,1.8);},
     collectTreasure(x,z){return collectFrom(treasureItems,x,z,2.1);},
     touchRing, atLavaSafe, lavaHit,
