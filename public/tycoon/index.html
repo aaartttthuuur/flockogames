@@ -135,6 +135,18 @@
     <div id="fx" aria-hidden="true"></div>
     <div id="toast" class="toast" role="status" hidden></div>
     <div id="ctx" class="ctx" hidden></div>
+    <section id="npcDialog" class="npc-dialog" hidden aria-live="polite">
+      <div class="npc-dialog-card">
+        <div class="npc-dialog-head"><strong id="npcDialogName">Habitant</strong><button id="npcClose" type="button" aria-label="Fermer le dialogue">✕</button></div>
+        <p id="npcDialogText">Bonjour !</p>
+        <div class="npc-dialog-actions">
+          <button id="npcChatBtn" type="button">💬 Discuter</button>
+          <button id="npcGossipBtn" type="button">🗣️ Parler des autres</button>
+          <button id="npcQuestBtn" type="button">📜 Mission</button>
+        </div>
+        <small>Approche-toi d’un habitant et appuie sur E pour lui parler.</small>
+      </div>
+    </section>
     <div id="emoBar" class="emobar" hidden></div>
     <div id="runControls" class="run-controls" hidden>
       <span>🏁 Sky Run en cours</span>
