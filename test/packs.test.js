@@ -57,3 +57,73 @@ test('Flocko Factory : les pets pilotent des lignes de production et les récomp
   const next = D.claimDailyReward(S, 1_000_000 + 24*60*60*1000 + 1);
   assert.ok(next && next.streak === 2);
 });
+
+test('Flocko Factory : ouverture ×N, récompenses et surcadence', async () => {
+  const D = await load();
+  const S = D.freshState(); S.cash = 800;
+  assert.equal(D.openPacks(D.freshState(), D.PACKS[0], 5), null, 'sans argent on ne peut rien ouvrir');
+  const res = D.openPacks(S, D.PACKS[0], 5); assert.equal(res.length, 3, 'limité par l’argent : 800 / 250');
+  assert.equal(S.cash, 50); assert.equal(S.stats.opened, 3);
+  assert.ok(D.bestOf(res));
+  const now = 1e12; S.boostUntil = 0;
+  D.extendBoost(S, 120000, now); assert.equal(S.boostUntil, now + 120000);
+  D.extendBoost(S, 120000, now); assert.equal(S.boostUntil, now + 240000, 'cumulable');
+  D.extendBoost(S, 99 * 3600e3, now); assert.equal(S.boostUntil, now + 30 * 60000, 'plafonnée à 30 min');
+  const rw = D.makeReward(D.freshState(), { secs: 60, min: 120, packs: ['bois'], boost: 60000 });
+  assert.ok(rw.cash >= 120); assert.deepEqual(rw.packs, ['bois']); assert.match(D.rewardText(rw), /Surcadence/);
+});
+
+test('Flocko Factory : roue de la chance et jeux de la place', async () => {
+  const D = await load();
+  const S = D.freshState();
+  assert.ok(D.wheelReady(S));
+  const seen = new Set(); for (let i = 0; i < 400; i++) seen.add(D.spinWheel(S).idx);
+  assert.equal(seen.size, D.WHEEL.length, 'tous les secteurs sont atteignables');
+  assert.equal(D.spinWheel(S, () => 0).idx, 0); assert.equal(D.spinWheel(S, () => 0.999999).idx, D.WHEEL.length - 1);
+  S.mg.wheelAt = Date.now() + 1000; assert.ok(!D.wheelReady(S));
+  assert.equal(D.catchStars(5), 0); assert.equal(D.catchStars(12), 1); assert.equal(D.catchStars(30), 2); assert.equal(D.catchStars(50), 3);
+  const c0 = D.catchReward(S, 3), c3 = D.catchReward(S, 50);
+  assert.deepEqual(c0.reward.packs, []); assert.deepEqual(c3.reward.packs, ['bois', 'or']); assert.ok(c3.reward.boost > 0);
+  assert.equal(D.memStars(0), 0); assert.equal(D.memStars(30), 3); assert.ok(D.memReward(S, 0, 4).reward.cash >= 0);
+  assert.ok(D.memReward(S, 30, 6).reward.cash > D.memReward(S, 5, 6).reward.cash, 'plus vite = plus de gains');
+});
+
+test('Flocko Factory : succès à récupérer une seule fois', async () => {
+  const D = await load();
+  const S = D.freshState();
+  assert.equal(D.achClaimable(S).length, 0);
+  S.stats.opened = 12;
+  assert.deepEqual(D.achClaimable(S).map((a) => a.id), ['open1']);
+  const rw = D.claimAch(S, 'open1'); assert.ok(rw && rw.cash > 0);
+  assert.equal(D.claimAch(S, 'open1'), null, 'pas deux fois'); assert.equal(D.claimAch(S, 'inconnu'), null); assert.equal(D.claimAch(S, 'open2'), null, 'non atteint');
+  assert.ok(D.ACHIEVEMENTS.length >= 20 && new Set(D.ACHIEVEMENTS.map((a) => a.id)).size === D.ACHIEVEMENTS.length);
+  for (const a of D.ACHIEVEMENTS) assert.ok(a.goal > 0 && typeof a.val(S) === 'number', a.id);
+});
+
+test('Flocko Factory : fusion 3→1 et vente de doublons', async () => {
+  const D = await load();
+  const S = D.freshState();                       // 1 Flocko de base, déjà affecté à une ligne
+  assert.ok(!D.canFuse(S, 0));
+  S.inv[0] = 6;                                   // 1 affecté + 5 doublons
+  assert.ok(D.canFuse(S, 0));
+  let n = 0; const r = D.fuse(S, 0, () => 0); assert.ok(r); n++;
+  assert.equal(S.inv[0], 3); assert.equal(D.VARIANTS[r.v].rar, D.VARIANTS[0].rar + 1); assert.equal(S.stats.fused, 1);
+  assert.ok(D.placedCount(S, 0) <= S.inv[0], 'on ne fusionne jamais un pet affecté');
+  const all = D.fuseAll(S, () => 0); assert.ok(all.length >= 0);
+  for (let v = 0; v < D.NV; v++) assert.ok(S.inv[v] >= D.placedCount(S, v));
+  const T = D.freshState(); T.inv[0] = 4; T.inv[1] = 3;
+  const cash = D.sellAll(T); assert.equal(cash, 3 * D.sellValue(0) + 2 * D.sellValue(1), 'on garde toujours un exemplaire de chaque pet');
+  assert.equal(T.inv[0], 1); assert.equal(T.inv[1], 1); assert.equal(T.stats.sold, 5);
+  const top = D.freshState(); const last = D.VARIANTS.findIndex((v) => v.rar === D.RARITIES.length - 1); top.inv[last] = 9; assert.ok(!D.canFuse(top, last), 'rien au-dessus de la rareté max');
+});
+
+test('Flocko Factory : les nouveaux champs survivent à la sauvegarde et à la renaissance', async () => {
+  const D = await load();
+  const S = D.freshState(); S.ach = ['open1']; S.autoSell = true; S.mg.bestCatch = 33; S.mg.wheelAt = 5e11; S.stats.fused = 4;
+  const L = D.loadState(JSON.parse(JSON.stringify(S)));
+  assert.deepEqual(L.ach, ['open1']); assert.equal(L.autoSell, true); assert.equal(L.mg.bestCatch, 33); assert.equal(L.mg.wheelAt, 5e11); assert.equal(L.stats.fused, 4);
+  const bad = D.loadState({ v: 2, ach: ['open1', 'faux', 7], mg: { bestCatch: 'x', catchAt: 1e99 }, autoSell: 'oui' });
+  assert.deepEqual(bad.ach, ['open1']); assert.equal(bad.mg.bestCatch, 0); assert.ok(bad.mg.catchAt <= 4e12);
+  const R = D.rebirth(S);
+  assert.deepEqual(R.ach, ['open1']); assert.equal(R.autoSell, true); assert.equal(R.mg.bestCatch, 33); assert.equal(R.stats.fused, 4);
+});

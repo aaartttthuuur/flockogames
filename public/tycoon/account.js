@@ -15,8 +15,8 @@ async function request(path, options = {}) {
 }
 
 export const me = () => request('/me');
-export const register = (username, password) => request('/register', { method: 'POST', body: JSON.stringify({ username, password }) });
-export const login = (username, password) => request('/login', { method: 'POST', body: JSON.stringify({ username, password }) });
+export const register = (username) => request("/register", { method: "POST", body: JSON.stringify({ username }) });
+export const login = (username) => request("/login", { method: "POST", body: JSON.stringify({ username }) });
 export const logout = () => request('/logout', { method: 'POST' });
 export const load = () => request('/save');
 export const save = (state) => request('/save', { method: 'POST', body: JSON.stringify({ save: state }) });

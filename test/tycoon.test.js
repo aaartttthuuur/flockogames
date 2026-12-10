@@ -17,7 +17,7 @@ test('Flocko Factory : pages, scripts, usine et classement sont servis', async (
   const page = await fetch(`${url}/tycoon/`);
   assert.equal(page.status, 200);
   assert.match(await page.text(), /Flocko Factory/);
-  for (const f of ['main.js', 'data.js', 'chars.js', 'net.js', 'kit.js', 'plot.js', 'hub.js', 'style.css', 'models/collage.jpg']) {
+  for (const f of ['main.js', 'data.js', 'chars.js', 'net.js', 'kit.js', 'plot.js', 'hub.js', 'arcade.js', 'arcade-ui.js', 'style.css', 'models/collage.jpg']) {
     assert.equal((await fetch(`${url}/tycoon/${f}`)).status, 200, f);
   }
   assert.equal((await fetch(`${url}/tycoon/models/perso.glb`)).status, 200);

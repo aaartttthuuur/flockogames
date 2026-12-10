@@ -8,6 +8,7 @@ import { fetchBoard, submitScore, createLobby } from './net.js';
 import { makeLabel, setLabel, nameTag, emoteSprite, clamp, rnd } from './kit.js';
 import { PX, PZ, SX, SZ, RING, slotXf, toLocal, toWorld, FENCE_BOXES, plotShell, Station, machineVisual, setMachineLabel, registerVisual, rebirthVisual, REG, REB, FLOOR2_Y, RemotePlot } from './plot.js';
 import { buildHub, PLAZA_R } from './hub.js';
+import { createArcadeUi } from './arcade-ui.js';
 
 const $ = (id) => document.getElementById(id);
 const SAVE_KEY = 'flocko-packs-v3', Q_KEY = 'flocko-tycoon-q', ACCESS_KEY = 'flocko-packs-access';
@@ -121,7 +122,7 @@ const rewardedMiniGames = new Set();
 let urssafNpc = null;
 const urssafEvent = { state: 'idle', elapsed: 0, from: null, to: null, nextAt: Date.now() + rnd(720000, 900000) };
 const TAX_RATES = [5, 8, 12, 15, 18, 22, 28, 35];
-let hubObj;
+let hubObj, arcadeUi;
 const base = new THREE.Group(); scene.add(base);
 let XF = slotXf(0);
 const applyXf = () => { base.position.set(XF.x, 0, XF.z); base.rotation.y = XF.th; };
@@ -323,7 +324,7 @@ function buildRebirth() {
   rebPad.refresh = () => { const c = D.rebirthCost(S.rebirths); setLabel(rebPad.label, `⭐ Renaissance ×${(1 + 0.5 * (S.rebirths + 1)).toFixed(1)}`, '$' + D.fmt(c), S.cash >= c ? '#ffe27a' : '#ff9c9c'); padColor(rebPad, S.cash >= c, 0xffc83a); };
 }
 function doRebirth() {
-  S = D.rebirth(S); ensureQuests(); save();
+  S = D.rebirth(S); ensureQuests(); save(); arcadeUi?.resetSeen();
   sfx.fanfare(); toast(`⭐ Renaissance n°${S.rebirths} ! Tous tes gains sont ×${(1 + 0.5 * S.rebirths).toFixed(1)}`);
   for (const L of localStations) { L.timer = 0; L.petCd = 0; L.localBoostUntil = 0; }
   refreshAll(); renderUpgrades(); renderQuests(); renderColl(); renderPacks(); pushScore(true); sendPlot(true);
@@ -439,6 +440,7 @@ function collide(r) {
     // statue centrale
     d = Math.hypot(player.x, player.z);
     if (d < 6.2) { player.x *= 6.2 / Math.max(d, 1e-3); player.z *= 6.2 / Math.max(d, 1e-3); }
+    if (arcadeUi) resolveIn(player, r, arcadeUi.arcade.colliders, NO_C);   // stands de la place
   }
   // Limite globale conservée même dans les arènes.
   d = Math.hypot(player.x, player.z);
@@ -528,7 +530,7 @@ function nearestStation() {
 }
 function interact(kind) {
   ac();
-  if (!$('nameModal').hidden || !$('gateModal').hidden || !$('reveal').hidden || !localStations) return;
+  if (blocked() || !localStations) return;
   if (kind === 'boost' && talkToNearbyQuestNpc()) return;
   if (kind === 'boost' && talkToPlayer(nearestPlayer())) return;
   const now = Date.now(), L = nearestStation();
@@ -559,6 +561,11 @@ function popAt(v, txt, cls) {
 }
 let toastT = 0;
 function toast(t) { const el = $('toast'); el.textContent = t; el.hidden = false; toastT = 3.4; }
+/** Une fenêtre plein écran est ouverte (connexion, pseudo, révélation, jeux de la place…) : on ne lance rien d'autre. */
+const BLOCKING = ['nameModal', 'gateModal', 'reveal', 'accountModal', 'wheelModal', 'memModal', 'resModal', 'taxModal'];
+const blocked = () => BLOCKING.some((id) => { const e = $(id); return !!e && !e.hidden; });
+/** Un défi en ligne ou le Sky Run est en cours. */
+const busy = () => miniRun.active || miniRun.pending || parkourRun.active;
 
 /* ============ multijoueur ============ */
 
@@ -975,7 +982,7 @@ $('dailyBtn').addEventListener('click', () => {
   else toast('🎁 Jour ' + reward.streak + ' : +$' + D.fmt(reward.cash));
   buildPlayer(); renderColl(); refreshAll(); renderQuests(); sendPlot(true);
 });
-function renderOpts() { $('nameInput').value = S.name; }
+function renderOpts() { $('nameInput').value = S.name; $('autoSellBtn').textContent = '💰 Vente auto des doublons : ' + (S.autoSell ? 'OUI' : 'non'); }
 function renderRoom() {
   const ul = $('roomList'); if (!ul) return; ul.innerHTML = '';
   const ppl = [{ name: S.name || 'Moi', e: S.lifetime, r: S.rebirths, me: true }, ...[...remotes.values()].map((r) => ({ name: r.name, e: r.plot.e, r: r.plot.r }))].sort((a, b) => b.e - a.e);
@@ -999,20 +1006,23 @@ function updateGift() {
   if (b.textContent !== txt) b.textContent = txt; b.classList.toggle('ready', ready);
 }
 $('giftBtn').addEventListener('click', () => { if (D.freePackReady(S)) buyPack(D.PACKS[0], true); else { setDrawer(true); openTab('packs'); } });
+let buyN = 1;
+for (const b of document.querySelectorAll('#packQty button')) b.addEventListener('click', () => { buyN = +b.dataset.n; renderPacks(); });
 function renderPacks() {
   const ul = $('packList'); if (!ul) return; ul.innerHTML = '';
+  for (const b of document.querySelectorAll('#packQty button')) b.setAttribute('aria-pressed', String(+b.dataset.n === buyN));
   const mk = (pack, free) => {
     const li = document.createElement('li'), b = document.createElement('button'); b.type = 'button';
     const ready = free ? D.freePackReady(S) : S.cash >= pack.cost; b.disabled = !ready;
     b.innerHTML = '<span class="ico"></span><span class="nm"></span><span class="pr"></span><span class="ds"></span>';
     b.querySelector('.ico').textContent = pack.icon;
     b.querySelector('.nm').textContent = free ? 'Pack Bois gratuit' : pack.name;
-    b.querySelector('.pr').textContent = free ? (ready ? 'GRATUIT' : fmtTime(D.freePackIn(S))) : '$' + D.fmt(pack.cost);
+    b.querySelector('.pr').textContent = free ? (ready ? 'GRATUIT' : fmtTime(D.freePackIn(S))) : (buyN > 1 ? '×' + buyN + ' · $' + D.fmt(pack.cost * buyN) : '$' + D.fmt(pack.cost));
     b.querySelector('.ds').textContent = pack.blurb + ' ' + oddsText(pack);
-    b.addEventListener('click', () => buyPack(pack, free)); li.appendChild(b); ul.appendChild(li);
+    b.addEventListener('click', () => buyPack(pack, free, free ? 1 : buyN)); li.appendChild(b); ul.appendChild(li);
   };
   mk(D.PACKS[0], true); for (const p of D.PACKS) mk(p, false);
-  $('packNote').textContent = `Une capsule gratuite environ toutes les 1 min 45. Les compagnons rares font fabriquer des colis beaucoup plus précieux. Capsules ouvertes : ${S.stats.opened}.`;
+  $('packNote').textContent = `Une capsule gratuite environ toutes les 1 min 45. Les compagnons rares font fabriquer des colis beaucoup plus précieux. Capsules ouvertes : ${S.stats.opened}. Si tu n’as pas assez pour ×${buyN}, on ouvre autant que possible.`;
 }
 let collectionShotsStarted = false;
 function startCollectionShots() {
@@ -1051,6 +1061,7 @@ function renderColl() {
       const cnt = document.createElement('span'); cnt.className = 'ct'; cnt.textContent = '×' + S.inv[i] + (placed ? ' · 🏭' + placed : ''); c.appendChild(cnt);
       const row = document.createElement('div'); row.className = 'rw';
       const pb = document.createElement('button'); pb.type = 'button'; pb.textContent = 'Équiper'; pb.disabled = S.inv[i] <= placed; pb.addEventListener('click', () => placeVariant(i)); row.appendChild(pb);
+      if (D.canFuse(S, i)) { const fb = document.createElement('button'); fb.type = 'button'; fb.className = 'fu'; fb.textContent = '⚗️ ×3→1'; fb.title = `Fusionner ${D.FUSE_N} doublons contre un pet de rareté supérieure`; fb.addEventListener('click', () => fuseVariant(i)); row.appendChild(fb); }
       if (sell > 0) { const sb = document.createElement('button'); sb.type = 'button'; sb.className = 'sl'; sb.textContent = `Vendre +$${D.fmt(sell * D.sellValue(i))}`; sb.title = `Vendre ${sell} doublon${sell > 1 ? 's' : ''}`; sb.addEventListener('click', () => sellVariant(i)); row.appendChild(sb); }
       c.appendChild(row);
     }
@@ -1068,50 +1079,90 @@ function sellVariant(i) {
   const n = D.sellable(S, i); if (n <= 0) return; const v = n * D.sellValue(i);
   S.inv[i] -= n; addCash(v); sfx.cash(); mark(); refreshAll(); renderColl(); buildPlayer(); sendPlot(true); toast(`💰 ${n} doublon${n > 1 ? 's' : ''} vendu${n > 1 ? 's' : ''} : +$${D.fmt(v)}`);
 }
+function fuseVariant(i) {
+  if (blocked()) return;
+  if (activeTrade) { toast('Termine ou annule ton échange avant de modifier ta collection.'); return; }
+  const r = D.fuse(S, i); if (!r) { sfx.nope(); return; }
+  r.placed = D.equip(S, r.v); mark(); showReveal('⚗️', [r], null); toast('⚗️ 3 doublons fusionnés !');
+  refreshAll(); renderColl(); buildPlayer(); sendPlot(true);
+}
+$('fuseAll').addEventListener('click', () => {
+  if (blocked()) return;
+  if (activeTrade) { toast('Termine ou annule ton échange avant de modifier ta collection.'); return; }
+  const res = D.fuseAll(S); if (!res.length) { sfx.nope(); toast('Rien à fusionner : il faut 3 doublons identiques (en plus de ceux qui sont affectés).'); return; }
+  for (const r of res) r.placed = D.equip(S, r.v);
+  mark(); showReveal('⚗️', res, null); toast(`⚗️ ${res.length} fusion${res.length > 1 ? 's' : ''} !`); refreshAll(); renderColl(); buildPlayer(); sendPlot(true);
+});
+$('sellAll').addEventListener('click', () => {
+  if (activeTrade) { toast('Termine ou annule ton échange avant de modifier ta collection.'); return; }
+  const g = D.sellAll(S); if (g <= 0) { sfx.nope(); toast('Aucun doublon à vendre.'); return; }
+  addCash(g); sfx.cash(); mark(); refreshAll(); renderColl(); buildPlayer(); sendPlot(true); toast(`💰 Doublons vendus : +$${D.fmt(g)}`);
+});
+$('autoSellBtn').addEventListener('click', () => { S.autoSell = !S.autoSell; mark(); renderOpts(); toast(S.autoSell ? '💰 Les doublons seront vendus automatiquement après chaque ouverture.' : 'Vente automatique désactivée.'); });
 $('autoEquip').addEventListener('click', () => { if (activeTrade) { toast('Termine ou annule ton échange avant de modifier ta collection.'); return; } D.autoEquip(S); sfx.buy(); mark(); refreshAll(); renderColl(); sendPlot(true); toast('🏭 Tes meilleurs Flockos sont affectés à tes lignes !'); });
 
 let revT = 0, revLast = null;
-function buyPack(pack, free) {
+/** Ouvre n capsules payantes (n limité par l'argent) ou la capsule gratuite. */
+function buyPack(pack, free, n = 1) {
   if (activeTrade) { toast('Termine ou annule ton échange avant d’ouvrir une capsule.'); return; }
-  ac(); if (!$('nameModal').hidden || !$('gateModal').hidden || !$('reveal').hidden) return;
+  ac(); if (blocked()) return;
   if (free && !D.freePackReady(S)) { sfx.nope(); return; }
-  const res = D.openPack(S, pack, { free }); if (!res) { sfx.nope(); toast(`Pas assez d’argent pour le ${pack.name}.`); return; }
+  const list = free ? [D.openPack(S, pack, { free: true })].filter(Boolean) : D.openPacks(S, pack, n);
+  if (!list || !list.length) { sfx.nope(); toast(`Pas assez d’argent pour le ${pack.name}.`); return; }
   if (free) S.freeAt = Date.now() + D.FREE_EVERY;
-  const placed = D.equip(S, res.v); mark(); questEvent('open', 1);
-  revLast = { pack, free: false };
-  showReveal(pack, res, placed); refreshAll(); renderColl(); renderPacks(); buildPlayer(); sendPlot(true);
+  for (const r of list) r.placed = D.equip(S, r.v);
+  let sold = 0; if (S.autoSell) { sold = D.sellAll(S); if (sold) addCash(sold); }
+  mark(); questEvent('open', list.length);
+  showReveal(pack.icon, list, free ? null : { pack, n: list.length }, sold);
+  refreshAll(); renderColl(); renderPacks(); buildPlayer(); sendPlot(true);
 }
-function showReveal(pack, res, placed) {
-  const v = D.VARIANTS[res.v], R = D.RARITIES[v.rar], el = $('reveal'), card = $('revCard'), pk = $('revPack');
-  el.hidden = false; card.hidden = true; pk.hidden = false; pk.textContent = pack.icon; pk.className = 'shake'; el.style.setProperty('--rc', R.color); el.dataset.rar = String(v.rar);
+function confetti(n) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const cols = ['#ffd54a', '#ff4f86', '#4aa8ff', '#41d36b', '#b86bff', '#fff'];
+  for (let i = 0; i < n; i++) {
+    const c = document.createElement('i'); c.className = 'confetti'; c.style.left = Math.random() * 100 + 'vw'; c.style.background = cols[i % cols.length];
+    c.style.setProperty('--dx', (Math.random() * 240 - 120) + 'px'); c.style.setProperty('--rot', (Math.random() * 900 - 450) + 'deg'); c.style.animationDuration = 1.8 + Math.random() * 1.8 + 's'; c.style.animationDelay = Math.random() * 0.4 + 's';
+    document.body.appendChild(c); setTimeout(() => c.remove(), 4200);
+  }
+}
+/** Révélation : on montre le meilleur Flocko tiré, et la liste des autres s'il y en a plusieurs. */
+function showReveal(icon, results, again, sold = 0) {
+  const best = D.bestOf(results), v = D.VARIANTS[best.v], R = D.RARITIES[v.rar], el = $('reveal'), card = $('revCard'), pk = $('revPack');
+  el.hidden = false; card.hidden = true; pk.hidden = false; pk.textContent = results.length > 1 ? icon + '✨' : icon; pk.className = 'shake'; el.style.setProperty('--rc', R.color); el.dataset.rar = String(v.rar);
   $('revBg').className = 'bg r' + v.rar;
   const fast = matchMedia('(prefers-reduced-motion: reduce)').matches, delay = fast ? 200 : v.rar >= 3 ? 1700 : 1100;
   for (let i = 0; i < 6; i++) { noise({ t: 0.05, v: 0.12, fc: 600 + i * 150, q: 2, delay: i * 0.17 }); tone({ f: 200 + i * 70, t: 0.08, type: 'square', v: 0.03, delay: i * 0.17 }); }
   const show = () => {
-    clearTimeout(revT); pk.hidden = true; card.hidden = false;
-    $('revImg').src = shots[res.v] || ''; $('revImg').hidden = !shots[res.v]; $('revIco').textContent = shots[res.v] ? '' : v.icon;
+    clearTimeout(revT); revT = 0; pk.hidden = true; card.hidden = false;
+    $('revImg').src = shots[best.v] || ''; $('revImg').hidden = !shots[best.v]; $('revIco').textContent = shots[best.v] ? '' : v.icon;
     const rn = $('revRar'); rn.textContent = R.name.toUpperCase(); rn.style.color = R.color;
     $('revName').textContent = v.name; $('revMult').textContent = `×${D.fmt(v.mult)} de valeur par colis`;
-    $('revNew').hidden = !res.isNew;
-    $('revPlaced').textContent = placed >= 0 ? `🏭 Affecté à la ligne n°${placed + 1}` : (D.placedCount(S, res.v) < S.inv[res.v] ? 'Aucune ligne libre : équipe-le plus tard ou échange-le.' : '');
-    $('revAgain').hidden = false; $('revAgain').disabled = S.cash < pack.cost; $('revAgain').textContent = `Encore · $${D.fmt(pack.cost)}`;
+    $('revNew').hidden = !best.isNew;
+    const nNew = results.filter((r) => r.isNew).length;
+    $('revPlaced').textContent = results.length > 1 ? `${results.length} Flockos obtenus${nNew ? ' dont ' + nNew + ' nouveau' + (nNew > 1 ? 'x' : '') : ''}${sold ? ' · doublons vendus +$' + D.fmt(sold) : ''}`
+      : best.placed >= 0 ? `🏭 Affecté à la ligne n°${best.placed + 1}` : sold ? `Doublon vendu automatiquement : +$${D.fmt(sold)}` : (D.placedCount(S, best.v) < S.inv[best.v] ? 'Aucune ligne libre : équipe-le plus tard, fusionne-le ou échange-le.' : '');
+    const rl = $('revList'); rl.innerHTML = '';
+    if (results.length > 1) for (const r of results) { if (r === best) continue; const sp = document.createElement('span'), vv = D.VARIANTS[r.v]; sp.style.setProperty('--rc', D.RARITIES[vv.rar].color); sp.title = vv.name; if (shots[r.v]) { const im = document.createElement('img'); im.src = shots[r.v]; im.alt = vv.name; sp.appendChild(im); } else sp.textContent = vv.icon; rl.appendChild(sp); }
+    rl.hidden = results.length < 2 || !rl.children.length;
+    const ag = $('revAgain'); ag.hidden = !again; if (again) { ag.disabled = S.cash < again.pack.cost; ag.textContent = `Encore${again.n > 1 ? ' ×' + again.n : ''} · $${D.fmt(again.pack.cost * again.n)}`; }
     $('revCard').dataset.rar = String(v.rar);
-    revLast = { pack, v: res.v };
     if (v.rar >= 3) sfx.fanfare(); else if (v.rar >= 1) sfx.buy(); else sfx.coin();
+    if (v.rar >= 3) confetti(v.rar >= 4 ? 90 : 45);
+    if (v.rar >= 4 && !fast) { el.classList.remove('shake-screen'); void el.offsetWidth; el.classList.add('shake-screen'); }
     if (v.rar >= 4) toast(`🎉 ${R.name.toUpperCase()} : ${v.name} !`);
   };
-  clearTimeout(revT); revT = setTimeout(show, delay); revLast = { pack, show };
+  clearTimeout(revT); revT = setTimeout(show, delay); revLast = { show, again };
 }
-$('revPack').addEventListener('click', () => { if (revLast?.show) revLast.show(); });
-$('revOk').addEventListener('click', () => { $('reveal').hidden = true; refreshAll(); });
-$('revAgain').addEventListener('click', () => { const p = revLast?.pack; $('reveal').hidden = true; if (p) buyPack(p, false); });
+$('revPack').addEventListener('click', () => { if (revLast?.show && revT) revLast.show(); });
+$('revOk').addEventListener('click', () => { clearTimeout(revT); revT = 0; $('reveal').hidden = true; refreshAll(); });
+$('revAgain').addEventListener('click', () => { const a = revLast?.again; $('reveal').hidden = true; if (a) buyPack(a.pack, false, a.n); });
 
 function openTab(t) {
   tab = t;
-  const primary = ['obby', 'trade', 'room', 'board', 'opts'].includes(t) ? 'more' : t;
+  const primary = ['obby', 'trade', 'room', 'board', 'opts', 'arcade', 'ach'].includes(t) ? 'more' : t;
   for (const b of document.querySelectorAll('.tabs [role=tab]')) b.setAttribute('aria-selected', String(b.dataset.tab === primary));
   for (const s of document.querySelectorAll('.drawer section')) s.hidden = s.dataset.pane !== t;
-  if (t === 'packs') renderPacks(); if (t === 'coll') renderColl(); if (t === 'up') renderUpgrades(); if (t === 'quests') renderQuests(); if (t === 'obby') { updateObbyStats(); loadObbyBoard(); } if (t === 'minigames') renderMiniGame(); if (t === 'trade') renderTrades(); if (t === 'opts') renderOpts(); if (t === 'board') loadBoard(); if (t === 'room') renderRoom();
+  if (t === 'arcade') arcadeUi?.renderGames(); if (t === 'ach') arcadeUi?.renderAch(); if (t === 'packs') renderPacks(); if (t === 'coll') renderColl(); if (t === 'up') renderUpgrades(); if (t === 'quests') renderQuests(); if (t === 'obby') { updateObbyStats(); loadObbyBoard(); } if (t === 'minigames') renderMiniGame(); if (t === 'trade') renderTrades(); if (t === 'opts') renderOpts(); if (t === 'board') loadBoard(); if (t === 'room') renderRoom();
 }
 function miniCountdown(ms) {
   const seconds = Math.max(0, Math.ceil(ms / 1000));
@@ -1331,22 +1382,8 @@ function openAccountModal(returnToName = false) {
   $('nameModal').hidden = true; $('gateModal').hidden = true; $('accountModal').hidden = false;
   $('accountErr').textContent = '';
   if (accountUser) $('accountUsername').value = accountUser.username;
-  updateAccountLoginMode();
   setTimeout(() => $('accountUsername').focus(), 50);
 }
-function updateAccountLoginMode() {
-  const isEnes = $('accountUsername').value.normalize('NFKC').trim().toLocaleLowerCase('fr-FR') === 'enes';
-  const password = $('accountPassword');
-  password.hidden = isEnes;
-  password.required = !isEnes;
-  if (isEnes) password.value = '';
-  $('accountRegister').hidden = isEnes;
-  $('accountLogin').textContent = isEnes ? 'Continuer avec Enes' : 'Se connecter';
-  $('accountHint').textContent = isEnes
-    ? 'Compte Enes sans mot de passe. Attention : toute personne qui saisit « Enes » peut accéder à cette progression.'
-    : 'Les autres comptes nécessitent un mot de passe. Le compte Enes fonctionne uniquement avec son pseudo.';
-}
-$('accountUsername').addEventListener('input', updateAccountLoginMode);
 async function restoreAccount() {
   try {
     const profile = await Promise.race([
@@ -1360,38 +1397,37 @@ async function restoreAccount() {
     ]);
     if (cloud.save) S = D.loadState(cloud.save);
     else if (!S.name) S.name = accountUser.username;
-    ensureQuests(); mark(); save(); updateAccountUI();
+    ensureQuests(); mark(); save(); updateAccountUI(); arcadeUi?.resetSeen();
     return true;
   } catch {
     accountUser = null; updateAccountUI();
     return false;
   }
 }
-async function authenticateAccount(mode) {
-  const username = $('accountUsername').value.trim(), password = $('accountPassword').value;
-  const isEnes = username.normalize('NFKC').toLocaleLowerCase('fr-FR') === 'enes';
-  if (!username || (!isEnes && !password)) { $('accountErr').textContent = isEnes ? 'Entre ton pseudo.' : 'Entre ton pseudo et ton mot de passe.'; return; }
-  if (isEnes && mode === 'register') { $('accountErr').textContent = 'Le compte Enes se connecte directement avec son pseudo.'; return; }
-  const login = $('accountLogin'), register = $('accountRegister');
-  login.disabled = register.disabled = true; $('accountErr').textContent = 'Connexion au compte…';
+/** Connexion par pseudo seul : un pseudo libre crée le compte, un pseudo connu ouvre sa sauvegarde cloud. */
+async function authenticateAccount() {
+  const username = $('accountUsername').value.trim();
+  if (!username) { $('accountErr').textContent = 'Entre ton pseudo.'; return; }
+  if (!/^[\p{L}\p{N}_-]{3,16}$/u.test(username)) { $('accountErr').textContent = 'Le pseudo doit contenir 3 à 16 lettres, chiffres, _ ou -.'; return; }
+  const login = $('accountLogin');
+  login.disabled = true; $('accountErr').textContent = 'Connexion au compte…';
   try {
-    const result = mode === 'register' ? await Account.register(username, password) : await Account.login(username, password);
+    const result = await Account.login(username);
     accountUser = result.user;
     const cloud = await Account.load();
     if (cloud.save) S = D.loadState(cloud.save);
     else if (!S.name) S.name = accountUser.username;
-    ensureQuests(); mark(); save(); updateAccountUI();
-    $('accountPassword').value = ''; $('accountModal').hidden = true;
+    ensureQuests(); mark(); save(); updateAccountUI(); arcadeUi?.resetSeen();
+    $('accountModal').hidden = true;
     if (player.g) { buildPlayer(); refreshAll(); renderUpgrades(); renderQuests(); renderColl(); renderPacks(); sendPlot(true); }
     if (accountReturnToName) showNameModal();
-    else toast('✅ Compte ' + accountUser.username + ' connecté · sauvegarde cloud active.');
+    else toast((result.created ? '✅ Compte ' + accountUser.username + ' créé' : '✅ Bon retour ' + accountUser.username) + ' · sauvegarde cloud active.');
   } catch (error) {
     $('accountErr').textContent = error.message || 'Connexion impossible.';
-  } finally { login.disabled = register.disabled = false; }
+  } finally { login.disabled = false; }
 }
-$('accountLogin').addEventListener('click', () => authenticateAccount('login'));
-$('accountRegister').addEventListener('click', () => authenticateAccount('register'));
-$('accountForm').addEventListener('submit', (e) => { e.preventDefault(); authenticateAccount('login'); });
+$('accountLogin').addEventListener('click', () => authenticateAccount());
+$('accountForm').addEventListener('submit', (e) => { e.preventDefault(); authenticateAccount(); });
 $('accountGuest').addEventListener('click', () => {
   $('accountModal').hidden = true;
   if (accountReturnToName) showNameModal();
@@ -1831,6 +1867,7 @@ function frame(now) {
 
   // le monde : place centrale, bases et joueurs des autres
   hubObj.update(dt, t, player.x, player.z);
+  arcadeUi.update(dt, t, player.x, player.z);
   updateUrssafEvent(dt, t);
   camera.updateMatrixWorld(); projM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(projM);
   const animR = Q.level === 'low' ? 30 : 55;
@@ -1858,11 +1895,12 @@ function frame(now) {
   miniGameUiTimer += dt;
   if (miniGameUiTimer > 0.75) { miniGameUiTimer = 0; if (tab === 'minigames' || miniGameState) renderMiniGame(); }
   if (hudT > 0.15) { hudT = 0; updateHud(); regPad.refresh(); }
-  if (refT > 0.4) { refT = 0; for (const L of localStations) L.pad.refresh(); for (const mc of machines) mc.pad.refresh(); rebPad.refresh(); refreshShop(); updateGift(); if (!$('drawer').hidden && tab === 'room') renderRoom(); }
+  if (refT > 0.4) { refT = 0; for (const L of localStations) L.pad.refresh(); for (const mc of machines) mc.pad.refresh(); rebPad.refresh(); refreshShop(); updateGift(); arcadeUi.updateDots(); arcadeUi.updateBoost(); if (!$('drawer').hidden && tab === 'room') renderRoom(); if (!$('drawer').hidden && tab === 'arcade') arcadeUi.refreshGames(); }
   if (ctxT > 0.12) {
     ctxT = 0; const L = nearestStation(), npc = hubObj?.nearestQuestNpc?.(player.x, player.z), nearbyPlayer = nearestPlayer(), c = $('ctx'), parts = [];
     if (npc) parts.push((touchUI ? '' : 'E · ') + 'Parler à ' + npc.name + ' 💬');
     else if (nearbyPlayer) parts.push((touchUI ? '' : 'E · ') + 'Proposer un échange à ' + nearbyPlayer.name + ' 🤝');
+    else if (arcadeUi.nearKiosk && !arcadeUi.catching) parts.push('🎪 ' + arcadeUi.nearKiosk.name + ' : avance sur le rond vert pour jouer');
     else if (L && Date.now() >= S.boostReadyAt) parts.push((touchUI ? '' : 'E · ') + 'Surcadence ×2 ⚡');
     if (L && L.petCd <= 0) parts.push((touchUI ? '' : 'F · ') + 'Câliner le Flocko 💖');
     const txt = parts.join('   ');
@@ -1911,6 +1949,7 @@ addEventListener('resize', resize);
   try { portrait = makePortrait(renderer, A); } catch (e) { console.warn('portrait', e); portrait = A.collage; }
   // Les effets de fabrication sont désormais portés par les lignes 3D et les caisses bonus.
   hubObj = buildHub(scene, A, portrait, { shadow: Q.level !== 'low' });
+  arcadeUi = createArcadeUi({ $, sfx, tone, toast, S: () => S, player, cam, shots: () => shots, ac, mark, save, addCash, refreshAll, renderColl, renderPacks, buildPlayer, sendPlot, questEvent, showReveal, confetti, setDrawer, blocked, busy, popAt, activeTrade: () => activeTrade }, scene);
   urssafNpc = new Perso(A, { scale: 1.1, tint: 0x52667d, shadow: Q.level !== 'low' });
   urssafNpc.group.visible = false; scene.add(urssafNpc.group);
   obby = createObby(scene);
@@ -1938,7 +1977,7 @@ addEventListener('resize', resize);
   }
   $('loading').classList.add('done'); setTimeout(() => $('loading').remove(), 600);
   last = performance.now(); requestAnimationFrame(frame); startCollectionShots();
-  if (location.search.includes('debug')) window.__t = { get S() { return S; }, D, player, cam, remotes, room, get lignes() { return localStations; }, pads, give(n) { addCash(n); refreshAll(); }, tp(x, z) { player.x = x; player.z = z; }, interact, openTab, setDrawer, buyUpgrade, buyPack, refreshAll, doRebirth, scene, camera, spawnBonusCrate, XF: () => XF, start, lobby, emote, Q, applyQuality };
+  if (location.search.includes('debug')) window.__t = { get S() { return S; }, D, player, cam, remotes, room, get lignes() { return localStations; }, get arcade() { return arcadeUi; }, showReveal, pads, give(n) { addCash(n); refreshAll(); }, tp(x, z) { player.x = x; player.z = z; }, interact, openTab, setDrawer, buyUpgrade, buyPack, refreshAll, doRebirth, scene, camera, spawnBonusCrate, XF: () => XF, start, lobby, emote, Q, applyQuality };
   } catch (e) {
     console.error('Erreur pendant le démarrage de Flocko Factory :', e);
     const loadingText = $('loading')?.querySelector('p');

@@ -36,6 +36,22 @@ test('cleanSave bounds player values and keeps a coherent collection', () => {
   assert.equal(clean.inv.length, 36);
 });
 
+test('cleanSave keeps the plaza mini-games, achievements and extra stats within bounds', () => {
+  const clean = cleanSave({
+    ...fixtureSave(), stations: [0, ...Array(7).fill(-2)],
+    stats: { produced: 4, pets: 2, opened: 3, golden: 1, fused: 5, sold: 7, games: 9, wheel: 2, hack: 1e30 },
+    mg: { wheelAt: 1e99, catchAt: 123, memAt: -5, bestCatch: 1e99, bestMem: 12, evil: 1 },
+    ach: ['open1', 'open1', 'rich1', 42, '<script>', 'x'.repeat(40)], autoSell: 1,
+  });
+  assert.equal(clean.stats.fused, 5); assert.equal(clean.stats.sold, 7); assert.equal(clean.stats.games, 9); assert.equal(clean.stats.wheel, 2);
+  assert.equal(clean.stats.hack, undefined);
+  assert.equal(clean.mg.catchAt, 123); assert.equal(clean.mg.memAt, 0); assert.equal(clean.mg.wheelAt, 4e12); assert.equal(clean.mg.bestCatch, 1e6); assert.equal(clean.mg.bestMem, 12);
+  assert.equal(clean.mg.evil, undefined);
+  assert.deepEqual(clean.ach, ['open1', 'rich1']);
+  assert.equal(clean.autoSell, true);
+  assert.equal(cleanSave({ ...fixtureSave() }).autoSell, false);
+});
+
 test('legacy mini-game tax data is not reinterpreted as factory profit tax', () => {
   const legacy = cleanSave({ ...fixtureSave(), taxRate: 28, taxGames: 2, taxPaid: 900 });
   assert.equal(legacy.taxRate, 0);
@@ -116,7 +132,7 @@ test('account, session and cloud save survive a service restart', async (t) => {
 });
 
 
-test('Enes can sign in with only the username and retrieve the same cloud progression on another device', async (t) => {
+test('any pseudo signs in without a password and retrieves the same cloud progression on another device', async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flocko-enes-account-'));
   const file = path.join(dir, 'accounts.json');
   const app = express();
@@ -130,7 +146,7 @@ test('Enes can sign in with only the username and retrieve the same cloud progre
     method: 'POST', headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ username: 'Enes' }),
   });
-  assert.equal(firstLogin.status, 200);
+  assert.equal(firstLogin.status, 201);
   const firstCookie = (firstLogin.headers.get('set-cookie') || '').split(';')[0];
   assert.match(firstCookie, /^flocko_account=/);
 
@@ -153,16 +169,21 @@ test('Enes can sign in with only the username and retrieve the same cloud progre
   assert.equal(payload.save.cash, 400);
   assert.equal(payload.save.parkourWins, 2);
 
-  const otherWithoutPassword = await fetch(base + '/account/login', {
-    method: 'POST', headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ username: 'AutreJoueur' }),
-  });
-  assert.equal(otherWithoutPassword.status, 401);
-
-  const reservedRegistration = await fetch(base + '/account/register', {
-    method: 'POST', headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ username: 'Enes', password: 'motdepasse-solide' }),
-  });
-  assert.equal(reservedRegistration.status, 409);
+  // Connexion par pseudo seul pour tous : un pseudo libre crée le compte, puis on le retrouve sans mot de passe.
+  const post = (url, body) => fetch(base + url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const created = await post('/account/login', { username: 'AutreJoueur' });
+  assert.equal(created.status, 201);
+  assert.equal((await created.json()).created, true);
+  const again = await post('/account/login', { username: 'autrejoueur' });
+  assert.equal(again.status, 200);
+  const againBody = await again.json();
+  assert.equal(againBody.created, false);
+  assert.equal(againBody.user.username, 'AutreJoueur');
+  assert.equal((await post('/account/login', { username: 'ab' })).status, 400);
+  assert.equal((await post('/account/login', { username: '<script>' })).status, 400);
+  assert.equal((await post('/account/login', {})).status, 400);
+  // /register reste un alias : même effet, mot de passe éventuel ignoré.
+  const alias = await post('/account/register', { username: 'Enes', password: 'ignore-moi' });
+  assert.equal(alias.status, 200);
   fs.rmSync(dir, { recursive: true, force: true });
 });
