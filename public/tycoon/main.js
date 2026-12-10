@@ -424,17 +424,33 @@ function resolveIn(p, r, cs, bs) {
 }
 const NO_C = [];
 function collide(r) {
-  // ta base
-  let [lx, lz] = toLocal(XF, player.x, player.z); const p = { x: lx, z: lz };
-  resolveIn(p, r, colliders, [...boxes, ...FENCE_BOXES]); [player.x, player.z] = toWorld(XF, p.x, p.z);
-  // clôtures des bases voisines
-  for (const rm of remotes.values()) {
-    if (!rm.rp) continue; const xf = rm.rp.xf; if (Math.hypot(player.x - xf.x, player.z - xf.z) > 24) continue;
-    const q = (([a, b]) => ({ x: a, z: b }))(toLocal(xf, player.x, player.z)); resolveIn(q, r, NO_C, FENCE_BOXES); [player.x, player.z] = toWorld(xf, q.x, q.z);
+  // Les arènes et le Sky Run sont isolés des clôtures de l'usine et de la statue centrale.
+  const playingArena = miniRun.active || parkourRun.active;
+  let d = Math.hypot(player.x, player.z);
+  if (!playingArena) {
+    // ta base
+    let [lx, lz] = toLocal(XF, player.x, player.z); const p = { x: lx, z: lz };
+    resolveIn(p, r, colliders, [...boxes, ...FENCE_BOXES]); [player.x, player.z] = toWorld(XF, p.x, p.z);
+    // clôtures des bases voisines
+    for (const rm of remotes.values()) {
+      if (!rm.rp) continue; const xf = rm.rp.xf; if (Math.hypot(player.x - xf.x, player.z - xf.z) > 24) continue;
+      const q = (([a, b]) => ({ x: a, z: b }))(toLocal(xf, player.x, player.z)); resolveIn(q, r, NO_C, FENCE_BOXES); [player.x, player.z] = toWorld(xf, q.x, q.z);
+    }
+    // statue centrale
+    d = Math.hypot(player.x, player.z);
+    if (d < 6.2) { player.x *= 6.2 / Math.max(d, 1e-3); player.z *= 6.2 / Math.max(d, 1e-3); }
   }
-  // statue centrale
-  const d = Math.hypot(player.x, player.z); if (d < 6.2) { player.x *= 6.2 / Math.max(d, 1e-3); player.z *= 6.2 / Math.max(d, 1e-3); }
-  const m = RING + 38; if (d > m) { player.x *= m / d; player.z *= m / d; }
+  // Limite globale conservée même dans les arènes.
+  d = Math.hypot(player.x, player.z);
+  const m = RING + 38;
+  if (d > m) { player.x *= m / d; player.z *= m / d; }
+}
+function constrainMiniArena() {
+  if (!miniRun.active || miniRun.mode === 'sky-run') return;
+  const halfWidth = miniRun.mode === 'red-light' ? 3.55 : miniRun.mode === 'meteor-dodge' ? 14.5 : 15.8;
+  const localZ = clamp((player.z - 66) / 0.56, 16.5, 52.8);
+  player.x = clamp(player.x, -halfWidth, halfWidth);
+  player.z = 66 + localZ * 0.56;
 }
 
 
@@ -752,6 +768,8 @@ const lobby = createLobby({
     if (parkourRun.active) exitParkour(false);
     if (d.mode === 'sky-run') {
       miniArena?.deactivate();
+      cam.yaw = -Math.PI / 2;
+      player.heading = cam.yaw;
       beginParkourRun(true);
     } else {
       parkourRun.active = false;
@@ -949,7 +967,7 @@ function renderPacks() {
     b.addEventListener('click', () => buyPack(pack, free)); li.appendChild(b); ul.appendChild(li);
   };
   mk(D.PACKS[0], true); for (const p of D.PACKS) mk(p, false);
-  $('packNote').textContent = `Une capsule gratuite toutes les 4 minutes. Les compagnons rares font fabriquer des colis beaucoup plus précieux. Capsules ouvertes : ${S.stats.opened}.`;
+  $('packNote').textContent = `Une capsule gratuite environ toutes les 1 min 45. Les compagnons rares font fabriquer des colis beaucoup plus précieux. Capsules ouvertes : ${S.stats.opened}.`;
 }
 let collectionShotsStarted = false;
 function startCollectionShots() {
@@ -1054,12 +1072,68 @@ function miniCountdown(ms) {
   const seconds = Math.max(0, Math.ceil(ms / 1000));
   return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
 }
+const MINI_HINTS = {
+  'sky-run': 'Saute de plateforme en plateforme jusqu’au trophée. Oriente-toi vers la droite.',
+  'crystal-rush': 'Récupère 5 cristaux bleus et roses avant les autres.',
+  'checkpoint-race': 'Traverse les 5 arches dans l’ordre, sans en oublier une.',
+  'red-light': 'Avance uniquement au feu vert. À rouge, arrête-toi complètement.',
+  'delivery-dash': 'Ramasse un colis lumineux puis rapporte-le au dépôt vert. Répète 3 fois.',
+  'coin-rush': 'Ramasse 6 pièces dorées. Tu peux choisir ton propre itinéraire.',
+  'treasure-hunt': 'Trouve et ouvre 5 coffres disséminés dans l’arène.',
+  'ring-sprint': 'Traverse les 6 anneaux roses dans l’ordre.',
+  'lava-escape': 'Saute au-dessus des bandes de lave et atteins le bunker vert.',
+  'meteor-dodge': 'Évite les impacts rouges et tiens jusqu’à l’ouverture de la zone sûre.',
+  'bomb-tag': 'Si tu portes la bombe, touche un autre joueur pour la lui transmettre.',
+  'factory-survival': 'Évite les presses rouges qui balaient les quatre couloirs.',
+  'king-of-hill': 'Reste dans le cercle bleu mobile pour marquer des points.'
+};
+function updateMiniHud() {
+  const hud = $('miniHud');
+  if (!hud) return;
+  const active = !!(miniGameState && miniRun.active);
+  hud.hidden = !active;
+  if (!active) return;
+
+  const now = Date.now(), mode = miniRun.mode || miniGameState.mode;
+  const startsIn = Math.max(0, miniGameState.startsAt - now);
+  const remaining = Math.max(0, miniGameState.endsAt - now);
+  const mine = miniGameProgress.find((p) => p.playerId === room.id);
+  $('miniHudTitle').textContent = '🎮 ' + (miniGameState.title || 'Défi Flocko');
+  $('miniHudTimer').textContent = startsIn > 0
+    ? 'DÉPART · ' + miniCountdown(startsIn)
+    : 'TEMPS · ' + miniCountdown(remaining);
+
+  let objective = MINI_HINTS[mode] || miniGameState.description || 'Termine le défi !';
+  if (mode === 'red-light' && startsIn <= 0) objective = miniGameState.phase === 'red'
+    ? '🛑 FEU ROUGE : ne bouge plus !' : '🟢 FEU VERT : fonce vers l’arrivée !';
+  if (mode === 'bomb-tag') objective = miniGameState.bombCarrierId === room.id
+    ? '💣 TU AS LA BOMBE : rapproche-toi vite d’un joueur !'
+    : '💣 Éloigne-toi du porteur de la bombe !';
+  if (mode === 'delivery-dash' && miniRun.carrying) objective = '📦 Colis récupéré : retourne au dépôt vert !';
+  if (miniRun.disqualified) objective = '⛔ Éliminé : observe la fin de la manche.';
+  $('miniHudObjective').textContent = objective;
+
+  const countModes = ['sky-run', 'crystal-rush', 'checkpoint-race', 'delivery-dash', 'coin-rush', 'treasure-hunt', 'ring-sprint'];
+  const totals = { 'sky-run': 11, 'crystal-rush': 5, 'checkpoint-race': 5, 'delivery-dash': 3, 'coin-rush': 6, 'treasure-hunt': 5, 'ring-sprint': 6 };
+  let ratio = 0;
+  if (countModes.includes(mode)) {
+    let value = Math.max(0, Number(mine?.value) || 0);
+    if (mode === 'delivery-dash' && miniRun.carrying) value += 0.5;
+    ratio = value / totals[mode];
+  } else {
+    const duration = Math.max(1, miniGameState.endsAt - miniGameState.startsAt);
+    ratio = 1 - remaining / duration;
+  }
+  $('miniHudFill').style.width = (Math.max(0, Math.min(1, ratio)) * 100).toFixed(1) + '%';
+  hud.classList.toggle('is-out', !!miniRun.disqualified);
+}
 function renderMiniGame() {
   const title = $('miniGameTitle'), info = $('miniGameInfo'), status = $('miniGameStatus');
   const join = $('miniGameJoin'), leave = $('miniGameLeave'), progress = $('miniGameProgress'), board = $('miniGameBoard'), taxStatus = $('taxStatus');
   if (!title || !info || !status || !join || !leave || !progress) return;
   if (taxStatus) taxStatus.textContent = S.taxRate > 0 ? `🧾 URSSAF : ${S.taxRate}% sur les colis produits · ${D.fmt(S.taxPaid || 0)} $ prélevés au total.` : `🧾 Usine exonérée pour le moment · ${D.fmt(S.taxPaid || 0)} $ prélevés au total.`;
   if (board) board.replaceChildren();
+  updateMiniHud();
   if (miniGameState && !miniRun.active && !miniRun.pending) {
     $('miniGameNotice').hidden = false;
     $('miniGameNoticeText').textContent = (miniGameState.startsAt > Date.now() ? '🎮 ' + miniGameState.title + ' commence bientôt !' : '🏁 Défi en cours : ' + miniGameState.title);
@@ -1603,6 +1677,7 @@ function frame(now) {
     player.x += vx * sp * dt; player.z += vz * sp * dt; const th = Math.atan2(vx, vz);
     let d = th - player.heading; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; player.heading += d * Math.min(1, dt * 14);
   }
+  constrainMiniArena();
   collide(0.45);
   updateParkour(dt, t, previousY, previousX, previousZ);
   if (!parkourRun.active && player.y <= 0) { player.y = 0; player.vy = 0; player.grounded = true; }
