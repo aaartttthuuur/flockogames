@@ -5,6 +5,7 @@ import { fetchBoard, submitScore, createLobby } from './net.js';
 import { makeLabel, setLabel, nameTag, emoteSprite, clamp, rnd } from './kit.js';
 import { PX, PZ, SX, SZ, RING, slotXf, toLocal, toWorld, FENCE_BOXES, plotShell, Station, machineVisual, setMachineLabel, registerVisual, rebirthVisual, REG, REB, RemotePlot } from './plot.js';
 import { buildHub, PLAZA_R } from './hub.js';
+import { buildArcade, ARENA_R } from './arcade.js';
 
 const $ = (id) => document.getElementById(id);
 const SAVE_KEY = 'flocko-packs-v2', Q_KEY = 'flocko-tycoon-q', ACCESS_KEY = 'flocko-packs-access';
@@ -91,7 +92,7 @@ function qualBtnText() { $('qualBtn').textContent = '⚙️ Qualité : ' + ({ au
 
 /* ============ le monde : place centrale, ta base, bases des autres ============ */
 let A, SD, portrait;
-let hubObj;
+let hubObj, arcade;
 const base = new THREE.Group(); scene.add(base);
 let XF = slotXf(0);
 const applyXf = () => { base.position.set(XF.x, 0, XF.z); base.rotation.y = XF.th; };
@@ -290,16 +291,20 @@ function collide(r) {
     if (!rm.rp) continue; const xf = rm.rp.xf; if (Math.hypot(player.x - xf.x, player.z - xf.z) > 24) continue;
     const q = (([a, b]) => ({ x: a, z: b }))(toLocal(xf, player.x, player.z)); resolveIn(q, r, NO_C, FENCE_BOXES); [player.x, player.z] = toWorld(xf, q.x, q.z);
   }
+  // stands de la place
+  { const q = { x: player.x, z: player.z }; resolveIn(q, r, arcade.colliders, []); player.x = q.x; player.z = q.z; }
   // statue centrale
   const d = Math.hypot(player.x, player.z); if (d < 6.2) { player.x *= 6.2 / Math.max(d, 1e-3); player.z *= 6.2 / Math.max(d, 1e-3); }
   const m = RING + 38; if (d > m) { player.x *= m / d; player.z *= m / d; }
 }
 
 /* ---------- interactions : E pousse un caca, F câline le perso ou une unité ---------- */
+const MODALS = ['nameModal', 'gateModal', 'reveal', 'wheelModal', 'memModal', 'resModal'];
+const blocked = () => MODALS.some((id) => !$(id).hidden);
 const localPos = () => toLocal(XF, player.x, player.z);
 function nearestStation() { const [lx, lz] = localPos(); let best = null, bd = 3; for (const L of localStations) { if (L.k >= S.slots || S.stations[L.k] < 0) continue; const d = Math.hypot(SX(L.k) + 0.5 - lx, SZ + 0.8 - lz); if (d < bd) { bd = d; best = L; } } return best; }
 function interact(kind) {
-  ac(); if (!$('nameModal').hidden || !$('gateModal').hidden || !$('reveal').hidden || !localStations) return;
+  ac(); if (blocked() || !localStations) return;
   if (kind === 'poop') {
     const L = nearestStation();
     if (L && L.state === 'wait') { dropPoop(L, true); return; }
@@ -385,9 +390,13 @@ function emote(i) { player.emo && player.g.remove(player.emo); player.emo = emot
 /* ============ interface ============ */
 const hc = {}; const setText = (id, v) => { if (hc[id] !== v) { hc[id] = v; $(id).textContent = v; } };
 function updateHud() {
-  setText('cash', D.fmt(S.cash)); setText('rate', D.fmt(D.incomePerSec(S)) + ' $/s');
+  updateBoost(); setText('cash', D.fmt(S.cash)); setText('rate', D.fmt(D.incomePerSec(S)) + ' $/s');
   const cap = D.registerCap(S), full = S.register >= cap && !S.up.magnet;
   const r = $('regTxt'); const txt = S.up.magnet ? '🧲 Aimant actif' : `Caisse ${D.fmt(S.register)}${full ? ' PLEINE' : ''}`; if (hc.reg !== txt) { hc.reg = txt; r.textContent = txt; r.className = full ? 'full' : ''; }
+}
+function updateBoost() {
+  const b = $('boostTxt'), on = D.boostActive(S), txt = on ? `⚡ Boost ×${S.boost.m} · ${fmtTime(D.boostLeft(S))}` : '';
+  if (hc.boost !== txt) { hc.boost = txt; b.textContent = txt; b.hidden = !on; }
 }
 function updateRoomBtn() {
   const b = $('roomTxt'); if (!room.online) { b.hidden = true; return; }
@@ -423,7 +432,8 @@ function renderQuests() {
     d.querySelector('i').style.width = Math.min(100, (q.p / q.target) * 100) + '%'; li.appendChild(d); ul.appendChild(li);
   }
 }
-function renderOpts() { $('nameInput').value = S.name; }
+function renderOpts() { $('nameInput').value = S.name; $('autoSellBtn').textContent = '💰 Vente auto des doublons : ' + (S.autoSell ? 'oui' : 'non'); }
+$('autoSellBtn').addEventListener('click', () => { S.autoSell = !S.autoSell; mark(); renderOpts(); });
 function renderRoom() {
   const ul = $('roomList'); if (!ul) return; ul.innerHTML = '';
   const ppl = [{ name: S.name || 'Moi', e: S.lifetime, r: S.rebirths, me: true }, ...[...remotes.values()].map((r) => ({ name: r.name, e: r.plot.e, r: r.plot.r }))].sort((a, b) => b.e - a.e);
@@ -458,6 +468,7 @@ function renderPacks() {
     b.querySelector('.pr').textContent = free ? (ready ? 'GRATUIT' : fmtTime(D.freePackIn(S))) : '$' + D.fmt(pack.cost);
     b.querySelector('.ds').textContent = pack.blurb + ' ' + oddsText(pack);
     b.addEventListener('click', () => buyPack(pack, free)); li.appendChild(b); ul.appendChild(li);
+    if (!free) { const row = document.createElement('li'); row.className = 'x5'; for (const n of [5, 10]) { const x = document.createElement('button'); x.type = 'button'; x.dataset.n = n; x.dataset.pk = pack.id; x.textContent = `×${n} · $${D.fmt(pack.cost * n)}`; x.disabled = S.cash < pack.cost * n; x.addEventListener('click', () => buyPack(pack, false, n)); row.appendChild(x); } ul.appendChild(row); }
   };
   mk(D.PACKS[0], true); for (const p of D.PACKS) mk(p, false);
   $('packNote').textContent = `Un pack gratuit toutes les 4 minutes. Ouvre des packs pour trouver des Flockos de toutes les couleurs : plus ils sont rares, plus ils rapportent. Packs ouverts : ${S.stats.opened}.`;
@@ -478,6 +489,7 @@ function renderColl() {
       const cnt = document.createElement('span'); cnt.className = 'ct'; cnt.textContent = '×' + S.inv[i] + (placed ? ' · 🚽' + placed : ''); c.appendChild(cnt);
       const row = document.createElement('div'); row.className = 'rw';
       const pb = document.createElement('button'); pb.type = 'button'; pb.textContent = 'Placer'; pb.disabled = S.inv[i] <= placed; pb.addEventListener('click', () => placeVariant(i)); row.appendChild(pb);
+      if (D.canFuse(S, i)) { const fb = document.createElement('button'); fb.type = 'button'; fb.className = 'fu'; fb.textContent = `⚗️ Fusion ×3 → ${D.RARITIES[v.rar + 1].name}`; fb.addEventListener('click', () => fuseVariant(i)); row.appendChild(fb); }
       if (sell > 0) { const sb = document.createElement('button'); sb.type = 'button'; sb.className = 'sl'; sb.textContent = `Vendre +$${D.fmt(sell * D.sellValue(i))}`; sb.title = `Vendre ${sell} doublon${sell > 1 ? 's' : ''}`; sb.addEventListener('click', () => sellVariant(i)); row.appendChild(sb); }
       c.appendChild(row);
     }
@@ -493,47 +505,275 @@ function sellVariant(i) {
   const n = D.sellable(S, i); if (n <= 0) return; const v = n * D.sellValue(i);
   S.inv[i] -= n; addCash(v); sfx.cash(); mark(); refreshAll(); renderColl(); toast(`💰 ${n} doublon${n > 1 ? 's' : ''} vendu${n > 1 ? 's' : ''} : +$${D.fmt(v)}`);
 }
+function fuseVariant(i) {
+  const r = D.fuse(S, i); if (!r) { sfx.nope(); return; }
+  r.placed = D.equip(S, r.v); mark(); showReveal('⚗️', [r], null); toast('⚗️ 3 doublons fusionnés !');
+  refreshAll(); renderColl(); sendPlot(true); renderAch();
+}
+$('fuseAll').addEventListener('click', () => {
+  if (blocked()) return; const res = D.fuseAll(S); if (!res.length) { sfx.nope(); toast('Rien à fusionner : il faut 3 doublons identiques (en plus de ceux qui sont placés).'); return; }
+  for (const r of res) r.placed = D.equip(S, r.v);
+  mark(); showReveal('⚗️', res, null); toast(`⚗️ ${res.length} fusion${res.length > 1 ? 's' : ''} !`); refreshAll(); renderColl(); sendPlot(true); renderAch();
+});
+$('sellAll').addEventListener('click', () => {
+  const g = D.sellAll(S); if (g <= 0) { sfx.nope(); toast('Aucun doublon à vendre.'); return; }
+  addCash(g); sfx.cash(); mark(); refreshAll(); renderColl(); toast(`💰 Doublons vendus : +$${D.fmt(g)}`);
+});
 $('autoEquip').addEventListener('click', () => { D.autoEquip(S); sfx.buy(); mark(); refreshAll(); renderColl(); sendPlot(true); toast('🚽 Tes meilleurs Flockos sont en place !'); });
 
 let revT = 0, revLast = null;
-function buyPack(pack, free) {
-  ac(); if (!$('nameModal').hidden || !$('gateModal').hidden || !$('reveal').hidden) return;
+/** Ouvre n packs payants (n limité par l'argent) ou un pack gratuit. */
+function buyPack(pack, free, n = 1) {
+  ac(); if (blocked()) return;
   if (free && !D.freePackReady(S)) { sfx.nope(); return; }
-  const res = D.openPack(S, pack, { free }); if (!res) { sfx.nope(); toast(`Pas assez d’argent pour le ${pack.name}.`); return; }
+  const list = free ? [D.openPack(S, pack, { free: true })].filter(Boolean) : D.openPacks(S, pack, n);
+  if (!list || !list.length) { sfx.nope(); toast(`Pas assez d’argent pour le ${pack.name}.`); return; }
   if (free) S.freeAt = Date.now() + D.FREE_EVERY;
-  const placed = D.equip(S, res.v); mark(); questEvent('open', 1);
-  revLast = { pack, free: false };
-  showReveal(pack, res, placed); refreshAll(); renderColl(); renderPacks(); sendPlot(true);
+  for (const r of list) r.placed = D.equip(S, r.v);
+  let sold = 0; if (S.autoSell) { sold = D.sellAll(S); if (sold) addCash(sold); }
+  mark(); questEvent('open', list.length);
+  showReveal(pack.icon, list, free ? null : { pack, n: list.length }, sold);
+  refreshAll(); renderColl(); renderPacks(); sendPlot(true);
 }
-function showReveal(pack, res, placed) {
-  const v = D.VARIANTS[res.v], R = D.RARITIES[v.rar], el = $('reveal'), card = $('revCard'), pk = $('revPack');
-  el.hidden = false; card.hidden = true; pk.hidden = false; pk.textContent = pack.icon; pk.className = 'shake'; el.style.setProperty('--rc', R.color); el.dataset.rar = String(v.rar);
+function confetti(n) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const cols = ['#ffd54a', '#ff4f86', '#4aa8ff', '#41d36b', '#b86bff', '#fff'];
+  for (let i = 0; i < n; i++) {
+    const c = document.createElement('i'); c.className = 'confetti'; c.style.left = Math.random() * 100 + 'vw'; c.style.background = cols[i % cols.length];
+    c.style.setProperty('--dx', (Math.random() * 240 - 120) + 'px'); c.style.setProperty('--rot', (Math.random() * 900 - 450) + 'deg'); c.style.animationDuration = 1.8 + Math.random() * 1.8 + 's'; c.style.animationDelay = Math.random() * 0.4 + 's';
+    document.body.appendChild(c); setTimeout(() => c.remove(), 4200);
+  }
+}
+/** Révélation : on montre le meilleur Flocko tiré, et la liste des autres s'il y en a plusieurs. */
+function showReveal(icon, results, again, sold = 0) {
+  const best = D.bestOf(results), v = D.VARIANTS[best.v], R = D.RARITIES[v.rar], el = $('reveal'), card = $('revCard'), pk = $('revPack');
+  el.hidden = false; card.hidden = true; pk.hidden = false; pk.textContent = results.length > 1 ? icon + '✨' : icon; pk.className = 'shake'; el.style.setProperty('--rc', R.color); el.dataset.rar = String(v.rar);
   $('revBg').className = 'bg r' + v.rar;
   const fast = matchMedia('(prefers-reduced-motion: reduce)').matches, delay = fast ? 200 : v.rar >= 3 ? 1700 : 1100;
   for (let i = 0; i < 6; i++) { noise({ t: 0.05, v: 0.12, fc: 600 + i * 150, q: 2, delay: i * 0.17 }); tone({ f: 200 + i * 70, t: 0.08, type: 'square', v: 0.03, delay: i * 0.17 }); }
   const show = () => {
     clearTimeout(revT); pk.hidden = true; card.hidden = false;
-    $('revImg').src = shots[res.v] || ''; $('revImg').hidden = !shots[res.v]; $('revIco').textContent = shots[res.v] ? '' : v.icon;
+    $('revImg').src = shots[best.v] || ''; $('revImg').hidden = !shots[best.v]; $('revIco').textContent = shots[best.v] ? '' : v.icon;
     const rn = $('revRar'); rn.textContent = R.name.toUpperCase(); rn.style.color = R.color;
     $('revName').textContent = v.name; $('revMult').textContent = `×${D.fmt(v.mult)} de gains par caca`;
-    $('revNew').hidden = !res.isNew;
-    $('revPlaced').textContent = placed >= 0 ? `🚽 Placé sur la toilette n°${placed + 1}` : (D.placedCount(S, res.v) < S.inv[res.v] ? 'Toutes tes toilettes ont de meilleurs Flockos : vends-le ou garde-le.' : '');
-    $('revAgain').hidden = false; $('revAgain').disabled = S.cash < pack.cost; $('revAgain').textContent = `Encore · $${D.fmt(pack.cost)}`;
+    $('revNew').hidden = !best.isNew;
+    const nNew = results.filter((r) => r.isNew).length;
+    $('revPlaced').textContent = results.length > 1 ? `${results.length} Flockos obtenus${nNew ? ' dont ' + nNew + ' nouveau' + (nNew > 1 ? 'x' : '') : ''}${sold ? ' · doublons vendus +$' + D.fmt(sold) : ''}`
+      : best.placed >= 0 ? `🚽 Placé sur la toilette n°${best.placed + 1}` : sold ? `Doublon vendu automatiquement : +$${D.fmt(sold)}` : (D.placedCount(S, best.v) < S.inv[best.v] ? 'Toutes tes toilettes ont de meilleurs Flockos : vends-le, fusionne-le ou garde-le.' : '');
+    const rl = $('revList'); rl.innerHTML = '';
+    if (results.length > 1) for (const r of results) { if (r === best) continue; const sp = document.createElement('span'), vv = D.VARIANTS[r.v]; sp.style.setProperty('--rc', D.RARITIES[vv.rar].color); sp.title = vv.name; if (shots[r.v]) { const im = document.createElement('img'); im.src = shots[r.v]; im.alt = vv.name; sp.appendChild(im); } else sp.textContent = vv.icon; rl.appendChild(sp); }
+    rl.hidden = results.length < 2 || !rl.children.length;
+    const ag = $('revAgain'); ag.hidden = !again; if (again) { ag.disabled = S.cash < again.pack.cost; ag.textContent = `Encore${again.n > 1 ? ' ×' + again.n : ''} · $${D.fmt(again.pack.cost * again.n)}`; }
     $('revCard').dataset.rar = String(v.rar);
-    revLast = { pack, v: res.v };
+    revLast = { again }; revT = 0;
     if (v.rar >= 3) sfx.fanfare(); else if (v.rar >= 1) sfx.buy(); else sfx.coin();
+    if (v.rar >= 3) confetti(v.rar >= 4 ? 90 : 45);
+    if (v.rar >= 4 && !fast) { el.classList.remove('shake-screen'); void el.offsetWidth; el.classList.add('shake-screen'); }
     if (v.rar >= 4) toast(`🎉 ${R.name.toUpperCase()} : ${v.name} !`);
   };
-  clearTimeout(revT); revT = setTimeout(show, delay); revLast = { pack, show };
+  clearTimeout(revT); revT = setTimeout(show, delay); revLast = { show, again };
 }
-$('revPack').addEventListener('click', () => { if (revLast?.show) revLast.show(); });
+$('revPack').addEventListener('click', () => { if (revLast?.show && revT) revLast.show(); });
 $('revOk').addEventListener('click', () => { $('reveal').hidden = true; refreshAll(); });
-$('revAgain').addEventListener('click', () => { const p = revLast?.pack; $('reveal').hidden = true; if (p) buyPack(p, false); });
+$('revAgain').addEventListener('click', () => { const a = revLast?.again; $('reveal').hidden = true; if (a) buyPack(a.pack, false, a.n); });
+
+/* ============ récompenses, mini-jeux, série quotidienne, succès ============ */
+/** Donne une récompense (argent, packs offerts, boost) et renvoie les Flockos tirés. La révélation est montrée par l'appelant. */
+function giveReward(rw) {
+  const out = [];
+  if (rw.cash) addCash(rw.cash);
+  for (const id of rw.packs) { const pack = D.PACKS.find((p) => p.id === id), r = D.openPack(S, pack, { free: true }); r.placed = D.equip(S, r.v); out.push(r); }
+  if (rw.boost) D.addBoost(S, rw.boost.m, rw.boost.ms);
+  if (out.length) questEvent('open', out.length);
+  mark(); refreshAll(); renderColl(); renderPacks(); sendPlot(true); return out;
+}
+const rewardPacksReveal = (out) => { if (out.length) showReveal('🎁', out, null); };
+const cdText = (ms) => fmtTime(ms);
+const mgStatus = () => ({
+  wheel: { ready: D.wheelReady(S), text: cdText(D.wheelIn(S)) },
+  catch: { ready: D.catchReady(S), text: cdText(Math.max(0, S.mg.catchAt - Date.now())) },
+  memory: { ready: D.memReady(S), text: cdText(Math.max(0, S.mg.memAt - Date.now())) },
+});
+function showResult({ stars, title, text, reward }, then) {
+  const n = Math.max(0, stars | 0);
+  $('resStars').textContent = '⭐'.repeat(n) + '☆'.repeat(3 - n); $('resTitle').textContent = title; $('resText').textContent = text; $('resReward').textContent = reward ? '🎁 ' + D.rewardText(reward) : '';
+  $('resModal').hidden = false; resThen = then || null; if (n >= 2) { sfx.fanfare(); confetti(n === 3 ? 70 : 30); } else sfx.buy();
+}
+let resThen = null;
+$('resOk').addEventListener('click', () => { $('resModal').hidden = true; const f = resThen; resThen = null; if (f) f(); });
+
+function openGame(id) {
+  if (blocked() || arcade.game.active) return;
+  const st = mgStatus()[id];
+  if (!st.ready) { sfx.nope(); toast(`⏳ Ce jeu est de nouveau dispo dans ${st.text}`); return; }
+  setDrawer(false);
+  if (id === 'wheel') openWheel(); else if (id === 'memory') openMemory(); else startCatch();
+}
+
+/* ---- roue de la chance ---- */
+let wheelRot = 0, wheelBusy = false, wheelDrawn = false, wheelTxt = '';
+function drawWheel() {
+  if (wheelDrawn) return; wheelDrawn = true;
+  const cv = $('wheelCv'), g = cv.getContext('2d'), n = D.WHEEL.length, cx = 280, r = 270;
+  D.WHEEL.forEach((w, i) => {
+    const a0 = -Math.PI / 2 + (i / n) * Math.PI * 2, a1 = a0 + (Math.PI * 2) / n;
+    g.fillStyle = w.color; g.beginPath(); g.moveTo(cx, cx); g.arc(cx, cx, r, a0, a1); g.closePath(); g.fill();
+    g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = 5; g.stroke();
+    g.save(); g.translate(cx, cx); g.rotate((a0 + a1) / 2); g.textAlign = 'right'; g.fillStyle = '#fff'; g.shadowColor = 'rgba(0,0,0,.5)'; g.shadowBlur = 5;
+    g.font = '800 28px Outfit, system-ui, sans-serif'; g.fillText(w.name, r - 88, 9, 128); g.font = '44px system-ui, sans-serif'; g.fillText(w.ico, r - 30, 16); g.restore();
+  });
+  g.fillStyle = '#2b1a10'; g.beginPath(); g.arc(cx, cx, 34, 0, 7); g.fill(); g.strokeStyle = '#ffd54a'; g.lineWidth = 8; g.stroke();
+}
+function wheelUi() {
+  const ready = D.wheelReady(S); $('wheelSpin').disabled = wheelBusy || !ready;
+  if (!wheelBusy) $('wheelMsg').textContent = wheelTxt || (ready ? 'La roue est prête : tente ta chance !' : `Prochaine rotation dans ${cdText(D.wheelIn(S))}.`);
+  $('wheelSpin').textContent = ready ? 'Tourner !' : '⏳ ' + cdText(D.wheelIn(S));
+}
+function openWheel() { wheelTxt = ''; drawWheel(); $('wheelModal').hidden = false; wheelUi(); }
+$('wheelClose').addEventListener('click', () => { $('wheelModal').hidden = true; });
+$('wheelSpin').addEventListener('click', () => {
+  ac(); if (wheelBusy || !D.wheelReady(S)) { sfx.nope(); return; }
+  const res = D.spinWheel(S), n = D.WHEEL.length, fast = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  S.mg.wheelAt = Date.now() + D.WHEEL_EVERY; S.stats.wheel++; S.stats.games++;
+  const off = (Math.random() - 0.5) * (360 / n) * 0.7, center = (res.idx + 0.5) * (360 / n);
+  wheelRot = Math.floor(wheelRot / 360) * 360 + 360 * 5 + (((360 - center + off) % 360) + 360) % 360;
+  wheelBusy = true; wheelTxt = ''; $('wheelSpin').disabled = true; $('wheelMsg').textContent = '…'; $('wheelCv').style.transform = `rotate(${wheelRot}deg)`;
+  const out = giveReward(res.reward); save();                     // récompense créditée tout de suite : fermer la page ne fait rien perdre
+  for (let i = 0; i < 18; i++) tone({ f: 500 + (i % 3) * 120, t: 0.04, type: 'square', v: 0.04, delay: i * 0.22 * (1 + i / 18) });
+  setTimeout(() => {
+    wheelBusy = false; const txt = `${res.seg.ico} ${res.seg.name} : ${D.rewardText(res.reward)}`; wheelTxt = txt; wheelUi();
+    if (res.seg.id === 'jackpot' || res.seg.id === 'boost3' || res.seg.id === 'or') { sfx.fanfare(); confetti(res.seg.id === 'jackpot' ? 100 : 40); } else sfx.cash();
+    toast('🎡 ' + txt);
+    if (out.length) { $('wheelModal').hidden = true; rewardPacksReveal(out); }
+  }, fast ? 300 : 4600);
+});
+
+/* ---- memory Flocko ---- */
+const mem = { active: false, cards: [], open: [], lock: false, found: 0, t0: 0, timer: 0 };
+function memReset() { clearInterval(mem.timer); mem.active = false; mem.open = []; mem.lock = false; mem.found = 0; $('memGrid').innerHTML = ''; $('memBar').style.transform = 'scaleX(1)'; }
+function openMemory() {
+  memReset(); $('memModal').hidden = false; $('memStart').hidden = false; $('memStart').textContent = 'Commencer';
+  $('memInfo').textContent = `Retrouve les ${D.MEM_PAIRS} paires en ${D.MEM_TIME} secondes : plus tu es rapide, meilleure est la récompense.`;
+  const g = $('memGrid'); for (let i = 0; i < D.MEM_PAIRS * 2; i++) { const b = document.createElement('button'); b.type = 'button'; b.textContent = '?'; b.disabled = true; g.appendChild(b); }
+}
+$('memClose').addEventListener('click', () => { memReset(); $('memModal').hidden = true; });
+$('memStart').addEventListener('click', () => {
+  ac(); if (!D.memReady(S)) { sfx.nope(); return; }
+  memReset(); $('memStart').hidden = true;
+  const pool = D.VARIANTS.map((_, i) => i).sort(() => Math.random() - 0.5).slice(0, D.MEM_PAIRS);
+  mem.cards = [...pool, ...pool].sort(() => Math.random() - 0.5); mem.active = true; mem.t0 = performance.now();
+  const g = $('memGrid'); g.innerHTML = '';
+  mem.cards.forEach((v, i) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = '?'; b.setAttribute('aria-label', 'Carte ' + (i + 1)); b.addEventListener('click', () => memFlip(i, b)); g.appendChild(b); });
+  mem.timer = setInterval(memTick, 120); memTick(); sfx.pop();
+});
+const memLeft = () => Math.max(0, D.MEM_TIME - (performance.now() - mem.t0) / 1000);
+function memTick() {
+  const left = memLeft(); $('memBar').style.transform = `scaleX(${left / D.MEM_TIME})`;
+  $('memInfo').textContent = `${mem.found}/${D.MEM_PAIRS} paires · ${Math.ceil(left)} s`;
+  if (left <= 0) memEnd(false);
+}
+function memFace(b, v, cls) {
+  b.className = cls; b.textContent = ''; if (shots[v]) { const im = document.createElement('img'); im.src = shots[v]; im.alt = D.VARIANTS[v].name; b.appendChild(im); } else b.textContent = D.VARIANTS[v].icon;
+}
+function memFlip(i, b) {
+  if (!mem.active || mem.lock || mem.open.some((o) => o.i === i) || b.classList.contains('ok')) return;
+  memFace(b, mem.cards[i], 'up'); sfx.pop(); mem.open.push({ i, b });
+  if (mem.open.length < 2) return;
+  const [x, y] = mem.open; mem.open = [];
+  if (mem.cards[x.i] === mem.cards[y.i]) { mem.found++; x.b.className = y.b.className = 'ok'; sfx.coin(); if (mem.found >= D.MEM_PAIRS) memEnd(true); return; }
+  mem.lock = true; setTimeout(() => { for (const o of [x, y]) { o.b.className = ''; o.b.textContent = '?'; } mem.lock = false; sfx.nope(); }, 650);
+}
+function memEnd(win) {
+  if (!mem.active) return; const left = win ? Math.ceil(memLeft()) : 0, found = mem.found; memReset();
+  $('memModal').hidden = true;
+  S.mg.memAt = Date.now() + D.MEM_EVERY; S.stats.games++; if (win) S.mg.bestMem = Math.max(S.mg.bestMem, left);
+  const r = D.memReward(S, left, found), out = giveReward(r.reward); save();
+  showResult({ stars: r.stars, title: win ? 'Bien joué !' : 'Temps écoulé !', text: win ? `Toutes les paires en ${D.MEM_TIME - left} s.` : `${found}/${D.MEM_PAIRS} paires trouvées.`, reward: r.reward }, () => rewardPacksReveal(out));
+}
+
+/* ---- attrape-cacas : arène 3D sur la place ---- */
+const catchUi = { score: -1, time: -1 }; let camBefore = null;
+function startCatch() {
+  if (arcade.game.active) return;
+  const k = arcade.kiosks.find((x) => x.id === 'catch'); [player.x, player.z] = [k.padX, k.padZ]; cam.tx = player.x; cam.tz = player.z;
+  camBefore = { pitch: cam.pitch, dist: cam.dist }; cam.pitch = 1.0; cam.dist = 16; cam.yaw = Math.atan2(-k.x, -k.z);
+  arcade.startCatch(D.CATCH_TIME); $('mgHud').hidden = false; catchUi.score = catchUi.time = -1; toast('🎯 Attrape les cacas ! Évite les verts 🤢 · dorés = +5');
+}
+function catchHud() {
+  const g = arcade.game, t = Math.max(0, Math.ceil(g.time)); if (g.score === catchUi.score && t === catchUi.time) return; catchUi.score = g.score; catchUi.time = t;
+  $('catchInfo').textContent = `🎯 ${g.score} pt${g.score > 1 ? 's' : ''} · ⏱ ${t} s`;
+}
+function endCatch(quit) {
+  const score = arcade.game.score; arcade.stopCatch(); $('mgHud').hidden = true; if (camBefore) { cam.pitch = camBefore.pitch; cam.dist = camBefore.dist; camBefore = null; } if (quit) return;
+  S.mg.catchAt = Date.now() + D.CATCH_EVERY; S.stats.games++; S.mg.bestCatch = Math.max(S.mg.bestCatch, score);
+  const r = D.catchReward(S, score), out = giveReward(r.reward); save();
+  showResult({ stars: r.stars, title: r.stars ? 'Beau filet !' : 'Pas mal…', text: `${score} point${score > 1 ? 's' : ''} · record ${S.mg.bestCatch}.`, reward: r.reward }, () => rewardPacksReveal(out));
+}
+$('catchQuit').addEventListener('click', () => endCatch(true));
+function stepCatch(dt) {
+  const g = arcade.game; if (!g.active) return;
+  const c = arcade.arenaCenter(), dx = player.x - c.x, dz = player.z - c.z, d = Math.hypot(dx, dz), m = ARENA_R - 0.5;
+  if (d > m) { player.x = c.x + (dx / d) * m; player.z = c.z + (dz / d) * m; }
+  for (const e of arcade.updateCatch(dt, player.x, player.z)) {
+    popAt(new THREE.Vector3(e.x, 1.8, e.z), e.pts > 0 ? '+' + e.pts + (e.kind === 'gold' ? ' ✨' : '') : '🤢 ' + e.pts, e.kind === 'gold' ? 'big' : e.pts > 0 ? 'coin' : 'bad');
+    if (e.kind === 'gold') sfx.fanfare(); else if (e.pts > 0) sfx.coin(); else sfx.nope();
+  }
+  catchHud(); if (g.time <= 0) endCatch(false);
+}
+
+/* ---- onglets Jeux et Succès ---- */
+function renderGames() {
+  const ul = $('gameList'); if (!ul) return; ul.innerHTML = '';
+  const mk = (id, ico, name, onClick) => {
+    const li = document.createElement('li'); li.className = 'gm'; const b = document.createElement('button'); b.type = 'button'; b.dataset.id = id;
+    b.innerHTML = '<span class="ico"></span><span class="nm"></span><span class="pr"></span><span class="ds"></span>'; b.querySelector('.ico').textContent = ico; b.querySelector('.nm').textContent = name; b.addEventListener('click', onClick); li.appendChild(b); ul.appendChild(li);
+  };
+  mk('daily', '📅', 'Récompense quotidienne', claimDailyUi);
+  mk('wheel', '🎡', 'Roue de la chance', () => openGame('wheel'));
+  mk('catch', '🎯', 'Attrape-cacas', () => openGame('catch'));
+  mk('memory', '🃏', 'Memory Flocko', () => openGame('memory'));
+  refreshGames();
+}
+function refreshGames() {
+  const q = (id) => document.querySelector(`#gameList button[data-id="${id}"]`); if (!q('daily')) return; const st = mgStatus();
+  const set = (id, pr, ds, dis) => { const b = q(id); b.querySelector('.pr').textContent = pr; b.querySelector('.ds').textContent = ds; b.disabled = dis; };
+  const dr = D.dailyReady(S), n = D.dailyNext(S), rw = D.makeReward(S, D.DAILY[(n - 1) % D.DAILY.length]);
+  set('daily', dr ? 'RÉCUPÉRER' : 'Demain', `Jour ${((n - 1) % 7) + 1}/7 · ${dr ? D.rewardText(rw) : 'reviens demain pour continuer ta série (' + S.streak.n + ' j)'}`, !dr);
+  set('wheel', st.wheel.ready ? 'TOURNER' : st.wheel.text, 'Gagne de l’argent, des packs ou un boost. Une rotation toutes les 5 min.', false);
+  set('catch', st.catch.ready ? 'JOUER' : st.catch.text, `30 s d’arène 3D : attrape les cacas, esquive les verts. Record : ${S.mg.bestCatch} pts.`, false);
+  set('memory', st.memory.ready ? 'JOUER' : st.memory.text, `Retrouve ${D.MEM_PAIRS} paires en ${D.MEM_TIME} s. Meilleur temps restant : ${S.mg.bestMem} s.`, false);
+}
+function claimDailyUi() {
+  const r = D.claimDaily(S); if (!r) { sfx.nope(); return; }
+  const out = giveReward(r.reward); save(); sfx.fanfare(); toast(`📅 Jour ${((r.n - 1) % 7) + 1} : ${D.rewardText(r.reward)}`); refreshGames(); renderAch();
+  rewardPacksReveal(out);
+}
+const achSeen = new Set();
+function renderAch() {
+  const ul = $('achList'); if (!ul) return; ul.innerHTML = '';
+  const claimed = D.ACHIEVEMENTS.filter((a) => D.achClaimed(S, a)).length;
+  $('achInfo').textContent = `Succès ${claimed}/${D.ACHIEVEMENTS.length}`;
+  const order = [...D.ACHIEVEMENTS].sort((a, b) => (D.achClaimed(S, a) - D.achClaimed(S, b)) || (D.achDone(S, b) - D.achDone(S, a)) || (D.achProgress(S, b) / b.goal - D.achProgress(S, a) / a.goal));
+  for (const a of order) {
+    const done = D.achDone(S, a), got = D.achClaimed(S, a), li = document.createElement('li'), b = document.createElement('button'); li.className = 'ac' + (got ? ' got' : done ? ' done' : ''); b.type = 'button'; b.disabled = !done || got;
+    b.innerHTML = '<span class="ico"></span><span class="nm"></span><span class="pr"></span><span class="ds"></span><div class="bar"><i></i></div>';
+    b.querySelector('.ico').textContent = a.ico; b.querySelector('.nm').textContent = a.name; b.querySelector('.pr').textContent = got ? '✓' : done ? 'RÉCUPÉRER' : `${D.fmt(D.achProgress(S, a))}/${D.fmt(a.goal)}`;
+    b.querySelector('.ds').textContent = a.desc + ' · ' + D.rewardText(D.makeReward(S, a.rw)); b.querySelector('i').style.width = (D.achProgress(S, a) / a.goal) * 100 + '%';
+    b.addEventListener('click', () => { const rw = D.claimAch(S, a.id); if (!rw) return; const out = giveReward(rw); save(); sfx.fanfare(); toast(`🏅 ${a.name} : ${D.rewardText(rw)}`); renderAch(); rewardPacksReveal(out); });
+    li.appendChild(b); ul.appendChild(li);
+  }
+}
+/** pastilles sur les onglets + notification quand un succès se débloque */
+function updateDots() {
+  const cl = D.achClaimable(S); for (const a of cl) if (!achSeen.has(a.id)) { achSeen.add(a.id); if (achSeen.size > 0 && ready0) toast(`🏅 Succès débloqué : ${a.name}`); }
+  $('achDot').hidden = !cl.length; $('gamesDot').hidden = !(D.dailyReady(S) || D.wheelReady(S));
+}
+let ready0 = false;
 
 function openTab(t) {
   tab = t; for (const b of document.querySelectorAll('.tabs [role=tab]')) b.setAttribute('aria-selected', String(b.dataset.tab === t));
   for (const s of document.querySelectorAll('.drawer section')) s.hidden = s.dataset.pane !== t;
-  if (t === 'packs') renderPacks(); if (t === 'coll') renderColl(); if (t === 'up') renderUpgrades(); if (t === 'quests') renderQuests(); if (t === 'opts') renderOpts(); if (t === 'board') loadBoard(); if (t === 'room') renderRoom();
+  if (t === 'games') renderGames(); if (t === 'ach') renderAch(); if (t === 'packs') renderPacks(); if (t === 'coll') renderColl(); if (t === 'up') renderUpgrades(); if (t === 'quests') renderQuests(); if (t === 'opts') renderOpts(); if (t === 'board') loadBoard(); if (t === 'room') renderRoom();
 }
 function setDrawer(open) { $('drawer').hidden = !open; $('menuBtn').setAttribute('aria-expanded', String(open)); if (open) openTab(tab); }
 $('menuBtn').addEventListener('click', () => setDrawer($('drawer').hidden));
@@ -625,8 +865,13 @@ function refreshAll() {
   regPad.refresh(); rebPad.refresh(); updateHud(); refreshShop(); updateGift();
 }
 function refreshShop() {
-  if (!$('drawer').hidden && tab === 'packs') [...document.querySelectorAll('#packList button')].forEach((b, i) => { const free = i === 0, pack = free ? D.PACKS[0] : D.PACKS[i - 1], ready = free ? D.freePackReady(S) : S.cash >= pack.cost; b.disabled = !ready; if (free) b.querySelector('.pr').textContent = ready ? 'GRATUIT' : fmtTime(D.freePackIn(S)); });
-  if (!$('drawer').hidden && tab === 'up') for (const [i, b] of [...document.querySelectorAll('#upList button')].entries()) { const u = D.UPGRADES[i], lvl = S.up[u.id]; b.disabled = lvl >= u.max || S.cash < D.upgradeCost(u, lvl); } }
+  if (!$('drawer').hidden && tab === 'packs') {
+    const fb = document.querySelector('#packList li:first-child button'); if (fb) { const ready = D.freePackReady(S); fb.disabled = !ready; fb.querySelector('.pr').textContent = ready ? 'GRATUIT' : fmtTime(D.freePackIn(S)); }
+    for (const p of D.PACKS) { const b = [...document.querySelectorAll('#packList li:not(.x5) button')].find((x) => x.querySelector('.nm')?.textContent === p.name); if (b) b.disabled = S.cash < p.cost; }
+    for (const x of document.querySelectorAll('#packList li.x5 button')) x.disabled = S.cash < D.PACKS.find((p) => p.id === x.dataset.pk).cost * +x.dataset.n;
+  }
+  if (!$('drawer').hidden && tab === 'up') for (const [i, b] of [...document.querySelectorAll('#upList button')].entries()) { const u = D.UPGRADES[i], lvl = S.up[u.id]; b.disabled = lvl >= u.max || S.cash < D.upgradeCost(u, lvl); }
+}
 
 /* ============ caca doré ============ */
 let goldPoop = null, goldT = rnd(40, 70);
@@ -636,6 +881,7 @@ function spawnGolden() {
 }
 
 /* ============ boucle ============ */
+let mgSt = { wheel: { ready: false, text: '' }, catch: { ready: false, text: '' }, memory: { ready: false, text: '' } };
 let hudT = 0, refT = 0, ctxT = 0, posT = 0, plotT = 0, lastPosSent = '';
 let last = performance.now(), fpsAcc = 0, fpsN = 0, fpsLow = 0, warm = 0;
 const frustum = new THREE.Frustum(), projM = new THREE.Matrix4(), sph = new THREE.Sphere(new THREE.Vector3(), 26);
@@ -688,6 +934,8 @@ function frame(now) {
 
   // le monde : place centrale, bases et joueurs des autres
   hubObj.update(dt, t, player.x, player.z);
+  stepCatch(dt); arcade.update(dt, t, player.x, player.z, mgSt);
+  for (const k of arcade.kiosks) { const inside = k.dist < 2.3; if (inside && !k.inside && !arcade.game.active && !blocked()) openGame(k.id); k.inside = inside; }
   camera.updateMatrixWorld(); projM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(projM);
   const animR = Q.level === 'low' ? 30 : 55;
   for (const r of remotes.values()) {
@@ -712,9 +960,9 @@ function frame(now) {
   // interface
   hudT += dt; refT += dt; ctxT += dt;
   if (hudT > 0.15) { hudT = 0; updateHud(); regPad.refresh(); }
-  if (refT > 0.4) { refT = 0; for (const L of localStations) L.pad.refresh(); for (const mc of machines) mc.pad.refresh(); rebPad.refresh(); refreshShop(); updateGift(); if (!$('drawer').hidden && tab === 'room') renderRoom(); }
+  if (refT > 0.4) { refT = 0; for (const L of localStations) L.pad.refresh(); for (const mc of machines) mc.pad.refresh(); rebPad.refresh(); refreshShop(); updateGift(); if (!$('drawer').hidden && tab === 'room') renderRoom(); if (!$('drawer').hidden && tab === 'games') refreshGames(); if (!$('wheelModal').hidden) wheelUi(); updateDots(); }
   if (ctxT > 0.12) {
-    ctxT = 0; const L = nearestStation(), c = $('ctx'), parts = [];
+    ctxT = 0; mgSt = mgStatus(); const L = nearestStation(), c = $('ctx'), parts = [];
     if (L && L.state === 'wait') parts.push((touchUI ? '' : 'E · ') + 'Pousser un caca ⚡');
     if (L && L.petCd <= 0) parts.push((touchUI ? '' : 'F · ') + 'Câliner Flocko 💖');
     const txt = parts.join('   ');
@@ -745,6 +993,7 @@ addEventListener('resize', resize);
   for (let i = 0; i < 30; i++) { const m = new THREE.Mesh(dg, dm); m.visible = false; scene.add(m); dropPool.push({ m, v: new THREE.Vector3(), life: 0 }); }
   hubObj = buildHub(scene, A, portrait, { shadow: Q.level !== 'low' });
   applyXf(); plotShell(base, portrait);
+  arcade = buildArcade(scene); mgSt = mgStatus();
   buildStations(); buildRegister(); buildPacks(); buildRebirth();
   { const l = makeLabel(8, 2.6); l.position.set(0, 6.4, -PZ - 0.6); base.add(l); setLabel(l, '📦 TA BASE', 'Flocko Packs', '#ffd54a'); }
   try { shots = makeVariantShots(renderer, A, D.VARIANTS); } catch (e) { console.warn('shots', e); shots = []; }
@@ -752,6 +1001,7 @@ addEventListener('resize', resize);
   const away = Math.min(7200, (Date.now() - S.lastSeen) / 1000);
   if (away > 90) { const g = Math.floor(D.incomePerSec(S) * away * 0.5); if (g > 0) { if (S.up.magnet) addCash(g); else addRegister(g); toast(`💤 Pendant ton absence : +$${D.fmt(g)}${S.up.magnet ? '' : ' dans la caisse'}`); } }
   for (const L of localStations) L.timer = rnd(0, 1.5);
+  updateDots(); ready0 = true; if (D.dailyReady(S)) setTimeout(() => toast('📅 Ta récompense quotidienne t’attend dans l’onglet 🎮 Jeux !'), 2500);
   // écran d'entrée : code d'accès d'abord, puis pseudo (un lien ?salon=CODE rejoint directement le salon d'un ami)
   const invited = (new URLSearchParams(location.search).get('salon') || '').toUpperCase();
   $('nameFirst').value = S.name || 'Joueur' + Math.floor(rnd(1000, 9999));
@@ -760,5 +1010,5 @@ addEventListener('resize', resize);
   if (!accessKey) showGate(); else { $('nameModal').hidden = false; if (S.name && /^[A-Z0-9]{4,6}$/.test(invited)) start('code', invited); else pushScore(true); }
   $('loading').classList.add('done'); setTimeout(() => $('loading').remove(), 600);
   last = performance.now(); requestAnimationFrame(frame);
-  if (location.search.includes('debug')) window.__t = { get S() { return S; }, D, player, cam, remotes, room, get stations() { return localStations; }, pads, give(n) { addCash(n); refreshAll(); }, tp(x, z) { player.x = x; player.z = z; }, interact, openTab, setDrawer, buyUpgrade, buyPack, refreshAll, doRebirth, scene, camera, spawnGolden, XF: () => XF, start, lobby, emote, Q, applyQuality };
+  if (location.search.includes('debug')) window.__t = { get S() { return S; }, D, player, cam, remotes, room, get stations() { return localStations; }, pads, give(n) { addCash(n); refreshAll(); }, tp(x, z) { player.x = x; player.z = z; }, interact, openTab, setDrawer, buyUpgrade, buyPack, refreshAll, doRebirth, scene, camera, spawnGolden, arcade, openGame, openWheel, openMemory, startCatch, giveReward, mem, mgStatus, fuseVariant, showReveal, confetti, XF: () => XF, start, lobby, emote, Q, applyQuality };
 }());
