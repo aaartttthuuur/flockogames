@@ -55,6 +55,22 @@ test('mini-jeux : tous les joueurs d’un salon reçoivent le même départ', as
   assert.equal(playerB.id, gameA.id);
   assert.equal(playerA.mode, 'sky-run');
   assert.equal(playerB.mode, 'sky-run');
+
+  await new Promise((resolve) => setTimeout(resolve, Math.max(0, gameA.startsAt - Date.now() + 25)));
+  const acceptedStep = once(a, 'miniGameActionResult');
+  a.emit('pos', [-27, -14, 0, 0, 0, 0, true]);
+  a.emit('miniGameAction', { id: gameA.id, kind: 'step', step: 2 });
+  const accepted = await acceptedStep;
+  assert.equal(accepted.accepted, true);
+  assert.equal(accepted.step, 2);
+
+  await new Promise((resolve) => setTimeout(resolve, 90));
+  const rejectedStep = once(a, 'miniGameActionResult');
+  a.emit('pos', [0, 0, 0, 0, 0, 0, true]);
+  a.emit('miniGameAction', { id: gameA.id, kind: 'step', step: 3 });
+  const rejected = await rejectedStep;
+  assert.equal(rejected.accepted, false);
+
   const left = once(a, 'miniGameLeft');
   a.emit('miniGameLeave', { id: gameA.id });
   assert.equal((await left).id, gameA.id);
