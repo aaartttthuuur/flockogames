@@ -1331,8 +1331,22 @@ function openAccountModal(returnToName = false) {
   $('nameModal').hidden = true; $('gateModal').hidden = true; $('accountModal').hidden = false;
   $('accountErr').textContent = '';
   if (accountUser) $('accountUsername').value = accountUser.username;
+  updateAccountLoginMode();
   setTimeout(() => $('accountUsername').focus(), 50);
 }
+function updateAccountLoginMode() {
+  const isEnes = $('accountUsername').value.normalize('NFKC').trim().toLocaleLowerCase('fr-FR') === 'enes';
+  const password = $('accountPassword');
+  password.hidden = isEnes;
+  password.required = !isEnes;
+  if (isEnes) password.value = '';
+  $('accountRegister').hidden = isEnes;
+  $('accountLogin').textContent = isEnes ? 'Continuer avec Enes' : 'Se connecter';
+  $('accountHint').textContent = isEnes
+    ? 'Compte Enes sans mot de passe. Attention : toute personne qui saisit « Enes » peut accéder à cette progression.'
+    : 'Les autres comptes nécessitent un mot de passe. Le compte Enes fonctionne uniquement avec son pseudo.';
+}
+$('accountUsername').addEventListener('input', updateAccountLoginMode);
 async function restoreAccount() {
   try {
     const profile = await Promise.race([
@@ -1355,7 +1369,9 @@ async function restoreAccount() {
 }
 async function authenticateAccount(mode) {
   const username = $('accountUsername').value.trim(), password = $('accountPassword').value;
-  if (!username || !password) { $('accountErr').textContent = 'Entre ton pseudo et ton mot de passe.'; return; }
+  const isEnes = username.normalize('NFKC').toLocaleLowerCase('fr-FR') === 'enes';
+  if (!username || (!isEnes && !password)) { $('accountErr').textContent = isEnes ? 'Entre ton pseudo.' : 'Entre ton pseudo et ton mot de passe.'; return; }
+  if (isEnes && mode === 'register') { $('accountErr').textContent = 'Le compte Enes se connecte directement avec son pseudo.'; return; }
   const login = $('accountLogin'), register = $('accountRegister');
   login.disabled = register.disabled = true; $('accountErr').textContent = 'Connexion au compte…';
   try {
