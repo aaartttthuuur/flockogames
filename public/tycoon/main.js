@@ -635,14 +635,14 @@ class RemoteAvatar {
   constructor(name, look, slot) {
     this.s = makeAvatar(look, Q.level !== 'low'); this.g = this.s.group; scene.add(this.g);
     this.tag = nameTag(name); this.tag.position.y = 2.35; this.g.add(this.tag);
-    [this.x, this.z] = toWorld(slotXf(slot), 0, 8.2); this.tx = this.x; this.tz = this.z; this.h = 0; this.th = 0; this.mv = 0; this.sp = 0; this.emo = null; this.emoT = 0;
+    [this.x, this.z] = toWorld(slotXf(slot), 0, 8.2); this.tx = this.x; this.tz = this.z; this.y = 0; this.ty = 0; this.vy = 0; this.tvy = 0; this.h = 0; this.th = 0; this.mv = 0; this.sp = 0; this.emo = null; this.emoT = 0;
   }
   update(dt) {
     const f = 1 - Math.exp(-12 * dt);
-    this.x += (this.tx - this.x) * f; this.z += (this.tz - this.z) * f;
+    this.x += (this.tx - this.x) * f; this.z += (this.tz - this.z) * f; this.y += (this.ty - this.y) * (1 - Math.exp(-18 * dt)); this.vy += (this.tvy - this.vy) * (1 - Math.exp(-14 * dt));
     let d = this.th - this.h; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; this.h += d * Math.min(1, dt * 12);
     this.sp += (this.mv - this.sp) * Math.min(1, dt * 8);
-    this.g.position.set(this.x, 0, this.z); this.g.rotation.y = this.h;
+    this.g.position.set(this.x, this.y, this.z); this.g.rotation.y = this.h; this.g.rotation.x = Math.max(-0.12, Math.min(0.12, -this.vy * 0.004));
     this.s.update(dt, this.sp);
     if (this.emoT > 0) { this.emoT -= dt; if (this.emoT <= 0 && this.emo) { this.g.remove(this.emo); this.emo = null; } }
   }
@@ -677,7 +677,7 @@ const lobby = createLobby({
   },
   onJoin(p) { addRemote(p); toast('👋 ' + p.name + ' arrive !'); sfx.pop(); updateRoomBtn(); if(tab==='trade')renderTrades(); },
   onLeft(id) { const r = remotes.get(id); if (r) toast('🚪 ' + r.name + ' est parti'); removeRemote(id); updateRoomBtn(); if(tab==='trade')renderTrades(); },
-  onPos(a) { const r = remotes.get(a[0]); if (r) { r.av.tx = a[1]; r.av.tz = a[2]; r.av.th = a[3]; r.av.mv = a[4]; } },
+  onPos(a) { const r = remotes.get(a[0]); if (r) { r.av.tx = a[1]; r.av.tz = a[2]; r.av.th = a[3]; r.av.mv = a[4]; r.av.ty = Number.isFinite(a[5]) ? a[5] : 0; r.av.tvy = Number.isFinite(a[6]) ? a[6] : 0; } },
   onPlot(p) { const r = remotes.get(p.id); if (r) updateRemotePlot(r, p.name, p.plot); else if (p.id !== room.id) addRemote(p); },
   onEmote(id, e) { const r = remotes.get(id); if (r) { r.av.say(e); sfx.pop(); } },
   onMiniGameSchedule(d) {
@@ -1636,7 +1636,7 @@ function frame(now) {
 
   // réseau : position ~11 fois par seconde, résumé de base chaque seconde
   posT += dt; plotT += dt;
-  if (lobby.connected && posT > 0.09) { posT = 0; const a = [+player.x.toFixed(2), +player.z.toFixed(2), +player.heading.toFixed(2), player.mv], key = a.join(','); if (key !== lastPosSent || Math.random() < 0.08) { lastPosSent = key; lobby.pos(a); } }
+  if (lobby.connected && posT > 0.09) { posT = 0; const a = [+player.x.toFixed(2), +player.z.toFixed(2), +player.heading.toFixed(2), player.mv, +player.y.toFixed(2), +player.vy.toFixed(2)], key = a.join(','); if (key !== lastPosSent || Math.random() < 0.08) { lastPosSent = key; lobby.pos(a); } }
   if (plotT > 1.2) { plotT = 0; sendPlot(false); }
 
   // caméra et soleil suivent le joueur
