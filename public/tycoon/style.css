@@ -218,3 +218,17 @@ html,body{margin:0;height:100%;overflow:hidden;background:#87c9ee;color:var(--cr
 .npc-dialog-actions button[hidden]{display:none}
 .npc-dialog-card small{display:block;margin-top:8px;opacity:.62;font-size:.68rem}
 @media(max-width:640px){.npc-dialog{bottom:max(150px,calc(env(safe-area-inset-bottom) + 148px))}.npc-dialog-card{padding:12px}.npc-dialog-actions{grid-template-columns:repeat(2,minmax(0,1fr))}.npc-dialog-actions button:last-child{grid-column:1/-1}}
+
+
+/* HUD permanent des mini-jeux : objectif, chrono et progression */
+.mini-hud{position:absolute;z-index:11;top:132px;left:50%;transform:translateX(-50%);width:min(440px,calc(100vw - 28px));box-sizing:border-box;padding:10px 14px 11px;border:1px solid rgba(255,213,74,.48);border-radius:16px;background:rgba(28,25,37,.9);box-shadow:0 8px 26px rgba(0,0,0,.32);backdrop-filter:blur(10px);color:#fff7e8;pointer-events:none}
+.mini-hud[hidden]{display:none}
+.mini-hud-top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.mini-hud-top strong{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.88rem}
+.mini-hud-top span{flex:0 0 auto;color:#ffe27a;font-size:.78rem;font-weight:900;font-variant-numeric:tabular-nums}
+.mini-hud p{margin:5px 0 8px;font-size:.79rem;line-height:1.35;font-weight:650}
+.mini-hud-track{height:6px;border-radius:99px;background:rgba(255,255,255,.14);overflow:hidden}
+.mini-hud-track i{display:block;width:0;height:100%;border-radius:99px;background:linear-gradient(90deg,#56d8ff,#ffe27a);transition:width .25s ease}
+.mini-hud.is-out{border-color:rgba(255,110,110,.65)}
+.mini-hud.is-out .mini-hud-top span{color:#ff9b9b}
+@media(max-width:640px){.mini-hud{top:126px;width:min(420px,calc(100vw - 22px));padding:9px 11px}.mini-hud-top strong{font-size:.82rem}.mini-hud p{font-size:.74rem}}
