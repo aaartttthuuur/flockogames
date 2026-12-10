@@ -448,10 +448,10 @@ const SIDE_QUESTS = {
 let talkingNpcId = null;
 const randomLine = (lines) => Array.isArray(lines) && lines.length ? lines[Math.floor(Math.random()*lines.length)] : 'Je n’ai rien de nouveau à raconter pour le moment.';
 function setNpcDialogText(text) { const el=$('npcDialogText'); if(el) el.textContent=text; }
-function closeNpcDialog() { const panel=$('npcDialog'); if(panel) panel.hidden=true; talkingNpcId=null; }
+function closeNpcDialog() { const panel=$('npcDialog'); if(panel) panel.hidden=true; if(talkingNpcId) hubObj?.setTalking?.(talkingNpcId,false); talkingNpcId=null; }
 function openNpcDialog(id) {
   const npc=hubObj?.getNpc?.(id); if(!npc)return false;
-  talkingNpcId=id; $('npcDialogName').textContent=npc.name+' · '+npc.role;
+  talkingNpcId=id; hubObj?.setTalking?.(id,true); $('npcDialogName').textContent=npc.name+' · '+npc.role;
   $('npcDialogText').textContent=npc.greeting; $('npcQuestBtn').hidden=!npc.quest;
   const active=S.sideQuest;
   $('npcQuestBtn').textContent=active?(active.npcId===id?'📜 Voir ma mission':'📜 Mission en cours'):'📜 Parler d’une mission';
