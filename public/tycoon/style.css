@@ -203,3 +203,18 @@ html,body{margin:0;height:100%;overflow:hidden;background:#87c9ee;color:var(--cr
 .mini-board .mini-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:750}
 .mini-board .mini-score{font-variant-numeric:tabular-nums;font-weight:850;color:#c9f3ff}
 .mini-board .eliminated{color:#ff9b9b}
+
+
+/* Dialogues vivants des habitants */
+.npc-dialog{position:absolute;left:50%;bottom:max(86px,calc(env(safe-area-inset-bottom) + 82px));transform:translateX(-50%);width:min(440px,calc(100vw - 28px));z-index:12;pointer-events:auto}
+.npc-dialog[hidden]{display:none}
+.npc-dialog-card{padding:15px 16px 12px;border:1px solid rgba(255,230,170,.45);border-radius:20px;background:linear-gradient(145deg,rgba(49,31,24,.97),rgba(25,27,42,.96));box-shadow:0 12px 34px rgba(0,0,0,.42);backdrop-filter:blur(12px);color:#fff7e8}
+.npc-dialog-head{display:flex;align-items:center;justify-content:space-between;gap:12px;color:#ffdc76;font-size:1.04rem}
+.npc-dialog-head button{border:0;border-radius:10px;width:32px;height:32px;background:rgba(255,255,255,.12);color:#fff;font-size:1rem;cursor:pointer}
+.npc-dialog-card p{margin:8px 0 12px;line-height:1.4;font-weight:600}
+.npc-dialog-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.npc-dialog-actions button{min-height:42px;padding:8px 6px;border:1px solid rgba(255,255,255,.16);border-radius:12px;background:rgba(255,255,255,.1);color:#fff7e8;font:700 .78rem 'Outfit',sans-serif;cursor:pointer}
+.npc-dialog-actions button:first-child{background:linear-gradient(180deg,#ffd54a,#ff9f43);color:#3a2308;border:0}
+.npc-dialog-actions button[hidden]{display:none}
+.npc-dialog-card small{display:block;margin-top:8px;opacity:.62;font-size:.68rem}
+@media(max-width:640px){.npc-dialog{bottom:max(150px,calc(env(safe-area-inset-bottom) + 148px))}.npc-dialog-card{padding:12px}.npc-dialog-actions{grid-template-columns:repeat(2,minmax(0,1fr))}.npc-dialog-actions button:last-child{grid-column:1/-1}}
