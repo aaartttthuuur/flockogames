@@ -379,6 +379,7 @@ addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT') return;
   const k = e.key.toLowerCase(); keys.add(k);
   if (e.repeat) return;
+  if (k === 'escape' && talkingNpcId) { closeNpcDialog(); e.preventDefault(); return; }
   if (k === ' ') jumpBuffer = 0.18;
   if (k === 'e') interact('boost'); else if (k === 'f') interact('pet');
   else if (/^[1-8]$/.test(k)) emote(+k - 1);
@@ -436,28 +437,69 @@ function collide(r) {
   const m = RING + 38; if (d > m) { player.x *= m / d; player.z *= m / d; }
 }
 
-/* ---------- interactions : E parle aux PNJ proches ou active le boost ---------- */
+
+/* ---------- interactions sociales : dialogues, missions et échanges directs ---------- */
 const SIDE_QUESTS = {
   courier: { npcName: 'Milo le logisticien', title: 'Cadence de production', description: 'Fabrique 30 colis avec tes lignes de production.', type: 'produce', target: 30, reward: 18000 },
   collector: { npcName: 'Nina la collectionneuse', title: 'Collection en expansion', description: 'Ouvre 3 capsules et rapporte-moi tes trouvailles.', type: 'open', target: 3, reward: 22000 },
   coach: { npcName: 'Rex le coach', title: 'Champion de l’arène', description: 'Remporte un mini-jeu dans ton salon.', type: 'mini', target: 1, reward: 30000 },
   mechanic: { npcName: 'Bolt le mécano', title: 'Main-d’œuvre heureuse', description: 'Câline 5 Flockos pour booster leurs lignes.', type: 'pet', target: 5, reward: 15000 },
 };
-function talkToNearbyQuestNpc() {
-  const npc = hubObj?.nearestQuestNpc?.(player.x, player.z);
-  if (!npc) return false;
-  const existing = S.sideQuest;
-  if (existing) {
-    if (existing.npcId !== npc.id) toast(`📜 Termine d’abord la mission de ${existing.npcName} (${existing.p}/${existing.target}).`);
-    else toast(`${existing.npcName} : ${existing.description} · ${existing.p}/${existing.target} · Récompense ${D.fmt(existing.reward)} $.`);
-    return true;
-  }
-  const quest = SIDE_QUESTS[npc.id];
-  if (!quest) return false;
-  S.sideQuest = { id: npc.id + '-' + Date.now().toString(36), npcId: npc.id, npcName: quest.npcName, title: quest.title, description: quest.description, type: quest.type, target: quest.target, p: 0, reward: quest.reward };
-  mark(); save(); renderQuests(); toast(`📜 ${quest.npcName} : ${quest.description} Récompense : ${D.fmt(quest.reward)} $.`); sfx.pop();
-  return true;
+let talkingNpcId = null;
+const randomLine = (lines) => Array.isArray(lines) && lines.length ? lines[Math.floor(Math.random()*lines.length)] : 'Je n’ai rien de nouveau à raconter pour le moment.';
+function setNpcDialogText(text) { const el=$('npcDialogText'); if(el) el.textContent=text; }
+function closeNpcDialog() { const panel=$('npcDialog'); if(panel) panel.hidden=true; talkingNpcId=null; }
+function openNpcDialog(id) {
+  const npc=hubObj?.getNpc?.(id); if(!npc)return false;
+  talkingNpcId=id; $('npcDialogName').textContent=npc.name+' · '+npc.role;
+  $('npcDialogText').textContent=npc.greeting; $('npcQuestBtn').hidden=!npc.quest;
+  const active=S.sideQuest;
+  $('npcQuestBtn').textContent=active?(active.npcId===id?'📜 Voir ma mission':'📜 Mission en cours'):'📜 Parler d’une mission';
+  $('npcDialog').hidden=false; hubObj.say(id,npc.greeting,5); sfx.pop(); return true;
 }
+function talkToNearbyQuestNpc() { const npc=hubObj?.nearestQuestNpc?.(player.x,player.z); return npc ? openNpcDialog(npc.id) : false; }
+$('npcClose').addEventListener('click',closeNpcDialog);
+$('npcChatBtn').addEventListener('click',()=>{
+  const npc=hubObj?.getNpc?.(talkingNpcId); if(!npc)return;
+  const line=randomLine(npc.smallTalk); setNpcDialogText(line); hubObj.say(npc.id,line,5); sfx.pop();
+});
+$('npcGossipBtn').addEventListener('click',()=>{
+  const npc=hubObj?.getNpc?.(talkingNpcId); if(!npc)return;
+  const line=randomLine(npc.gossip); setNpcDialogText(line); hubObj.say(npc.id,line,5); sfx.pop();
+});
+$('npcQuestBtn').addEventListener('click',()=>{
+  const npc=hubObj?.getNpc?.(talkingNpcId); if(!npc)return;
+  const existing=S.sideQuest;
+  if(existing){
+    const line=existing.npcId===npc.id
+      ? existing.title+' : '+existing.description+' Progression '+existing.p+'/'+existing.target+'. Récompense : '+D.fmt(existing.reward)+' $.'
+      : 'Tu as déjà une mission avec '+existing.npcName+'. Termine-la avant d’en accepter une autre.';
+    setNpcDialogText(line);hubObj.say(npc.id,line,5);return;
+  }
+  const quest=SIDE_QUESTS[npc.id];
+  if(!quest){const line='Je n’ai pas de mission pour toi aujourd’hui, mais repasse me voir !';setNpcDialogText(line);hubObj.say(npc.id,line,5);return;}
+  S.sideQuest={id:npc.id+'-'+Date.now().toString(36),npcId:npc.id,npcName:quest.npcName,title:quest.title,description:quest.description,type:quest.type,target:quest.target,p:0,reward:quest.reward};
+  mark();save();renderQuests();
+  const line='Marché conclu ! '+quest.description+' Récompense : '+D.fmt(quest.reward)+' $.';
+  setNpcDialogText(line);hubObj.say(npc.id,line,6);$('npcQuestBtn').textContent='📜 Voir ma mission';sfx.fanfare();
+});
+function nearestPlayer() {
+  if(!room.online)return null;
+  let best=null,dist=4.8;
+  for(const remote of remotes.values()){
+    const d=Math.hypot(player.x-remote.av.x,player.z-remote.av.z);
+    if(d<dist){dist=d;best={id:remote.id,name:remote.name,distance:d};}
+  }
+  return best;
+}
+function talkToPlayer(remote) {
+  if(!remote)return false;
+  if(!room.online){toast('Connecte-toi à un salon pour échanger.');return true;}
+  if(activeTrade||pendingTradeRequest){toast('Termine ou annule ton échange actuel avant d’en proposer un autre.');return true;}
+  lobby.plot(S.name,summary()); lobby.tradeRequest(remote.id);
+  toast('🤝 Proposition d’échange envoyée à '+remote.name+'.'); return true;
+}
+
 const localPos = () => toLocal(XF, player.x, player.z);
 function nearestStation() {
   const [lx,lz] = localPos(); let best=null, bd=3.2;
@@ -472,6 +514,7 @@ function interact(kind) {
   ac();
   if (!$('nameModal').hidden || !$('gateModal').hidden || !$('reveal').hidden || !localStations) return;
   if (kind === 'boost' && talkToNearbyQuestNpc()) return;
+  if (kind === 'boost' && talkToPlayer(nearestPlayer())) return;
   const now = Date.now(), L = nearestStation();
   if (kind === 'boost') {
     if (now < S.boostReadyAt) { toast('⏳ Boost disponible dans ' + fmtTime(S.boostReadyAt-now)); sfx.nope(); return; }
@@ -1610,13 +1653,15 @@ function frame(now) {
   if (hudT > 0.15) { hudT = 0; updateHud(); regPad.refresh(); }
   if (refT > 0.4) { refT = 0; for (const L of localStations) L.pad.refresh(); for (const mc of machines) mc.pad.refresh(); rebPad.refresh(); refreshShop(); updateGift(); if (!$('drawer').hidden && tab === 'room') renderRoom(); }
   if (ctxT > 0.12) {
-    ctxT = 0; const L = nearestStation(), npc = hubObj?.nearestQuestNpc?.(player.x, player.z), c = $('ctx'), parts = [];
-    if (npc) parts.push((touchUI ? '' : 'E · ') + 'Parler à ' + npc.name + ' 📜');
+    ctxT = 0; const L = nearestStation(), npc = hubObj?.nearestQuestNpc?.(player.x, player.z), nearbyPlayer = nearestPlayer(), c = $('ctx'), parts = [];
+    if (npc) parts.push((touchUI ? '' : 'E · ') + 'Parler à ' + npc.name + ' 💬');
+    else if (nearbyPlayer) parts.push((touchUI ? '' : 'E · ') + 'Proposer un échange à ' + nearbyPlayer.name + ' 🤝');
     else if (L && Date.now() >= S.boostReadyAt) parts.push((touchUI ? '' : 'E · ') + 'Surcadence ×2 ⚡');
     if (L && L.petCd <= 0) parts.push((touchUI ? '' : 'F · ') + 'Câliner le Flocko 💖');
     const txt = parts.join('   ');
     if (txt) { if (c.textContent !== txt) c.textContent = txt; c.hidden = false; } else c.hidden = true;
   }
+  if (talkingNpcId && $('npcDialog') && !$('npcDialog').hidden) { const n=hubObj?.nearestQuestNpc?.(player.x,player.z); if (!n || n.id!==talkingNpcId) closeNpcDialog(); }
   if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('toast').hidden = true; }
 
   // qualité auto : si ça rame plusieurs secondes de suite, on coupe les ombres et on baisse la définition
