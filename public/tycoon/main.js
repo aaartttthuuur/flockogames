@@ -1377,13 +1377,45 @@ function showNameModal() {
   const invited = (new URLSearchParams(location.search).get('salon') || '').toUpperCase();
   if (/^[A-Z0-9]{4,6}$/.test(invited)) $('codeIn').value = invited;
 }
+/* Fenêtre de compte : liste des comptes existants ; mot de passe choisi à la 1re connexion, demandé ensuite. */
+let accMode = null;   // null = liste, { username, hasPassword } = compte choisi, 'new' = création
+function accountView() {
+  const pick = accMode !== null;
+  $('accountList').hidden = pick; $('accountIntro').hidden = pick; $('accountNew').hidden = pick; $('accountPick').hidden = !pick;
+  $('accountUsername').hidden = accMode !== 'new';
+  const pw = $('accountPassword'); pw.value = '';
+  if (accMode === 'new') {
+    $('accountWho').textContent = '➕ Nouveau compte'; pw.placeholder = 'Choisis un mot de passe (4 caractères min.)'; pw.autocomplete = 'new-password';
+    $('accountLogin').textContent = 'Créer mon compte'; $('accountHint').textContent = 'Retiens bien ton mot de passe : il sera demandé à chaque connexion.';
+    setTimeout(() => $('accountUsername').focus(), 50);
+  } else if (pick) {
+    $('accountWho').textContent = '👤 ' + accMode.username;
+    pw.placeholder = accMode.hasPassword ? 'Mot de passe' : 'Choisis ton nouveau mot de passe (4 caractères min.)'; pw.autocomplete = accMode.hasPassword ? 'current-password' : 'new-password';
+    $('accountLogin').textContent = accMode.hasPassword ? 'Se connecter' : 'Enregistrer le mot de passe et jouer';
+    $('accountHint').textContent = accMode.hasPassword ? '' : 'Première connexion : le mot de passe que tu tapes sera enregistré et demandé les prochaines fois.';
+    setTimeout(() => pw.focus(), 50);
+  } else $('accountHint').textContent = '';
+}
+async function loadAccountList() {
+  const ul = $('accountList'); ul.textContent = 'Chargement des comptes…';
+  try {
+    const { accounts } = await Account.list(); ul.innerHTML = '';
+    if (!accounts.length) { ul.textContent = ''; $('accountIntro').textContent = 'Aucun compte pour l’instant : crée le premier !'; return; }
+    $('accountIntro').textContent = 'Choisis ton compte dans la liste, ou crée-en un nouveau.';
+    for (const a of accounts) {
+      const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'listitem');
+      const n = document.createElement('span'); n.textContent = a.username; const sm = document.createElement('small'); sm.textContent = a.hasPassword ? '🔒' : '🆕 mot de passe à choisir';
+      b.append(n, sm); b.addEventListener('click', () => { accMode = a; $('accountErr').textContent = ''; accountView(); }); ul.appendChild(b);
+    }
+  } catch (e) { ul.textContent = ''; $('accountErr').textContent = e.message || 'Liste des comptes indisponible.'; }
+}
 function openAccountModal(returnToName = false) {
   accountReturnToName = returnToName;
   $('nameModal').hidden = true; $('gateModal').hidden = true; $('accountModal').hidden = false;
-  $('accountErr').textContent = '';
-  if (accountUser) $('accountUsername').value = accountUser.username;
-  setTimeout(() => $('accountUsername').focus(), 50);
+  $('accountErr').textContent = ''; accMode = null; accountView(); loadAccountList();
 }
+$('accountNew').addEventListener('click', () => { accMode = 'new'; $('accountErr').textContent = ''; $('accountUsername').value = ''; accountView(); });
+$('accountBack').addEventListener('click', () => { accMode = null; $('accountErr').textContent = ''; accountView(); });
 async function restoreAccount() {
   try {
     const profile = await Promise.race([
@@ -1406,22 +1438,23 @@ async function restoreAccount() {
 }
 /** Connexion par pseudo seul : un pseudo libre crée le compte, un pseudo connu ouvre sa sauvegarde cloud. */
 async function authenticateAccount() {
-  const username = $('accountUsername').value.trim();
-  if (!username) { $('accountErr').textContent = 'Entre ton pseudo.'; return; }
-  if (!/^[\p{L}\p{N}_-]{3,16}$/u.test(username)) { $('accountErr').textContent = 'Le pseudo doit contenir 3 à 16 lettres, chiffres, _ ou -.'; return; }
+  if (!accMode) return;
+  const isNew = accMode === 'new', username = isNew ? $('accountUsername').value.trim() : accMode.username, password = $('accountPassword').value;
+  if (isNew && !/^[\p{L}\p{N}_-]{3,16}$/u.test(username)) { $('accountErr').textContent = 'Le pseudo doit contenir 3 à 16 lettres, chiffres, _ ou -.'; return; }
+  if (password.length < 4) { $('accountErr').textContent = 'Le mot de passe doit contenir au moins 4 caractères.'; return; }
   const login = $('accountLogin');
   login.disabled = true; $('accountErr').textContent = 'Connexion au compte…';
   try {
-    const result = await Account.login(username);
+    const result = isNew ? await Account.register(username, password) : await Account.login(username, password);
     accountUser = result.user;
     const cloud = await Account.load();
     if (cloud.save) S = D.loadState(cloud.save);
     else if (!S.name) S.name = accountUser.username;
     ensureQuests(); mark(); save(); updateAccountUI(); arcadeUi?.resetSeen();
-    $('accountModal').hidden = true;
+    $('accountModal').hidden = true; $('accountPassword').value = '';
     if (player.g) { buildPlayer(); refreshAll(); renderUpgrades(); renderQuests(); renderColl(); renderPacks(); sendPlot(true); }
     if (accountReturnToName) showNameModal();
-    else toast((result.created ? '✅ Compte ' + accountUser.username + ' créé' : '✅ Bon retour ' + accountUser.username) + ' · sauvegarde cloud active.');
+    else toast((result.created ? '✅ Compte ' + accountUser.username + ' créé' : result.passwordSet ? '🔒 Mot de passe enregistré · bon retour ' + accountUser.username : '✅ Bon retour ' + accountUser.username) + ' · sauvegarde cloud active.');
   } catch (error) {
     $('accountErr').textContent = error.message || 'Connexion impossible.';
   } finally { login.disabled = false; }

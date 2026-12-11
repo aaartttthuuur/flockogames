@@ -132,58 +132,40 @@ test('account, session and cloud save survive a service restart', async (t) => {
 });
 
 
-test('any pseudo signs in without a password and retrieves the same cloud progression on another device', async (t) => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flocko-enes-account-'));
+test('existing accounts are listed, the first login sets the password, later logins require it', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flocko-list-account-'));
   const file = path.join(dir, 'accounts.json');
+  // Compte existant sans mot de passe (ancien compte Enes créé par pseudo seul), avec une sauvegarde.
+  fs.writeFileSync(file, JSON.stringify({ users: { u1: { id: 'u1', username: 'Enes', normalized: 'enes', salt: '', passwordHash: '', createdAt: 1, updatedAt: 2, save: fixtureSave() } }, sessions: {}, progressionResetVersion: 'factory-world-reset-2026-12-09-urssaf' }));
   const app = express();
   app.use('/account', createAccounts({ file }).createRouter(express));
   const server = http.createServer(app);
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   t.after(() => new Promise(resolve => server.close(resolve)));
   const base = 'http://127.0.0.1:' + server.address().port;
-
-  const firstLogin = await fetch(base + '/account/login', {
-    method: 'POST', headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ username: 'Enes' }),
-  });
-  assert.equal(firstLogin.status, 201);
-  const firstCookie = (firstLogin.headers.get('set-cookie') || '').split(';')[0];
-  assert.match(firstCookie, /^flocko_account=/);
-
-  const firstSave = await fetch(base + '/account/save', {
-    method: 'POST', headers: { 'content-type': 'application/json', cookie: firstCookie },
-    body: JSON.stringify({ save: fixtureSave() }),
-  });
-  assert.equal(firstSave.status, 200);
-
-  const secondLogin = await fetch(base + '/account/login', {
-    method: 'POST', headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ username: 'eNeS' }),
-  });
-  assert.equal(secondLogin.status, 200);
-  const secondCookie = (secondLogin.headers.get('set-cookie') || '').split(';')[0];
-
-  const cloud = await fetch(base + '/account/save', { headers: { cookie: secondCookie } });
-  assert.equal(cloud.status, 200);
-  const payload = await cloud.json();
-  assert.equal(payload.save.cash, 400);
-  assert.equal(payload.save.parkourWins, 2);
-
-  // Connexion par pseudo seul pour tous : un pseudo libre crée le compte, puis on le retrouve sans mot de passe.
   const post = (url, body) => fetch(base + url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
-  const created = await post('/account/login', { username: 'AutreJoueur' });
-  assert.equal(created.status, 201);
-  assert.equal((await created.json()).created, true);
-  const again = await post('/account/login', { username: 'autrejoueur' });
-  assert.equal(again.status, 200);
-  const againBody = await again.json();
-  assert.equal(againBody.created, false);
-  assert.equal(againBody.user.username, 'AutreJoueur');
-  assert.equal((await post('/account/login', { username: 'ab' })).status, 400);
-  assert.equal((await post('/account/login', { username: '<script>' })).status, 400);
-  assert.equal((await post('/account/login', {})).status, 400);
-  // /register reste un alias : même effet, mot de passe éventuel ignoré.
-  const alias = await post('/account/register', { username: 'Enes', password: 'ignore-moi' });
-  assert.equal(alias.status, 200);
+
+  const list = await (await fetch(base + '/account/list')).json();
+  assert.deepEqual(list.accounts.map(a => [a.username, a.hasPassword]), [['Enes', false]]);
+  assert.equal(JSON.stringify(list).includes('salt') || JSON.stringify(list).includes('save'), false, 'la liste ne divulgue rien d’autre');
+
+  assert.equal((await post('/account/login', { username: 'Enes', password: 'ab' })).status, 400, 'mot de passe trop court');
+  const first = await post('/account/login', { username: 'Enes', password: 'secret1' });
+  assert.equal(first.status, 200);
+  assert.equal((await first.json()).passwordSet, true);
+  const cookie = (first.headers.get('set-cookie') || '').split(';')[0];
+  const cloud = await (await fetch(base + '/account/save', { headers: { cookie } })).json();
+  assert.equal(cloud.save.cash, 400, 'la progression existante est retrouvée');
+
+  assert.equal((await post('/account/login', { username: 'eNeS', password: 'autre' })).status, 401, 'le mot de passe enregistré est exigé');
+  assert.equal((await post('/account/login', { username: 'Enes' })).status, 401);
+  assert.equal((await post('/account/login', { username: 'enes', password: 'secret1' })).status, 200);
+  assert.equal((await post('/account/login', { username: 'Inconnu', password: 'secret1' })).status, 404);
+
+  assert.equal((await post('/account/register', { username: 'Nouveau', password: 'abc' })).status, 400);
+  assert.equal((await post('/account/register', { username: 'Nouveau', password: 'abcd' })).status, 201);
+  assert.equal((await post('/account/register', { username: 'nouveau', password: 'abcd' })).status, 409);
+  const after = await (await fetch(base + '/account/list')).json();
+  assert.deepEqual(after.accounts.map(a => [a.username, a.hasPassword]).sort(), [['Enes', true], ['Nouveau', true]]);
   fs.rmSync(dir, { recursive: true, force: true });
 });

@@ -282,3 +282,11 @@ html,body{margin:0;height:100%;overflow:hidden;background:#87c9ee;color:var(--cr
 @media (prefers-reduced-motion:reduce){.confetti{display:none}.shake-screen,.boost{animation:none}.wheel-wrap canvas{transition-duration:.01s}}
 .fl.bad{color:#ff8c8c;font-size:1.4rem}
 .cc .rw{flex-wrap:wrap}.cc .rw button.fu{flex:1 0 100%;background:#b86bff;color:#fff}
+
+.acc-list{display:flex;flex-direction:column;gap:6px;max-height:min(42vh,320px);overflow:auto;margin:6px 0}
+.acc-list:empty{display:none}
+.acc-list button{display:flex;justify-content:space-between;align-items:center;gap:8px;border:1px solid rgba(255,255,255,.18);border-radius:12px;padding:10px 12px;background:rgba(255,255,255,.08);color:var(--cream);font:800 .95rem 'Outfit',sans-serif;cursor:pointer;text-align:left}
+.acc-list button small{font-weight:600;opacity:.7;font-size:.75rem}
+.acc-list button:hover{background:rgba(255,255,255,.16)}
+#accountPick[hidden]{display:none}
+.acc-list[hidden]{display:none}

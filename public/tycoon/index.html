@@ -144,7 +144,7 @@
         <button id="nameSave" class="btn" type="button">Enregistrer le pseudo</button>
         <button id="autoSellBtn" class="btn alt" type="button">💰 Vente auto des doublons : non</button>
         <p id="accountStatus" class="me">Mode invité · sauvegarde sur cet appareil</p>
-        <button id="accountOpen" class="btn alt" type="button">👤 Se connecter avec mon pseudo</button>
+        <button id="accountOpen" class="btn alt" type="button">👤 Se connecter à mon compte</button>
         <button id="accountLogout" class="btn danger" type="button" hidden>Se déconnecter du compte</button>
         <button id="lookBtn" class="btn" type="button">🎨 Changer l'apparence Flocko</button>
         <button id="qualBtn" class="btn" type="button">⚙️ Qualité : auto</button>
@@ -250,12 +250,19 @@
     <form id="accountForm" class="card" autocomplete="on">
       <div class="emoji">👤</div>
       <h1>Ton compte Flocko</h1>
-      <p>Entre ton pseudo pour retrouver ton usine, tes pets et tes records sur n’importe quel appareil. Pas de mot de passe : si le pseudo n’existe pas encore, le compte est créé.</p>
-      <input id="accountUsername" maxlength="16" minlength="3" autocomplete="username" placeholder="Ton pseudo (3 à 16 caractères)" required>
-      <button id="accountLogin" class="btn" type="button">Se connecter avec mon pseudo</button>
+      <p id="accountIntro">Choisis ton compte dans la liste, ou crée-en un nouveau.</p>
+      <div id="accountList" class="acc-list" role="list"></div>
+      <div id="accountPick" hidden>
+        <p id="accountWho" class="me"></p>
+        <input id="accountUsername" maxlength="16" minlength="3" autocomplete="username" placeholder="Ton pseudo (3 à 16 caractères)" hidden>
+        <input id="accountPassword" type="password" maxlength="128" minlength="4" autocomplete="current-password" placeholder="Mot de passe">
+        <button id="accountLogin" class="btn" type="button">Se connecter</button>
+        <button id="accountBack" class="btn ghost" type="button">← Autre compte</button>
+      </div>
+      <button id="accountNew" class="btn alt" type="button">➕ Créer un nouveau compte</button>
       <button id="accountGuest" class="btn ghost" type="button">Continuer en invité</button>
       <p id="accountErr" class="err" role="alert"></p>
-      <p id="accountHint" class="note">Attention : il n’y a pas de mot de passe, donc toute personne qui tape le même pseudo accède à cette progression. Choisis un pseudo original.</p>
+      <p id="accountHint" class="note"></p>
     </form>
   </div>
 
