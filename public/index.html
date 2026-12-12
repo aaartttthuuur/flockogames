@@ -4,12 +4,24 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#0b0b0f">
-  <meta name="description" content="FlockoGames : poker, blackjack, Président, trading, FPS et football multijoueur, gratuits dans le navigateur.">
-  <title>FlockoGames</title>
+  <meta name="description" content="Joue gratuitement en ligne sur FlockoGames : blackjack, poker, Président, jeux de cartes, FPS multijoueur, football 3D et simulation boursière entre amis.">
+  <meta name="robots" content="index,follow,max-image-preview:large">
+  <link rel="canonical" href="https://flocko-games.fr/">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="fr_FR">
+  <meta property="og:site_name" content="FlockoGames">
+  <meta property="og:title" content="FlockoGames – Jeux gratuits en ligne et multijoueur">
+  <meta property="og:description" content="Retrouve des jeux gratuits en ligne : blackjack, poker, Président, FPS, football 3D et simulation boursière. Joue avec tes amis.">
+  <meta property="og:url" content="https://flocko-games.fr/">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="FlockoGames – Jeux gratuits en ligne">
+  <meta name="twitter:description" content="Blackjack, poker, Président, FPS, football 3D et simulation boursière multijoueur.">
+  <title>FlockoGames – Jeux gratuits en ligne et multijoueur</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="preload" href="/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/ui/flocko.css?v=1">
-  <link rel="stylesheet" href="/home.css?v=2">
+  <link rel="stylesheet" href="/home.css?v=3">
+  <link rel="stylesheet" href="/secret.css?v=3">
 </head>
 <body>
   <header class="fg-topbar">
@@ -37,8 +49,9 @@
         <button type="button" class="home-filter" data-home-filter="cards" aria-pressed="false">Cartes</button>
         <button type="button" class="home-filter" data-home-filter="market" aria-pressed="false">Simulation</button>
         <button type="button" class="home-filter" data-home-filter="action" aria-pressed="false">Action</button>
+        <button type="button" class="home-filter" data-home-filter="fun" aria-pressed="false">Délire</button>
       </div>
-      <span class="home-results" id="homeResults" aria-live="polite">6 jeux disponibles</span>
+      <span class="home-results" id="homeResults" aria-live="polite">7 jeux disponibles</span>
     </section>
 
     <section class="games" aria-label="Choisir un jeu">
@@ -87,12 +100,21 @@
         </div>
       </a>
 
-      <a class="card" data-category="action" href="/nouveau/" aria-label="Nouveau jeu : environnement 3D">
-        <div class="card-art"><img src="/assets/covers/nouveau.svg" alt="" width="480" height="300"></div>
+      <a class="card" data-category="action" href="/nouveau/" aria-label="Flocko Ops : FPS en ligne, modes Conquête et Mêlée">
+        <div class="card-art"><img src="/assets/covers/ops.svg" alt="" width="480" height="300"></div>
         <div class="card-body">
-          <div class="card-head"><h2>Nouveau jeu</h2><span class="card-cta">Explorer</span></div>
-          <p>Un monde 3D en construction. Viens voir où on en est.</p>
-          <ul class="tags"><li>3D</li><li>Bientôt</li></ul>
+          <div class="card-head"><h2>Flocko Ops</h2><span class="card-cta">Jouer</span></div>
+          <p>FPS en ligne : capture les drapeaux en Conquête ou affronte tout le monde en Mêlée.</p>
+          <ul class="tags"><li>Conquête</li><li>Mêlée</li></ul>
+        </div>
+      </a>
+
+      <a class="card" data-category="fun" href="/tycoon/" aria-label="Flocko Factory : construis une usine, collectionne des pets Flocko, fabrique des colis et échange avec tes amis">
+        <div class="card-art"><img src="/assets/covers/factory.svg" alt="" width="480" height="300"></div>
+        <div class="card-body">
+          <div class="card-head"><h2>Flocko Factory</h2><span class="card-cta">Jouer</span></div>
+          <p>Construis ton usine 3D, collectionne des pets Flocko et échange avec tes amis.</p>
+          <ul class="tags"><li>Usine 3D</li><li>Pets</li><li>Échanges</li></ul>
         </div>
       </a>
     </section>
@@ -101,8 +123,18 @@
     <aside class="flocko-ad-slot" aria-label="Publicité"></aside>
   </main>
 
-  <footer class="home-footer">FlockoGames · Jetons virtuels, aucun argent réel</footer>
+  <section id="flocko-secret" class="secret-modal" hidden role="dialog" aria-modal="true" aria-labelledby="secret-title">
+    <div class="secret-panel">
+      <button class="secret-close" type="button" data-secret-close aria-label="Fermer">×</button>
+      <img src="/secret-flocko.svg" alt="Illustration anime originale du Secret Flocko Club">
+      <h2 id="secret-title">Tu as trouvé le Secret Flocko Club</h2>
+      <p>Un easter egg caché. Rien à signaler ici…</p>
+    </div>
+  </section>
+
+  <footer class="home-footer">FlockoGames · Jetons virtuels, aucun argent réel · <a href="/mentions-legales/">Mentions légales</a></footer>
   <script src="/home-ux.js?v=2" defer></script>
   <script src="/ads.js?v=2" defer></script>
+  <script src="/secret.js?v=2" defer></script>
 </body>
 </html>

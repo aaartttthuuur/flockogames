@@ -11,6 +11,12 @@ require('./lib/room-extension');
 const { PokerRoom } = require('./lib/poker-room');
 const { PresidentRoom } = require('./lib/president-room');
 const { attachInfection } = require('./public/infection/infection-integration');
+const { attachOps } = require('./lib/ops-server');
+const { attachMelee } = require('./lib/melee-relay');
+const { createBoard, createRouter } = require('./lib/tycoon-board');
+const { attachTycoon } = require('./lib/tycoon-lobby');
+const { accessHandler } = require('./lib/tycoon-access');
+const { createAccounts } = require('./lib/tycoon-accounts');
 
 const MAX_ROOMS = 200;
 const ROOM_IDLE_MS = 30 * 60 * 1000;
@@ -23,9 +29,21 @@ const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
 const server = http.createServer(app);
-const io = new Server(server, { maxHttpBufferSize: 10_000, serveClient: true });
+const io = new Server(server, { maxHttpBufferSize: 64_000, serveClient: true });
 const rooms = new Map();
 const presidentRooms = new Map();
+const ops = attachOps(io);
+const melee = attachMelee(io);
+const tycoonLobby = attachTycoon(io);
+const tycoonAccounts = createAccounts();
+
+// Ancienne URL Render : redirection permanente vers le domaine principal.
+app.use((req, res, next) => {
+  if (req.hostname === 'flockogames.onrender.com') {
+    return res.redirect(308, `https://flocko-games.fr${req.originalUrl}`);
+  }
+  next();
+});
 
 // ---------- Sécurité et HTTP ----------
 app.use((req, res, next) => {
@@ -80,10 +98,22 @@ app.use('/bourse-api', (req, res) => {
   req.pipe(upstream);
 });
 
+// Classement global de Toilettes Tycoon (JSON sur disque, voir lib/tycoon-board.js).
+// Toilettes Flocko a fusionné avec Toilettes Tycoon : l'ancienne adresse renvoie vers le nouveau jeu
+app.get(['/toilettes', '/toilettes/'], (_req, res) => res.redirect(301, '/tycoon/'));
+const tycoonBoard = createBoard({ file: process.env.TYCOON_BOARD_FILE || (process.env.NODE_ENV === 'test' ? null : path.join(__dirname, 'data', 'tycoon-board.json')) });
+app.post('/api/tycoon/access', express.json({ limit: '1kb' }), accessHandler());
+app.use('/api/tycoon/account', tycoonAccounts.createRouter(express));
+app.use('/api/tycoon', createRouter(express, tycoonBoard, { adminKey: process.env.TYCOON_ADMIN_KEY }));
+
 // Les routes Infection doivent être enregistrées avant le serveur statique global :
 // /infection/ doit passer par l'injection du HUD couteau.
 const infectionReady = attachInfection({ app, server }).then((runtime) => {
-  app.use(express.static(path.join(__dirname, 'public'), { maxAge: '1h', etag: true }));
+  // pages HTML, scripts et styles toujours revalidés (ETag) : une nouvelle version du site s'affiche sans attendre l'expiration du cache
+  app.use(express.static(path.join(__dirname, 'public'), {
+    maxAge: '1h', etag: true,
+    setHeaders: (res, file) => { if (/\.(html|js|css)$/.test(file)) res.setHeader('Cache-Control', 'no-cache'); },
+  }));
   app.use((_req, res) => res.status(404).type('text').send('Introuvable'));
   return runtime;
 });
@@ -338,6 +368,10 @@ sweeper.unref();
 async function shutdown() {
   io.emit('errorMsg', 'Le serveur redémarre, reconnexion automatique…');
   clearInterval(sweeper);
+  tycoonBoard.flush();
+  ops.close();
+  melee.close();
+  tycoonLobby.close();
   for (const room of rooms.values()) room.destroy();
   for (const room of presidentRooms.values()) room.destroy();
   try { const runtime = await infectionReady; runtime.close(); }
@@ -355,4 +389,4 @@ if (require.main === module) {
     .catch((error) => { console.error('FlockoGames startup failed:', error); process.exit(1); });
 }
 
-module.exports = { app, server, io, rooms, presidentRooms, infectionReady };
+module.exports = { app, server, io, rooms, presidentRooms, infectionReady, tycoonBoard, tycoonAccounts };

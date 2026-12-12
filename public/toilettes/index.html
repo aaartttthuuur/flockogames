@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#2b1a10">
+  <meta name="description" content="Toilettes Flocko : un jeu délirant où tu fais caca, ton pote le mange, et tu peux le câliner. Gratuit sur FlockoGames.">
+  <title>Toilettes Flocko 💩 · FlockoGames</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/toilettes/style.css?v=5">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "/infection/vendor/three.module.js",
+        "three/addons/": "/infection/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <canvas id="scene" aria-label="Salle de bain en 3D"></canvas>
+
+  <div id="hud">
+    <header class="top">
+      <a class="back" href="/" aria-label="Retour à FlockoGames">← Jeux</a>
+      <div class="stats" aria-live="polite">
+        <span class="stat">🪙 <b id="coins">0</b></span>
+        <span class="stat">💩 <b id="eaten">0</b> <small>mangés</small></span>
+      </div>
+      <div class="tools">
+        <button id="muteBtn" class="icon-btn" type="button" aria-label="Couper le son" title="Son">🔊</button>
+        <button id="freeBtn" class="icon-btn" type="button" aria-label="Se balader à 4 pattes (touche F)" aria-pressed="false" title="Balade (F)">🐾</button>
+        <button id="shopBtn" class="icon-btn" type="button" aria-label="Ouvrir la boutique" aria-expanded="false" title="Boutique">🛒</button>
+      </div>
+    </header>
+
+    <div class="meters">
+      <div class="meter joy"><span>💖 Joie</span><div class="bar"><i id="joyFill"></i></div><em id="joyMult">x1</em></div>
+      <div class="meter belly"><span>🍽️ Ventre</span><div class="bar"><i id="bellyFill"></i></div></div>
+    </div>
+
+    <div id="fx" aria-hidden="true"></div>
+    <div id="bubble" class="bubble" hidden></div>
+
+    <aside id="shop" class="shop" hidden aria-label="Boutique">
+      <div class="shop-head"><h2>Boutique</h2><button id="shopClose" class="icon-btn" type="button" aria-label="Fermer">✕</button></div>
+      <ul id="shopList"></ul>
+      <button id="resetBtn" class="reset" type="button">Tout recommencer</button>
+    </aside>
+
+    <div id="toast" class="toast" role="status" hidden></div>
+
+    <div id="joy" class="joy-stick" aria-hidden="true"><i></i></div>
+    <button id="fBtn" class="f-btn" type="button" aria-label="Se balader / revenir (F)" aria-pressed="false">F</button>
+
+    <footer class="bottom">
+      <p id="hint" class="hint">✋ Caresse-le avec ton doigt ou ta souris · F pour te balader</p>
+      <div class="charge" aria-hidden="true"><i id="chargeFill"></i><b class="z1"></b><b class="z2"></b></div>
+      <button id="pooBtn" class="poo" type="button">💩 Faire caca<small>clic ou ESPACE · maintiens pour pousser plus fort (pas trop !)</small></button>
+    </footer>
+  </div>
+
+  <div id="loading" class="loading"><div class="spin">💩</div><p>Chargement du perso…</p></div>
+  <script type="module" src="/toilettes/game.js?v=5"></script>
+</body>
+</html>

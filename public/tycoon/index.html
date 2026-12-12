@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#2b1a10">
+  <meta name="description" content="Flocko Factory : construis ton atelier, collectionne des compagnons Flocko en 3D, fabrique et vends des colis, améliore tes lignes et échange avec tes amis.">
+  <title>Flocko Factory 🏭 · FlockoGames</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/tycoon/style.css">
+  <script type="importmap">
+    { "imports": { "three": "/infection/vendor/three.module.js", "three/addons/": "/infection/jsm/" } }
+  </script>
+</head>
+<body>
+  <canvas id="scene" aria-label="L’usine Flocko en 3D"></canvas>
+
+  <div id="hud">
+    <header class="top">
+      <a class="back" href="/" aria-label="Retour à FlockoGames">←</a>
+      <div class="money">
+        <div class="cash">💵 <b id="cash">0</b></div>
+        <div class="sub"><span id="rate">0 $/s</span> · <span id="regTxt">Stock 0</span></div>
+        <div id="boostTxt" class="boost" hidden></div>
+        <button id="roomTxt" class="room" type="button" hidden></button>
+      </div>
+      <div class="tools">
+        <button id="giftBtn" class="gift" type="button" aria-label="Pack gratuit">🎁</button>
+        <button id="emoBtn" class="icon-btn" type="button" aria-label="Emotes" aria-expanded="false">😂</button>
+        <button id="muteBtn" class="icon-btn" type="button" aria-label="Son">🔊</button>
+        <button id="menuBtn" class="icon-btn menu" type="button" aria-label="Menu" aria-expanded="false">☰</button>
+      </div>
+    </header>
+
+    <aside id="drawer" class="drawer" hidden aria-label="Menu du jeu">
+      <nav class="tabs" role="tablist">
+        <button type="button" role="tab" data-tab="up" aria-selected="false">⚙️ Amélior.</button>
+        <button type="button" role="tab" data-tab="coll" aria-selected="false">🐾 Pets</button>
+        <button type="button" role="tab" data-tab="packs" aria-selected="true">🥚 Capsules</button>
+        <button type="button" role="tab" data-tab="quests" aria-selected="false">📜 Quêtes</button>
+        <button type="button" role="tab" data-tab="minigames" aria-selected="false">🎮 Jeux</button>
+        <button type="button" role="tab" data-tab="more" aria-selected="false">••• Plus<i id="moreDot" class="dot" hidden></i></button>
+        <button id="drawerClose" class="x" type="button" aria-label="Fermer">✕</button>
+      </nav>
+      <section data-pane="packs"><div id="packQty" class="seg" role="group" aria-label="Nombre de capsules à ouvrir"><span>Ouvrir :</span><button type="button" data-n="1" aria-pressed="true">×1</button><button type="button" data-n="5" aria-pressed="false">×5</button><button type="button" data-n="10" aria-pressed="false">×10</button></div><ul id="packList" class="list"></ul><p id="packNote" class="note"></p></section>
+      <section data-pane="coll" hidden><p id="collInfo" class="me"></p><button id="autoEquip" class="btn" type="button">🏭 Affecter mes meilleurs pets aux lignes</button><div class="duo"><button id="fuseAll" class="btn alt" type="button">⚗️ Tout fusionner (3→1)</button><button id="sellAll" class="btn alt" type="button">💰 Vendre les doublons</button></div><div id="collGrid" class="coll"></div><p class="note">Chaque pet est un modèle Flocko 3D avec ses propres couleurs et accessoires. Les doublons non affectés peuvent être vendus, échangés ou fusionnés : 3 pets identiques donnent 1 pet de la rareté au-dessus. Chaque nouveau pet augmente ta production.</p></section>
+      <section data-pane="up" hidden><ul id="upList" class="list"></ul></section>
+      <section data-pane="quests" hidden><div class="daily-card"><button id="dailyBtn" class="btn" type="button">🎁 Récompense quotidienne</button><p id="dailyInfo" class="note"></p></div><div class="mini-card side-quest"><p class="me">🧭 Missions des PNJ</p><p id="sideQuestInfo" class="note">Cherche les personnages qui se promènent sur la place.</p></div><ul id="questList" class="list"></ul><p class="note">Termine les contrats, récupère ta récompense quotidienne et améliore tes lignes.</p></section>
+      <section data-pane="arcade" hidden>
+        <p class="me">🎪 LES JEUX DE LA PLACE</p>
+        <p class="note">Trois stands sont installés en bordure de la place centrale. Avance sur le rond vert d’un stand, ou lance le jeu d’ici.</p>
+        <ul id="gameList" class="list"></ul>
+        <p class="note">Les récompenses sont de l’argent, des capsules offertes et de la surcadence ×2 (cumulable jusqu’à 30 min).</p>
+      </section>
+      <section data-pane="ach" hidden>
+        <p id="achInfo" class="me"></p>
+        <ul id="achList" class="list"></ul>
+        <p class="note">Récupère la récompense de chaque succès accompli.</p>
+      </section>
+      <section data-pane="obby" hidden>
+        <p id="obbyInfo" class="me">FLOCKO SKY RUN · Parcours extrême en 12 plateformes</p>
+        <p id="obbyStats" class="note">Atteins le portail au sommet pour gagner de l’argent et des points de saison.</p>
+        <button id="obbyTeleport" class="btn" type="button">🌀 Aller au départ du parcours</button>
+        <button id="obbyExitMenu" class="btn danger" type="button">↩️ Quitter le parcours / mini-jeu</button>
+        <p class="note">Sprint + Espace pour sauter · Sur mobile, utilise le bouton ↗. Les checkpoints verts sauvegardent ton étape.</p>
+        <h3 class="section-title">🏆 Classement des champions</h3>
+        <ol id="obbyBoard" class="board"></ol>
+        <p id="obbyNote" class="note"></p>
+      </section>
+      <section data-pane="minigames" hidden>
+        <div class="mini-card">
+          <p class="me">🎮 LES DÉFIS FLOCKO</p>
+          <h3 id="miniGameTitle">Prochain mini-jeu</h3>
+          <p id="miniGameInfo" class="note">Un nouveau défi apparaît automatiquement dans ton salon environ toutes les 1 min 45.</p>
+          <p id="miniGameStatus" class="mini-status">Rejoins un salon en ligne pour participer avec les autres joueurs.</p>
+          <div class="mini-actions">
+            <button id="miniGameJoin" class="btn" type="button" disabled>Participer</button>
+            <button id="miniGameLeave" class="btn danger" type="button" hidden>Quitter le mini-jeu</button>
+          </div>
+          <p id="miniGameProgress" class="note"></p>
+          <p id="taxStatus" class="note"></p>
+          <ol id="miniGameBoard" class="mini-board" aria-live="polite"></ol>
+        </div>
+        <h3 class="section-title">🎲 La rotation des défis</h3>
+        <ol class="mini-list">
+          <li>🏁 Sky Run — saute de plateforme en plateforme jusqu’au trophée.</li>
+          <li>💎 Crystal Rush — récupère 5 cristaux lumineux.</li>
+          <li>🚩 Checkpoint Race — traverse les 5 arches dans le bon ordre.</li>
+          <li>🚦 Feu rouge / feu vert — avance au vert et arrête-toi au rouge.</li>
+          <li>📦 Livraison Express — rapporte 3 colis au dépôt vert.</li>
+          <li>🪙 Coin Rush — ramasse 6 pièces dorées et attrape les pads bleus pour un turbo temporaire.</li>
+          <li>🗝️ Treasure Hunt — trouve 5 coffres cachés grâce au radar chaud/froid.</li>
+          <li>⭕ Ring Sprint — traverse les 6 anneaux dans l’ordre.</li>
+          <li>🌋 Lava Escape — saute au-dessus de la lave et atteins le bunker.</li>
+          <li>☄️ Meteor Dodge — évite les météorites dont la cadence accélère avec le temps.</li>
+          <li>💣 Patate chaude — passe la bombe avant son explosion.</li>
+          <li>🏭 Factory Survival — évite les presses mécaniques qui accélèrent pendant la manche.</li>
+          <li>👑 King of the Hill — contrôle la zone mobile pour marquer des points.</li>
+        </ol>
+        <p class="note">Les manches durent jusqu’à 75 secondes. Certains défis se jouent à l’élimination ou au score : survivre et bien se placer compte autant que courir vite.</p>
+      </section>
+      <section data-pane="more" hidden>
+        <p class="me">Autres fonctions</p>
+        <button type="button" class="btn alt" data-open-tab="arcade">🎪 Jeux de la place<i id="gamesDot" class="dot" hidden></i></button>
+        <button type="button" class="btn alt" data-open-tab="ach">🏅 Succès<i id="achDot" class="dot" hidden></i></button>
+        <button type="button" class="btn alt" data-open-tab="obby">🏁 Sky Run et championnat</button>
+        <button type="button" class="btn alt" data-open-tab="trade">🔁 Échanger des pets</button>
+        <button type="button" class="btn alt" data-open-tab="room">👥 Salon et amis</button>
+        <button type="button" class="btn alt" data-open-tab="board">🏆 Classement mondial</button>
+        <button type="button" class="btn alt" data-open-tab="opts">⚙️ Compte et paramètres</button>
+      </section>
+      <section data-pane="trade" hidden>
+        <p id="tradeInfo" class="me"></p>
+        <ul id="tradePlayers" class="board"></ul>
+        <div id="tradePanel" hidden>
+          <p id="tradePartnerTitle" class="me"></p>
+          <p class="note">Choisis les pets non affectés que tu proposes. L’échange ne passe que lorsque vous confirmez tous les deux.</p>
+          <div id="tradeInventory" class="trade-grid"></div>
+          <p id="tradeMine" class="trade-offer"></p>
+          <p id="tradeTheirs" class="trade-offer"></p>
+          <p id="tradeStatus" class="note"></p>
+          <button id="tradeConfirm" class="btn" type="button">Confirmer mon offre</button>
+          <button id="tradeCancel" class="btn danger" type="button">Annuler l’échange</button>
+        </div>
+        <p class="note">Les pets affectés à tes machines ne peuvent pas être proposés. Les deux joueurs doivent confirmer avant le transfert.</p>
+      </section>
+      <section data-pane="room" hidden>
+        <p id="roomInfo" class="me"></p>
+        <ol id="roomList" class="board"></ol>
+        <button id="inviteBtn" class="btn" type="button">🔗 Copier le lien d’invitation</button>
+        <button id="leaveBtn" class="btn danger" type="button">Quitter le salon</button>
+        <p id="roomNote" class="note"></p>
+      </section>
+      <section data-pane="board" hidden>
+        <p id="boardMe" class="me"></p>
+        <ol id="boardList" class="board"></ol>
+        <p id="boardNote" class="note"></p>
+      </section>
+      <section data-pane="opts" hidden>
+        <label class="field">Ton pseudo<input id="nameInput" maxlength="16" autocomplete="off" placeholder="Pseudo (2 à 16)"></label>
+        <button id="nameSave" class="btn" type="button">Enregistrer le pseudo</button>
+        <button id="autoSellBtn" class="btn alt" type="button">💰 Vente auto des doublons : non</button>
+        <p id="accountStatus" class="me">Mode invité · sauvegarde sur cet appareil</p>
+        <button id="accountOpen" class="btn alt" type="button">👤 Se connecter à mon compte</button>
+        <button id="accountLogout" class="btn danger" type="button" hidden>Se déconnecter du compte</button>
+        <button id="lookBtn" class="btn" type="button">🎨 Changer l'apparence Flocko</button>
+        <button id="qualBtn" class="btn" type="button">⚙️ Qualité : auto</button>
+        <button id="resetBtn" class="btn danger" type="button">Tout recommencer</button>
+        <p class="note">Déplacement : ZQSD / WASD / flèches · Maj pour courir · glisse pour tourner la caméra · molette pour zoomer · E : parler à un habitant ou proposer un échange à un joueur proche (sinon surcadence) · F câline · 1 à 8 : emotes.</p>
+      </section>
+    </aside>
+
+    <div id="fx" aria-hidden="true"></div>
+    <div id="toast" class="toast" role="status" hidden></div>
+    <div id="mgHud" class="mghud" hidden><span id="catchInfo">🎯 0 pt · ⏱ 30 s</span><button id="catchQuit" type="button">Quitter</button></div>
+    <div id="ctx" class="ctx" hidden></div>
+    <section id="npcDialog" class="npc-dialog" hidden aria-live="polite">
+      <div class="npc-dialog-card">
+        <div class="npc-dialog-head"><strong id="npcDialogName">Habitant</strong><button id="npcClose" type="button" aria-label="Fermer le dialogue">✕</button></div>
+        <p id="npcDialogText">Bonjour !</p>
+        <div class="npc-dialog-actions">
+          <button id="npcChatBtn" type="button">💬 Discuter</button>
+          <button id="npcGossipBtn" type="button">🗣️ Parler des autres</button>
+          <button id="npcQuestBtn" type="button">📜 Mission</button>
+        </div>
+        <small>Approche-toi d’un habitant et appuie sur E pour lui parler.</small>
+      </div>
+    </section>
+    <div id="emoBar" class="emobar" hidden></div>
+    <div id="runControls" class="run-controls" hidden>
+      <span>🏁 Sky Run en cours</span>
+      <button id="obbyExit" type="button">Quitter</button>
+    </div>
+    <div id="miniHud" class="mini-hud" hidden aria-live="polite">
+      <div class="mini-hud-top"><strong id="miniHudTitle">🎮 Défi Flocko</strong><span id="miniHudTimer">DÉPART · 00:06</span></div>
+      <p id="miniHudObjective">Prépare-toi !</p>
+      <div class="mini-hud-track"><i id="miniHudFill"></i></div>
+    </div>
+    <div id="miniGameNotice" class="mini-notice" hidden>
+      <span id="miniGameNoticeText">🎮 Un défi Flocko commence !</span>
+      <button id="miniGameOpen" type="button">Voir</button>
+    </div>
+
+
+    <div id="reveal" class="reveal" hidden aria-live="polite">
+      <div id="revBg" class="bg"></div>
+      <button id="revPack" type="button" aria-label="Ouvrir le pack">📦</button>
+      <div id="revCard" class="rev-card" hidden>
+        <span id="revNew" class="new" hidden>NOUVEAU !</span>
+        <div class="pic"><img id="revImg" alt="" hidden><span id="revIco"></span></div>
+        <div id="revRar" class="rar"></div><h2 id="revName"></h2><p id="revMult"></p><p id="revPlaced" class="pl"></p><div id="revList" class="rev-list" hidden></div>
+        <div class="acts"><button id="revAgain" class="btn" type="button">Encore</button><button id="revOk" class="btn alt" type="button">OK</button></div>
+      </div>
+    </div>
+
+    <div id="touch" class="touch" hidden>
+      <div id="stick" class="stick"><i id="knob"></i></div>
+      <button id="petBtn" class="act pet" type="button" aria-label="Câliner">💖</button>
+      <button id="jumpBtn" class="act jump" type="button" aria-label="Sauter">↗</button>
+      <button id="actBtn" class="act" type="button" aria-label="Activer">⚡</button>
+    </div>
+  </div>
+
+  <div id="wheelModal" class="modal" hidden>
+    <div class="card wheel-card">
+      <h1>🎡 Roue de la chance</h1>
+      <div class="wheel-wrap"><div class="ptr" aria-hidden="true">▼</div><canvas id="wheelCv" width="560" height="560" aria-label="Roue de la chance"></canvas></div>
+      <p id="wheelMsg" class="note" aria-live="polite"></p>
+      <button id="wheelSpin" class="btn" type="button">Tourner !</button>
+      <button id="wheelClose" class="btn ghost" type="button">Fermer</button>
+    </div>
+  </div>
+
+  <div id="memModal" class="modal" hidden>
+    <div class="card mem-card">
+      <h1>🃏 Memory Flocko</h1>
+      <div class="membar"><i id="memBar"></i></div>
+      <p id="memInfo" class="note" aria-live="polite"></p>
+      <div id="memGrid" class="memgrid"></div>
+      <button id="memStart" class="btn" type="button">Commencer</button>
+      <button id="memClose" class="btn ghost" type="button">Fermer</button>
+    </div>
+  </div>
+
+  <div id="resModal" class="modal" hidden>
+    <div class="card">
+      <div id="resStars" class="emoji"></div>
+      <h1 id="resTitle"></h1>
+      <p id="resText"></p>
+      <p id="resReward" class="note"></p>
+      <button id="resOk" class="btn" type="button">Super !</button>
+    </div>
+  </div>
+
+  <div id="gateModal" class="modal" hidden>
+    <form id="gateForm" class="card">
+      <div class="emoji">🔐</div>
+      <h1>Accès réservé</h1>
+      <p>Entre le code pour jouer à Flocko Factory.</p>
+      <input id="gateCode" type="password" inputmode="numeric" maxlength="16" autocomplete="off" placeholder="Code d’accès" aria-label="Code d’accès">
+      <button class="btn" type="submit">Entrer</button>
+      <p id="gateErr" class="err" role="alert"></p>
+    </form>
+  </div>
+
+  <div id="accountModal" class="modal" hidden>
+    <form id="accountForm" class="card" autocomplete="on">
+      <div class="emoji">👤</div>
+      <h1>Ton compte Flocko</h1>
+      <p id="accountIntro">Choisis ton compte dans la liste, ou crée-en un nouveau.</p>
+      <div id="accountList" class="acc-list" role="list"></div>
+      <div id="accountPick" hidden>
+        <p id="accountWho" class="me"></p>
+        <input id="accountUsername" maxlength="16" minlength="3" autocomplete="username" placeholder="Ton pseudo (3 à 16 caractères)" hidden>
+        <input id="accountPassword" type="password" maxlength="128" minlength="4" autocomplete="current-password" placeholder="Mot de passe">
+        <button id="accountLogin" class="btn" type="button">Se connecter</button>
+        <button id="accountBack" class="btn ghost" type="button">← Autre compte</button>
+      </div>
+      <button id="accountNew" class="btn alt" type="button">➕ Créer un nouveau compte</button>
+      <button id="accountGuest" class="btn ghost" type="button">Continuer en invité</button>
+      <p id="accountErr" class="err" role="alert"></p>
+      <p id="accountHint" class="note"></p>
+    </form>
+  </div>
+
+  <div id="nameModal" class="modal" hidden>
+    <form id="nameForm" class="card">
+      <div class="emoji">📦</div>
+      <h1>Flocko Factory</h1>
+      <p>Construis ton usine, collectionne des compagnons Flocko en 3D, fabrique des colis et échange tes meilleurs pets avec tes amis.</p>
+      <input id="nameFirst" maxlength="16" autocomplete="off" placeholder="Ton pseudo" required>
+      <button id="goAuto" class="btn" type="button">🌍 Jouer en ligne</button>
+      <button id="goCreate" class="btn alt" type="button">🔒 Créer un salon privé</button>
+      <div class="row"><input id="codeIn" maxlength="6" autocomplete="off" placeholder="CODE du salon" aria-label="Code du salon"><button id="goCode" class="btn alt" type="button">Rejoindre</button></div>
+      <button id="goSolo" class="btn ghost" type="button">🧍 Jouer solo</button>
+      <p id="modalErr" class="err" role="alert"></p>
+    </form>
+  </div>
+
+  <div id="tradeInviteModal" class="modal" hidden>
+    <div class="card">
+      <div class="emoji">🤝</div>
+      <h1>Demande d’échange</h1>
+      <p id="tradeInviteText">Un joueur veut échanger.</p>
+      <button id="tradeAccept" class="btn" type="button">Accepter</button>
+      <button id="tradeDecline" class="btn danger" type="button">Refuser</button>
+    </div>
+  </div>
+  <div id="loading" class="loading"><div class="spin">📦</div><p>Construction de l’usine…</p></div>
+  <script>
+    // Affiche les erreurs du module de démarrage au lieu de laisser l'écran de chargement tourner sans explication.
+    (() => {
+      const explain = (message) => {
+        const panel = document.getElementById('loading');
+        if (!panel || panel.classList.contains('done') || panel.dataset.error) return;
+        panel.dataset.error = '1';
+        const p = panel.querySelector('p');
+        if (p) p.textContent = 'Démarrage impossible : ' + String(message || 'erreur inconnue').slice(0, 180);
+        const retry = document.createElement('button');
+        retry.type = 'button';
+        retry.textContent = 'Réessayer';
+        retry.style.cssText = 'border:0;border-radius:12px;padding:12px 22px;background:#ffd54a;color:#3a2308;font:800 16px system-ui;cursor:pointer;margin-top:12px';
+        retry.addEventListener('click', () => location.reload());
+        panel.appendChild(retry);
+      };
+      window.addEventListener('error', (event) => explain(event.message || 'Erreur JavaScript'));
+      window.addEventListener('unhandledrejection', (event) => explain(event.reason?.message || event.reason || 'Erreur de chargement'));
+      setTimeout(() => {
+        const panel = document.getElementById('loading');
+        if (panel && !panel.classList.contains('done') && !panel.dataset.error) {
+          explain('Le jeu ne répond pas après 25 secondes. Recharge la page ; vérifie aussi que WebGL est activé dans ton navigateur.');
+        }
+      }, 25000);
+    })();
+  </script>
+  <script src="/socket.io/socket.io.js"></script>
+  <div id="taxModal" class="modal" hidden>
+    <div class="card tax-card">
+      <div class="emoji">🧾</div>
+      <h1>Contrôle URSSAF</h1>
+      <p id="taxDialogue">Un inspecteur arrive…</p>
+      <div class="tax-wheel-wrap"><span class="tax-pointer" aria-hidden="true">▼</span>
+        <div id="taxWheel" class="tax-wheel" role="img" aria-label="Roulette des prélèvements">
+          <b class="tax-label tl-1">5%</b><b class="tax-label tl-2">8%</b><b class="tax-label tl-3">12%</b><b class="tax-label tl-4">15%</b>
+          <b class="tax-label tl-5">18%</b><b class="tax-label tl-6">22%</b><b class="tax-label tl-7">28%</b><b class="tax-label tl-8">35%</b><span>€</span>
+        </div>
+      </div>
+      <p id="taxResult" class="tax-result">La roulette n’a pas encore parlé…</p>
+      <button id="taxSpin" class="btn" type="button">🎰 Lancer la roulette</button>
+      <button id="taxClose" class="btn alt" type="button" hidden>Retour à l’usine</button>
+    </div>
+  </div>
+  <script type="module" src="/tycoon/main.js"></script>
+</body>
+</html>

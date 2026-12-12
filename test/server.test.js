@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { io: connect } = require('socket.io-client');
-const { server, io, rooms } = require('../server');
+const { server, io, rooms, infectionReady } = require('../server');
 
 const once = (socket, event) => new Promise((resolve) => socket.once(event, resolve));
 const waitFor = (socket, pred, ms = 3000) =>
@@ -19,6 +19,7 @@ const waitFor = (socket, pred, ms = 3000) =>
   });
 
 test('parcours complet à deux joueurs via Socket.IO', async (t) => {
+  const runtime = await infectionReady;
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const url = `http://127.0.0.1:${server.address().port}`;
   const a = connect(url, { transports: ['websocket'] });
@@ -27,6 +28,7 @@ test('parcours complet à deux joueurs via Socket.IO', async (t) => {
     a.close();
     b.close();
     for (const room of rooms.values()) room.destroy();
+    runtime.close();
     io.close();
   });
   await Promise.all([once(a, 'connect'), once(b, 'connect')]);
@@ -54,7 +56,7 @@ test('parcours complet à deux joueurs via Socket.IO', async (t) => {
 
   // seul l'hôte peut démarrer
   b.emit('start');
-  assert.equal(await once(b, 'errorMsg'), "Seul l'hôte peut lancer la manche.");
+  assert.equal(await once(b, 'errorMsg'), 'Seul l’hôte peut lancer la manche.');
 
   const playing = waitFor(a, (s) => s.phase === 'playing' || s.phase === 'finished');
   a.emit('start');

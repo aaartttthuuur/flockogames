@@ -1,0 +1,39 @@
+name: Validate FlockoGames
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Prepare Infection runtime
+        run: npm run prestart
+      - name: Check Tycoon JavaScript syntax
+        run: |
+          node --input-type=module --check < public/tycoon/main.js
+          node --input-type=module --check < public/tycoon/chars.js
+          node --input-type=module --check < public/tycoon/data.js
+          node --input-type=module --check < public/tycoon/net.js
+          node --input-type=module --check < public/tycoon/plot.js
+          node --input-type=module --check < public/tycoon/account.js
+          node --input-type=module --check < public/tycoon/obby.js
+          node --input-type=module --check < public/tycoon/minigames.js
+          node --check lib/tycoon-accounts.js
+          node --check lib/tycoon-lobby.js
+          node --check test/tycoon-minigames.test.js
+          node --check server.js
+      - name: Run test suite
+        run: npm test

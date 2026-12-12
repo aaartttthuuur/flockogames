@@ -76,3 +76,4 @@ button,input{font:inherit;color:inherit}
 @media(max-width:340px){
   .games{grid-template-columns:1fr}
 }
+.home-footer a{color:var(--fg-text-2);text-decoration:none}.home-footer a:hover{color:var(--fg-text)}
