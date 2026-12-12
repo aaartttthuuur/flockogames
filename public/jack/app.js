@@ -164,8 +164,8 @@
       h('strong', {}, p.isDealer ? 'D ' : '', p.name, isMe ? h('em', { text: ' (toi)' }) : null),
       h('div', { class: 'chip-wallet' },
         h('span', { class: 'chip-pile', text: '◉' }),
-        h('strong', { text: p.chips.toLocaleString('fr-FR') + ' jetons' }),
-        h('small', { text: 'DANS LE POT ' + (p.contribution || 0) })
+        h('strong', { text: p.chips.toLocaleString('fr-FR') }),
+        h('small', { text: 'Pot ' + (p.contribution || 0) })
       ),
       cards,
       h('small', { class: 'seat-info', text: status + (p.streetBet ? ' · Mise ' + p.streetBet : '') + (p.connected ? '' : ' · hors ligne') })
@@ -299,7 +299,7 @@
     }
     const phaseLabel = board.length < 3 ? 'préflop' : board.length === 3 ? 'après le flop' : board.length === 4 ? 'après le turn' : 'après la river';
     panel.replaceChildren(
-      h('span', { class:'odds-label', text:'CHANCE ESTIMÉE DE GAGNER' }),
+      h('span', { class:'odds-label', text:'CHANCE DE GAGNER' }),
       h('strong', { class:'odds-value', text:odds.win.toFixed(1).replace('.',',') + ' %' }),
       h('span', { class:'odds-detail', text:'Équité du pot ' + odds.equity.toFixed(1).replace('.',',') + ' % · Partage ' + odds.tie.toFixed(1).replace('.',',') + ' % · ' + phaseLabel })
     );
@@ -326,7 +326,7 @@
       const cards = h('div', { class: 'hand' });
       renderHand(cards, p.id + ':' + index, entry.cards || p.hand);
       if (hands.length > 1) {
-        handBox.append(h('small', { class: 'hand-label', text: 'MAIN ' + (index + 1) + ' · MISE ' + entry.bet }));
+        handBox.append(h('small', { class: 'hand-label', text: 'Main ' + (index + 1) + ' · mise ' + entry.bet }));
       }
       handBox.append(cards);
       if (entry.result) {
@@ -351,7 +351,7 @@
       'div',
       { class: classes.join(' ') },
       h('strong', {}, s.hostId === p.id ? '♛ ' : '', p.name, isMe ? h('em', { text: ' (toi)' }) : null),
-      h('div', { class: 'chip-wallet' }, h('span', { class: 'chip-pile', text: '◉' }), h('strong', { text: p.chips.toLocaleString('fr-FR') + ' jetons' }), h('small', { text: 'MISE ' + p.bet })),
+      h('div', { class: 'chip-wallet' }, h('span', { class: 'chip-pile', text: '◉' }), h('strong', { text: p.chips.toLocaleString('fr-FR') }), h('small', { text: 'Mise ' + p.bet })),
       hand,
       h('small', { class: 'seat-info', text: info + (p.connected ? '' : ' · hors ligne') }),
     );
@@ -370,13 +370,13 @@
       pokerRoundSeen = s.round;
     }
     $('table').classList.toggle('poker-mode', isPoker);
-    $('gameEyebrow').textContent = isPoker ? 'TEXAS HOLD’EM · TABLE PUBLIQUE OU PRIVÉE' : 'BLACKJACK · TABLE PUBLIQUE OU PRIVÉE';
+    $('gameEyebrow').textContent = isPoker ? 'TEXAS HOLD’EM' : 'BLACKJACK';
     $('gameTitle').textContent = isPoker ? 'Poker' : 'Blackjack';
     $('dealer').classList.toggle('hidden', isPoker);
     $('communityBoard').classList.toggle('hidden', !isPoker);
     $('tableFoot').textContent = isPoker
-      ? 'TEXAS HOLD’EM · 2 CARTES PRIVÉES · BLINDES 10 / 20 · LES CARTES SONT MASQUÉES JUSQU’AU CLIC'
-      : 'BLACKJACK CLUB · 21 · AS = 1 OU 11 · BLACKJACK PAIE 3:2';
+      ? 'Texas Hold’em · 2 cartes privées · Blindes 10 / 20 · Tes cartes restent masquées jusqu’au clic'
+      : 'Blackjack · As = 1 ou 11 · Le blackjack paie 3:2';
 
     if (isPoker) {
       renderHand($('boardhand'), 'community:' + s.round, s.board || []);

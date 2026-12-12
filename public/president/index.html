@@ -2,35 +2,77 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#101027"><meta name="description" content="Flocko Président : jeu de cartes multijoueur en ligne.">
-<title>Flocko Président · FlockoGames</title>
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/president/style.css">
-<script src="/socket.io/socket.io.js" defer></script><script src="/president/app.js" defer></script>
+<meta name="theme-color" content="#0b0b0f"><meta name="description" content="Flocko Président : jeu de cartes multijoueur en ligne.">
+<title>Président · FlockoGames</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/ui/flocko.css?v=1">
+<link rel="stylesheet" href="/ui/game.css?v=1">
+<link rel="stylesheet" href="/president/style.css?v=2">
+<script src="/socket.io/socket.io.js" defer></script><script src="/president/app.js?v=2" defer></script>
 </head>
 <body>
-<header class="topbar"><a class="brand" href="/"> <span class="brand-mark">F</span><span>Flocko<b>Games</b></span></a><div class="top-right"><span class="live"><i></i>Multijoueur</span><a class="back" href="/">← Tous les jeux</a></div></header>
-<main class="shell">
-<section class="hero"><div><p class="eyebrow">LE CLASSIQUE ENTRE AMIS</p><h1>Flocko <em>Président</em></h1><p class="sub">Débarrasse-toi de tes cartes. Prends la tête de la table.</p><details class="rules-box" style="margin-top:12px;max-width:560px;font-size:13px;line-height:1.5;opacity:.9"><summary style="cursor:pointer;font-weight:700">📜 Les règles</summary><p>Ordre : 3 &lt; 4 &lt; … &lt; R &lt; As &lt; <b>2</b>. Joue autant de cartes que le pli (simple, paire, brelan, carré), de valeur <b>égale ou supérieure</b>. Valeur égale : <b>« … ou rien »</b>, les suivants doivent jouer la même valeur ou passer. Un <b>2</b> remporte le pli tout de suite. Un <b>carré</b> déclenche la <b>révolution</b> (ordre inversé, le 3 devient la plus forte) ; un autre carré l’annule. On peut <b>couper</b> en complétant un carré hors de son tour. Interdit de finir sur la carte la plus forte : celui qui n’a plus qu’elle termine dernier. 1re manche : la dame de cœur commence. Ensuite <b>échange</b> : le Trou du cul donne ses 2 meilleures cartes au Président qui lui rend ses 2 plus faibles (1 carte entre Vice-trou et Vice-président à 4 joueurs et plus), et le Trou du cul commence.</p></details></div><div class="hero-chip"><span>♠</span><span>♥</span><span>♦</span><span>♣</span></div></section>
-<section id="entry" class="entry panel">
-<div class="entry-copy"><span class="eyebrow">REJOINS LA TABLE</span><h2>La prochaine place est pour toi.</h2><p>Crée un salon privé ou retrouve tes amis avec un code à 6 caractères.</p><div class="rules"><span>52 cartes</span><span>2 à 8 joueurs</span><span>Parties gratuites</span></div></div>
-<div class="entry-form"><label for="playerName">Ton pseudo</label><input id="playerName" maxlength="16" autocomplete="nickname" placeholder="Ex. Arthur"><label class="public-toggle"><input id="publicRoom" type="checkbox" checked><span>Rendre mon salon public</span></label><button id="createBtn" class="primary">Créer une partie <span>→</span></button><div class="join-row"><input id="roomCode" maxlength="6" placeholder="CODE SALON" aria-label="Code du salon"><button id="joinBtn" class="secondary">Rejoindre</button></div><p id="entryError" class="error" role="alert"></p></div>
-</section>
-<section id="publicLobby" class="public-lobby panel">
-  <div class="public-lobby-head"><div><span class="eyebrow">EN LIGNE</span><h2>Salons publics</h2><p>Rejoins une table ouverte sans code.</p></div><button id="refreshRooms" class="secondary">Actualiser</button></div>
-  <div id="publicRoomList" class="public-room-list"><p class="empty-rooms">Recherche des salons disponibles…</p></div>
-</section>
-<section id="game" class="game hidden">
-<div class="game-head"><div><span class="eyebrow">TABLE PRIVÉE</span><h2>Salon <strong id="codeLabel">------</strong> <button id="copyCode" class="copy" aria-label="Copier le code">Copier</button></h2></div><div class="game-head-actions"><span id="roundLabel" class="round-pill">EN ATTENTE</span><button id="leaveBtn" class="quiet">Quitter</button></div></div>
-<div class="table-wrap"><div class="table-glow"></div><div id="players" class="players"></div><div class="center-table"><div class="table-emblem">F<span>♠</span></div><p id="statusText">En attente des joueurs…</p><div id="trick" class="trick"></div></div></div>
-<div id="lobbyControls" class="lobby-controls"><div><b>La table est prête ?</b><span>Partage le code et lance quand tout le monde est là.</span></div><button id="startBtn" class="primary">Lancer la partie</button></div>
-<div id="playControls" class="play-controls hidden"><div class="hand-head"><div><b>Ta main</b><span id="handHint">Sélectionne une carte ou un groupe de même valeur.</span></div><span id="handCount" class="count-pill">0 cartes</span></div><div id="hand" class="hand"></div><div class="action-row"><button id="passBtn" class="secondary">Passer</button><button id="cutBtn" class="secondary hidden">Couper le carré</button><button id="playBtn" class="primary" disabled>Jouer la sélection <span>→</span></button></div></div>
-<div id="results" class="results panel hidden"><div><span class="eyebrow">FIN DE MANCHE</span><h2>Le classement</h2></div><ol id="ranking"></ol><button id="nextBtn" class="primary">Rejouer</button></div>
-</section>
-<aside class="flocko-ad-slot" data-flocko-banner="300x250" aria-label="Publicité"></aside>
-<footer>FlockoGames · Jeu de cartes gratuit · Aucun argent réel</footer>
+<header class="fg-topbar">
+  <a class="fg-brand" href="/" aria-label="FlockoGames, accueil">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#8b7cff"/><path d="M11 23V9h10M11 16h8" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="22.500" cy="22.500" r="2.300" fill="#fff"/></svg>
+    <span><strong>Président</strong></span>
+  </a>
+  <div class="fg-topbar-right"><span class="fg-status"><i></i>Multijoueur</span><a class="fg-back" href="/">← Tous les jeux</a></div>
+</header>
+
+<main class="fg-page">
+  <section class="hero" id="hero">
+    <p class="fg-eyebrow">Jeu de cartes · 2 à 8 joueurs</p>
+    <h1>Président</h1>
+    <p>Débarrasse-toi de tes cartes avant les autres et prends la tête de la table.</p>
+  </section>
+
+  <div class="gate" id="gate">
+    <section id="entry" class="panel entry">
+      <div class="panel-head"><h2>Nouvelle partie</h2><p>Crée un salon ou rejoins tes amis avec un code à 6 caractères.</p></div>
+      <div class="field"><label for="playerName">Pseudo</label><input id="playerName" maxlength="16" autocomplete="nickname" placeholder="Ex. Arthur"></div>
+      <label class="public-toggle"><input id="publicRoom" type="checkbox" checked><span>Visible dans la liste publique</span></label>
+      <button id="createBtn" class="primary block">Créer la partie</button>
+      <div class="divider"><span>ou rejoindre avec un code</span></div>
+      <div class="join-row"><input id="roomCode" maxlength="6" placeholder="CODE" aria-label="Code du salon" autocomplete="off" spellcheck="false"><button id="joinBtn" class="secondary">Rejoindre</button></div>
+      <p id="entryError" class="error" role="alert"></p>
+      <details class="rules-box">
+        <summary>Les règles</summary>
+        <p>Ordre : 3 &lt; 4 &lt; … &lt; R &lt; As &lt; <b>2</b>. Joue autant de cartes que le pli (simple, paire, brelan, carré), de valeur <b>égale ou supérieure</b>. Valeur égale : <b>« … ou rien »</b>, les suivants doivent jouer la même valeur ou passer. Un <b>2</b> remporte le pli tout de suite. Un <b>carré</b> déclenche la <b>révolution</b> (ordre inversé, le 3 devient la plus forte) ; un autre carré l’annule. On peut <b>couper</b> en complétant un carré hors de son tour. Interdit de finir sur la carte la plus forte : celui qui n’a plus qu’elle termine dernier.</p>
+        <p>1re manche : la dame de cœur commence. Ensuite <b>échange</b> : le Trou du cul donne ses 2 meilleures cartes au Président qui lui rend ses 2 plus faibles (1 carte entre Vice-trou et Vice-président à 4 joueurs et plus), et le Trou du cul commence.</p>
+      </details>
+    </section>
+
+    <section id="publicLobby" class="panel public-lobby">
+      <div class="public-lobby-head"><h2>Salons publics</h2><button id="refreshRooms" class="ghost small-btn">Actualiser</button></div>
+      <div id="publicRoomList" class="public-room-list"><p class="empty-rooms">Recherche des salons disponibles…</p></div>
+    </section>
+  </div>
+
+  <section id="game" class="game hidden">
+    <div class="game-head">
+      <div><small class="game-eyebrow">PRÉSIDENT</small><h2>Salon <strong id="codeLabel">------</strong> <button id="copyCode" class="ghost small-btn copy" aria-label="Copier le code">Copier</button></h2></div>
+      <div class="game-head-actions"><span id="roundLabel" class="round-pill">EN ATTENTE</span><button id="leaveBtn" class="ghost danger-ghost">Quitter</button></div>
+    </div>
+    <div class="table-wrap">
+      <div id="players" class="players"></div>
+      <div class="center-table">
+        <p id="statusText">En attente des joueurs…</p>
+        <div id="trick" class="trick"></div>
+      </div>
+    </div>
+    <div id="lobbyControls" class="lobby-controls"><div><b>La table est prête ?</b><span>Partage le code et lance quand tout le monde est là.</span></div><button id="startBtn" class="primary">Lancer la partie</button></div>
+    <div id="playControls" class="play-controls hidden">
+      <div class="hand-head"><div><b>Ta main</b><span id="handHint">Sélectionne une carte ou un groupe de même valeur.</span></div><span id="handCount" class="count-pill">0 cartes</span></div>
+      <div id="hand" class="hand"></div>
+      <div class="action-row"><button id="passBtn" class="secondary">Passer</button><button id="cutBtn" class="secondary hidden">Couper le carré</button><button id="playBtn" class="primary" disabled>Jouer la sélection</button></div>
+    </div>
+    <div id="results" class="results hidden"><div><small class="game-eyebrow">FIN DE MANCHE</small><h2>Classement</h2></div><ol id="ranking"></ol><button id="nextBtn" class="primary">Manche suivante</button></div>
+  </section>
+
+  <aside class="flocko-ad-slot" aria-label="Publicité"></aside>
 </main>
+<footer class="page-foot">FlockoGames · Jeu de cartes gratuit, aucun argent réel</footer>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
-<script src="/ads.js?v=1" defer></script>
+<script src="/ads.js?v=2" defer></script>
 </body></html>

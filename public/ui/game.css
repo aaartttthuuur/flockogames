@@ -1,0 +1,76 @@
+/* FlockoGames — composants communs des pages de jeu (formulaires, panneaux, salons, cartes, toasts).
+   S'appuie sur /ui/flocko.css. */
+*{box-sizing:border-box}
+html{background:var(--fg-bg);-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{margin:0;min-height:100vh;min-height:100svh;display:flex;flex-direction:column;background:var(--fg-bg);color:var(--fg-text);font:400 14px/1.5 var(--fg-font);font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+body::before{content:"";position:fixed;inset:0 0 auto;height:480px;z-index:-1;pointer-events:none;background:radial-gradient(560px 280px at 50% -80px,rgba(139,124,255,.13),transparent 70%)}
+button,input,select{font:inherit;color:inherit}
+.hidden{display:none!important}
+
+main.fg-page{flex:1;width:min(1180px,100%);margin:0 auto;padding:44px 20px 12px}
+
+/* ---------- formulaires et boutons ---------- */
+label,.label{display:block;margin:0 0 7px;color:var(--fg-text-2);font-size:13px;font-weight:500}
+input,select{width:100%;height:42px;padding:0 12px;border:1px solid var(--fg-line-2);border-radius:var(--fg-r-sm);background:var(--fg-bg-2);color:var(--fg-text);font-size:14px;outline:none;transition:border-color .15s,box-shadow .15s}
+input::placeholder{color:var(--fg-text-3)}
+input[type=number]{-moz-appearance:textfield;appearance:textfield}
+input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+input:focus,select:focus{border-color:var(--fg-accent-line);box-shadow:0 0 0 3px var(--fg-accent-soft)}
+input[type=checkbox]{width:16px;height:16px;padding:0;accent-color:var(--fg-accent)}
+button{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:40px;padding:0 16px;border:1px solid transparent;border-radius:var(--fg-r-sm);background:transparent;font-size:14px;font-weight:550;cursor:pointer;white-space:nowrap;transition:background .15s,border-color .15s,color .15s,opacity .15s,transform .1s}
+button:active:not(:disabled){transform:translateY(1px)}
+button:disabled{opacity:.4;cursor:not-allowed}
+button:focus-visible{outline:2px solid var(--fg-accent);outline-offset:2px}
+.primary{background:var(--fg-accent);color:var(--fg-on-accent)}
+.primary:hover:not(:disabled){background:var(--fg-accent-hover)}
+.secondary{background:var(--fg-surface-3);border-color:var(--fg-line-2);color:var(--fg-text)}
+.secondary:hover:not(:disabled){background:#2c2c37;border-color:var(--fg-line-3)}
+.ghost{border-color:var(--fg-line-2);color:var(--fg-text-2)}
+.ghost:hover:not(:disabled){background:var(--fg-surface-2);color:var(--fg-text);border-color:var(--fg-line-3)}
+.danger-ghost:hover:not(:disabled){color:var(--fg-danger);border-color:rgba(248,113,113,.4);background:var(--fg-danger-soft)}
+.danger-btn{background:var(--fg-danger-soft);border-color:rgba(248,113,113,.3);color:var(--fg-danger)}
+.danger-btn:hover:not(:disabled){background:rgba(248,113,113,.2)}
+.small-btn{height:30px;padding:0 11px;font-size:12.5px}
+.block{width:100%}
+button kbd{margin-left:2px;background:rgba(0,0,0,.18);border-color:rgba(255,255,255,.18);color:inherit;opacity:.75}
+.hint{margin:12px 0 0;color:var(--fg-text-3);font-size:12.5px}
+
+/* ---------- page d'accueil d'un jeu ---------- */
+.hero{max-width:640px;margin:0 0 28px}
+.hero h1{margin:8px 0 0;font-size:clamp(32px,4.6vw,46px);line-height:1.05;font-weight:700;letter-spacing:-.035em}
+.hero p{margin:10px 0 0;color:var(--fg-text-2);font-size:15.5px}
+.gate{display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:16px;align-items:start}
+.panel{border:1px solid var(--fg-line);border-radius:var(--fg-r-lg);background:var(--fg-surface);padding:24px}
+.panel-head{margin-bottom:20px}
+.panel h2{margin:0;font-size:17px;font-weight:600;letter-spacing:-.01em}
+.panel-head p{margin:4px 0 0;color:var(--fg-text-2);font-size:13.5px}
+.field{margin-bottom:16px}
+.create-options{display:grid;gap:0}
+.public-toggle{display:flex;align-items:center;gap:8px;margin:0;color:var(--fg-text-2);font-size:13.5px}
+.ux-source{position:absolute!important;width:1px!important;height:1px!important;opacity:0!important;pointer-events:none!important;overflow:hidden}
+.ux-source-label{display:none!important}
+.ux-segment{display:flex;gap:2px;padding:3px;border:1px solid var(--fg-line-2);border-radius:10px;background:var(--fg-bg-2)}
+.ux-segment-option{flex:1;height:34px;padding:0 10px;border:0;border-radius:7px;color:var(--fg-text-2);font-size:13.5px;font-weight:500}
+.ux-segment-option:hover:not(:disabled){color:var(--fg-text)}
+.ux-segment-option.is-active{background:var(--fg-surface-3);color:var(--fg-text);box-shadow:0 1px 2px rgba(0,0,0,.45),inset 0 0 0 1px var(--fg-line)}
+.ux-context-hint{margin:-8px 0 16px;color:var(--fg-text-3);font-size:12.5px;line-height:1.45}
+.divider{display:flex;align-items:center;gap:12px;margin:20px 0 14px;color:var(--fg-text-3);font-size:12.5px}
+.divider::before,.divider::after{content:"";flex:1;height:1px;background:var(--fg-line)}
+.join{display:grid;grid-template-columns:1fr auto;gap:8px}
+#code{font-family:var(--fg-mono);letter-spacing:.18em;text-transform:uppercase}
+
+.public-head,.public-lobby-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
+.public-room-list{display:grid;gap:8px}
+.empty-rooms{margin:0;padding:28px 16px;border:1px dashed var(--fg-line-2);border-radius:var(--fg-r);color:var(--fg-text-3);text-align:center;font-size:13.5px}
+/* ---------- divers ---------- */
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));z-index:50;max-width:min(92vw,440px);padding:11px 16px;border:1px solid var(--fg-line-2);border-radius:var(--fg-r);background:var(--fg-surface-3);color:var(--fg-text);font-size:13.5px;box-shadow:var(--fg-shadow-pop);opacity:0;transform:translate(-50%,8px);pointer-events:none;transition:opacity .2s,transform .2s}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.conn{position:fixed;top:12px;left:50%;z-index:60;transform:translateX(-50%);padding:8px 14px;border-radius:999px;border:1px solid rgba(251,191,36,.35);background:#2a2214;color:var(--fg-warning);font-size:13px;font-weight:500;box-shadow:var(--fg-shadow-pop)}
+.page-foot{padding:24px 20px calc(24px + env(safe-area-inset-bottom,0px));color:var(--fg-text-3);font-size:12.5px;text-align:center}
+main.fg-page .flocko-ad-slot{margin:28px auto 4px}
+@media(max-width:900px){.gate{grid-template-columns:1fr}}
+@media(max-width:760px){
+  main.fg-page{padding:26px 12px 8px}
+  .hero{margin-bottom:20px}
+  .panel{padding:18px}
+}

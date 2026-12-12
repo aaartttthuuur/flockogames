@@ -2,112 +2,107 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#0b0820">
-  <meta name="description" content="FlockoGames : poker, blackjack, Président, trading, FPS et football multijoueur.">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0b0b0f">
+  <meta name="description" content="FlockoGames : poker, blackjack, Président, trading, FPS et football multijoueur, gratuits dans le navigateur.">
   <title>FlockoGames</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/home.css">
-  <link rel="stylesheet" href="/mobile.css?v=1">
+  <link rel="preload" href="/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/ui/flocko.css?v=1">
+  <link rel="stylesheet" href="/home.css?v=2">
 </head>
 <body>
-  <div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
-  <header>
-    <a class="brand" href="/" aria-label="FlockoGames">
-      <svg class="logo" viewBox="0 0 48 48" aria-hidden="true">
-        <defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff5fa2"/><stop offset="1" stop-color="#7c5cff"/></linearGradient></defs>
-        <rect width="48" height="48" rx="14" fill="url(#lg)"/>
-        <path d="M17 35V13h16M17 24h11" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-        <circle cx="35" cy="33" r="3.5" fill="#ffe27a"/>
-      </svg>
+  <header class="fg-topbar">
+    <a class="fg-brand" href="/" aria-label="FlockoGames, accueil">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#8b7cff"/><path d="M11 23V9h10M11 16h8" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="22.500" cy="22.500" r="2.300" fill="#fff"/></svg>
       <span>Flocko<b>Games</b></span>
     </a>
-    <div class="live"><i></i>En ligne</div>
+    <div class="fg-topbar-right"><span class="fg-status"><i></i>Serveurs en ligne</span></div>
   </header>
 
-  <main>
-    <h1>À toi de <em>jouer</em></h1>
-    <div class="flocko-ad-slot flocko-ad-desktop" data-flocko-banner="728x90"></div>
-    <div class="flocko-ad-slot flocko-ad-mobile" data-flocko-banner="320x50"></div>
+  <main class="home">
+    <section class="hero">
+      <h1>À toi de jouer.</h1>
+      <p>Des jeux multijoueurs gratuits, à lancer dans le navigateur avec tes amis. Crée un salon, partage le code, c’est parti.</p>
+    </section>
+
     <section class="home-tools" aria-label="Rechercher un jeu">
-      <label class="sr-only" for="gameSearch">Rechercher parmi les jeux</label>
-      <input id="gameSearch" type="search" placeholder="Rechercher un jeu..." autocomplete="off">
+      <div class="search">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="5.500" fill="none" stroke="currentColor" stroke-width="1.700"/><path d="m13.200 13.200 3.300 3.300" stroke="currentColor" stroke-width="1.700" stroke-linecap="round"/></svg>
+        <label class="sr-only" for="gameSearch">Rechercher parmi les jeux</label>
+        <input id="gameSearch" type="search" placeholder="Rechercher un jeu" autocomplete="off">
+      </div>
       <div class="home-filters" role="group" aria-label="Filtrer par catégorie">
         <button type="button" class="home-filter is-active" data-home-filter="all" aria-pressed="true">Tous</button>
         <button type="button" class="home-filter" data-home-filter="cards" aria-pressed="false">Cartes</button>
         <button type="button" class="home-filter" data-home-filter="market" aria-pressed="false">Simulation</button>
         <button type="button" class="home-filter" data-home-filter="action" aria-pressed="false">Action</button>
       </div>
-      <span class="home-results" id="homeResults" aria-live="polite">5 jeux disponibles</span>
+      <span class="home-results" id="homeResults" aria-live="polite">6 jeux disponibles</span>
     </section>
-    <aside class="flocko-ad-slot" data-flocko-ad="native" aria-label="Publicité"></aside>
+
     <section class="games" aria-label="Choisir un jeu">
-
-      <a class="card jack" data-category="cards" href="/jack/" aria-label="FlockoJack : blackjack et poker">
-        <div class="tile"><svg viewBox="0 0 64 64"><defs><linearGradient id="gc" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe27a"/><stop offset="1" stop-color="#ff9f1c"/></linearGradient></defs>
-<g transform="translate(24 30) rotate(-14)"><rect x="-13" y="-19" width="26" height="38" rx="5" fill="#fff"/><path transform="translate(0 -1)" d="M0-9C-12 0-11 9-5 9c2 0 3.500-1 4-2 0 3-1 5-3 6h8c-2-1-3-3-3-6 .5 1 2 2 4 2 6 0 7-9-5-18Z" fill="#1e1b4b"/><circle cx="-8" cy="-13" r="2" fill="#1e1b4b"/></g>
-<g transform="translate(38 30) rotate(12)"><rect x="-13" y="-19" width="26" height="38" rx="5" fill="#fff" stroke="#e5e7eb"/><path transform="translate(0 0)" d="M0 10C-15-1-9-12 0-5 9-12 15-1 0 10Z" fill="#f43f5e"/><circle cx="-8" cy="-13" r="2" fill="#f43f5e"/></g>
-<circle cx="47" cy="47" r="11" fill="url(#gc)" stroke="#fff" stroke-width="2"/><circle cx="47" cy="47" r="6.500" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="3 2.500"/><circle cx="47" cy="47" r="2.500" fill="#fff"/></svg></div>
-        <h2>FlockoJack</h2>
-        <p class="tags"><span>♠ Blackjack</span><span>♥ Poker</span></p>
-        <span class="go">Jouer</span>
+      <a class="card" data-category="cards" href="/jack/" aria-label="FlockoJack : blackjack et poker">
+        <div class="card-art"><img src="/assets/covers/jack.svg" alt="" width="480" height="300"></div>
+        <div class="card-body">
+          <div class="card-head"><h2>FlockoJack</h2><span class="card-cta">Jouer</span></div>
+          <p>Blackjack et Texas Hold’em en temps réel, tables publiques ou privées.</p>
+          <ul class="tags"><li>Cartes</li><li>2–6 joueurs</li></ul>
+        </div>
       </a>
 
-      <a class="card president" data-category="cards" href="/president/" aria-label="Flocko Président : jeu de cartes multijoueur">
-        <div class="tile"><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="10" y="9" width="31" height="43" rx="5" fill="#fff" transform="rotate(-12 25 30)"/><rect x="24" y="10" width="31" height="43" rx="5" fill="#fff" stroke="#ded9f3" stroke-width="2" transform="rotate(10 40 31)"/><path d="M39 21c-8-7-13 3 0 13 13-10 8-20 0-13Z" fill="#f05a88"/><path d="M39 39v5m-2.5-2.5h5" stroke="#f05a88" stroke-width="2" stroke-linecap="round"/></svg></div>
-        <h2>Flocko Président</h2>
-        <p class="tags"><span>♠ Jeu de cartes</span><span>👥 2–8 joueurs</span></p>
-        <span class="go">Jouer</span>
+      <a class="card" data-category="cards" href="/president/" aria-label="Flocko Président : jeu de cartes multijoueur">
+        <div class="card-art"><img src="/assets/covers/president.svg" alt="" width="480" height="300"></div>
+        <div class="card-body">
+          <div class="card-head"><h2>Président</h2><span class="card-cta">Jouer</span></div>
+          <p>Le classique entre amis : vide ta main, prends la tête de la table.</p>
+          <ul class="tags"><li>Cartes</li><li>2–8 joueurs</li></ul>
+        </div>
       </a>
 
-      <a class="card bourse" data-category="market" href="/bourse/" aria-label="Flocko Bourse : trading">
-        <div class="tile"><svg viewBox="0 0 64 64"><defs><linearGradient id="ga" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#facc15"/><stop offset="1" stop-color="#fb923c"/></linearGradient></defs>
-<rect x="8" y="40" width="10" height="16" rx="2.500" fill="#fb7185"/><path d="M13 34v28" stroke="#fb7185" stroke-width="3" stroke-linecap="round"/>
-<rect x="27" y="28" width="10" height="22" rx="2.500" fill="#69d5ff"/><path d="M32 20v38" stroke="#69d5ff" stroke-width="3" stroke-linecap="round"/>
-<rect x="46" y="14" width="10" height="26" rx="2.500" fill="#22d3ee"/><path d="M51 8v40" stroke="#22d3ee" stroke-width="3" stroke-linecap="round"/>
-<path d="M8 36 26 22l9 6 19-18" fill="none" stroke="url(#ga)" stroke-width="4.500" stroke-linecap="round" stroke-linejoin="round"/><path d="M44 8h12v12z" fill="#fb923c"/></svg></div>
-        <h2>Flocko Bourse</h2>
-        <p class="tags"><span>₿ Crypto</span><span>▲ Live</span></p>
-        <span class="go">Trader</span>
+      <a class="card" data-category="market" href="/bourse/" aria-label="Flocko Bourse : simulation de trading">
+        <div class="card-art"><img src="/assets/covers/bourse.svg" alt="" width="480" height="300"></div>
+        <div class="card-body">
+          <div class="card-head"><h2>Bourse</h2><span class="card-cta">Trader</span></div>
+          <p>Simulation de trading sur les cours crypto en direct, en salon partagé.</p>
+          <ul class="tags"><li>Simulation</li><li>Jusqu’à 16</li></ul>
+        </div>
       </a>
 
-      <a class="card infection" data-category="action" href="/infection/" aria-label="Infection Survival : FPS">
-        <div class="tile"><svg viewBox="0 0 64 64"><defs><radialGradient id="gv" cx=".35" cy=".3"><stop offset="0" stop-color="#d9f99d"/><stop offset="1" stop-color="#3655ab"/></radialGradient></defs>
-<g stroke="#60d4ff" stroke-width="4" stroke-linecap="round"><path d="M32 6v12M32 46v12M6 32h12M46 32h12M14 14l8 8M42 42l8 8M50 14l-8 8M22 42l-8 8"/></g>
-<g fill="#e879f9"><circle cx="32" cy="6" r="4.500"/><circle cx="32" cy="58" r="4.500"/><circle cx="6" cy="32" r="4.500"/><circle cx="58" cy="32" r="4.500"/><circle cx="14" cy="14" r="4.500"/><circle cx="50" cy="50" r="4.500"/><circle cx="50" cy="14" r="4.500"/><circle cx="14" cy="50" r="4.500"/></g>
-<circle cx="32" cy="32" r="17" fill="url(#gv)"/><circle cx="26" cy="28" r="4.500" fill="#fff"/><circle cx="38" cy="28" r="4.500" fill="#fff"/><circle cx="27" cy="29" r="2.200" fill="#1e1b4b"/><circle cx="37" cy="29" r="2.200" fill="#1e1b4b"/><path d="M25 39q7-5 14 0" fill="none" stroke="#1e1b4b" stroke-width="2.500" stroke-linecap="round"/></svg></div>
-        <h2>Infection</h2>
-        <p class="tags"><span>◎ FPS</span><span>☣ Survie</span></p>
-        <span class="go">Survivre</span>
+      <a class="card" data-category="action" href="/infection/" aria-label="Infection Survival : FPS multijoueur">
+        <div class="card-art"><img src="/assets/covers/infection.svg" alt="" width="480" height="300"></div>
+        <div class="card-body">
+          <div class="card-head"><h2>Infection</h2><span class="card-cta">Survivre</span></div>
+          <p>FPS 3D : un infecté, des survivants, et un mode Spike en équipes.</p>
+          <ul class="tags"><li>FPS</li><li>Survie</li></ul>
+        </div>
       </a>
 
-      <a class="card foot" data-category="action" href="/infection/foot/" aria-label="Ragdoll Foot : football 3D en ligne">
-        <div class="tile"><svg viewBox="0 0 64 64"><defs><clipPath id="cb"><circle cx="32" cy="30" r="22"/></clipPath><radialGradient id="gb" cx=".35" cy=".3"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#d1d5db"/></radialGradient></defs>
-<ellipse cx="32" cy="57" rx="20" ry="4.500" fill="#8b5cf6"/><ellipse cx="32" cy="57" rx="13" ry="2.500" fill="#69d5ff"/>
-<circle cx="32" cy="30" r="22" fill="url(#gb)"/>
-<g clip-path="url(#cb)" fill="#1e1b4b"><path d="M32 22l8 6-3 9H27l-3-9z"/><circle cx="32" cy="6" r="6"/><circle cx="55" cy="23" r="6"/><circle cx="46" cy="52" r="6"/><circle cx="18" cy="52" r="6"/><circle cx="9" cy="23" r="6"/></g>
-<path d="M32 22V10M40 28l12-5M37 37l8 14M27 37l-8 14M24 28 12 23" stroke="#1e1b4b" stroke-width="2" stroke-linecap="round"/><circle cx="32" cy="30" r="22" fill="none" stroke="#1e1b4b" stroke-width="2.500"/></svg></div>
-        <h2>Ragdoll Foot</h2>
-        <p class="tags"><span>⚽ 4v4 · 8v8</span><span>🤸 Ragdoll</span><span>🎯 Entraînement</span></p>
-        <span class="go">Marquer</span>
+      <a class="card" data-category="action" href="/infection/foot/" aria-label="Ragdoll Foot : football 3D en ligne">
+        <div class="card-art"><img src="/assets/covers/foot.svg" alt="" width="480" height="300"></div>
+        <div class="card-body">
+          <div class="card-head"><h2>Ragdoll Foot</h2><span class="card-cta">Marquer</span></div>
+          <p>Football 3D avec des joueurs ragdoll, en 4 contre 4 ou 8 contre 8.</p>
+          <ul class="tags"><li>Sport</li><li>Entraînement</li></ul>
+        </div>
       </a>
 
-      <a class="card nouveau" data-category="action" href="/nouveau/" aria-label="Nouveau jeu : environnement 3D">
-        <div class="tile"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 8 54 20v24L32 56 10 44V20z" fill="#ffffff22" stroke="#a5f3fc" stroke-width="3" stroke-linejoin="round"/><path d="M10 20l22 12 22-12M32 32v24" fill="none" stroke="#a5f3fc" stroke-width="3" stroke-linejoin="round"/></svg></div>
-        <h2>Nouveau jeu</h2>
-        <p class="tags"><span>🧊 3D</span><span>🚧 En construction</span></p>
-        <span class="go">Explorer</span>
+      <a class="card" data-category="action" href="/nouveau/" aria-label="Nouveau jeu : environnement 3D">
+        <div class="card-art"><img src="/assets/covers/nouveau.svg" alt="" width="480" height="300"></div>
+        <div class="card-body">
+          <div class="card-head"><h2>Nouveau jeu</h2><span class="card-cta">Explorer</span></div>
+          <p>Un monde 3D en construction. Viens voir où on en est.</p>
+          <ul class="tags"><li>3D</li><li>Bientôt</li></ul>
+        </div>
       </a>
-
     </section>
-    <aside class="flocko-sponsored"><div><strong>Offre partenaire · Publicité</strong><span>Un lien sponsorisé proposé par notre partenaire publicitaire.</span></div><a href="https://araplhn.org/4/17e3698602b4dfabf53586226461237d" target="_blank" rel="sponsored noopener noreferrer">Découvrir l’offre</a></aside>
+    <p class="home-empty" id="homeEmpty" hidden>Aucun jeu ne correspond à ta recherche.</p>
+
+    <aside class="flocko-ad-slot" aria-label="Publicité"></aside>
   </main>
-  <footer>Jetons virtuels · Aucun argent réel</footer>
-  <script src="/home-ux.js" defer></script>
-  <script src="/mobile-ux.js?v=1" defer></script>
-  <script src="/ads.js?v=1" defer></script>
+
+  <footer class="home-footer">FlockoGames · Jetons virtuels, aucun argent réel</footer>
+  <script src="/home-ux.js?v=2" defer></script>
+  <script src="/ads.js?v=2" defer></script>
 </body>
 </html>

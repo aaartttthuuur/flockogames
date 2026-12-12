@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#17171f"/><stop offset="1" stop-color="#101016"/></linearGradient>
+<radialGradient id="glow" cx=".5" cy=".55" r=".5"><stop offset="0" stop-color="#8b7cff" stop-opacity=".32"/><stop offset="1" stop-color="#8b7cff" stop-opacity="0"/></radialGradient>
+<linearGradient id="felt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1f1f29"/><stop offset="1" stop-color="#15151c"/></linearGradient>
+<linearGradient id="card" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#ececf2"/></linearGradient>
+<filter id="sh" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="10" stdDeviation="10" flood-color="#000" flood-opacity=".55"/></filter>
+<path id="spade" d="M0-10C-6-4-10-1-10 3c0 4 4 6 7 5 1-.4 2-1 2.4-2L-2 10h4L.6 6c.4 1 1.4 1.6 2.4 2 3 1 7-1 7-5 0-4-4-7-10-13Z"/>
+<path id="heart" d="M0 9C-12 1-11-8-5-9c3-.5 4.500 1.500 5 3 .5-1.500 2-3.500 5-3 6 1 7 10-5 18Z"/>
+</defs>
+<rect width="480" height="300" fill="url(#bg)"/>
+<ellipse cx="240" cy="330" rx="330" ry="150" fill="url(#felt)"/>
+<ellipse cx="240" cy="330" rx="330" ry="150" fill="none" stroke="#8b7cff" stroke-opacity=".35" stroke-width="1.5"/>
+<ellipse cx="240" cy="330" rx="290" ry="122" fill="none" stroke="#ffffff" stroke-opacity=".05" stroke-width="1"/>
+<rect width="480" height="300" fill="url(#glow)"/>
+<g filter="url(#sh)">
+ <g transform="translate(196 150) rotate(-11)">
+  <rect x="-52" y="-74" width="104" height="148" rx="11" fill="url(#card)"/>
+  <path d="M-40-50l7-19 7 19M-37.500-56h9" fill="none" stroke="#18181f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <use href="#spade" transform="translate(-33 -38) scale(.55)" fill="#18181f"/>
+  <use href="#spade" transform="translate(0 4) scale(2.3)" fill="#18181f"/>
+  <use href="#spade" transform="translate(33 50) rotate(180) scale(.55)" fill="#18181f"/>
+ </g>
+ <g transform="translate(268 146) rotate(9)">
+  <rect x="-52" y="-74" width="104" height="148" rx="11" fill="url(#card)"/>
+  <path d="M-38-69v19M-38-59l9-10M-35-62l7 12" fill="none" stroke="#e5484d" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <use href="#heart" transform="translate(-33 -38) scale(.55)" fill="#e5484d"/>
+  <use href="#heart" transform="translate(0 4) scale(2.4)" fill="#e5484d"/>
+  <use href="#heart" transform="translate(33 50) rotate(180) scale(.55)" fill="#e5484d"/>
+ </g>
+</g>
+<g transform="translate(372 214)" filter="url(#sh)">
+ <g id="chip">
+  <ellipse cx="0" cy="6" rx="34" ry="12" fill="#5b4fd1"/>
+  <rect x="-34" y="-2" width="68" height="8" fill="#5b4fd1"/>
+  <ellipse cx="0" cy="-2" rx="34" ry="12" fill="#8b7cff"/>
+  <ellipse cx="0" cy="-2" rx="24" ry="8" fill="none" stroke="#fff" stroke-width="2.5" stroke-dasharray="6 5" stroke-opacity=".9"/>
+ </g>
+ <use href="#chip" y="-14"/>
+ <g transform="translate(0 -28)">
+  <ellipse cx="0" cy="6" rx="34" ry="12" fill="#c9c9d3"/>
+  <rect x="-34" y="-2" width="68" height="8" fill="#c9c9d3"/>
+  <ellipse cx="0" cy="-2" rx="34" ry="12" fill="#f4f4f6"/>
+  <ellipse cx="0" cy="-2" rx="24" ry="8" fill="none" stroke="#8b7cff" stroke-width="2.5" stroke-dasharray="6 5"/>
+ </g>
+</g>
+<g transform="translate(96 226)" filter="url(#sh)">
+  <ellipse cx="0" cy="6" rx="30" ry="10.500" fill="#2a2a35"/>
+  <rect x="-30" y="-1" width="60" height="7" fill="#2a2a35"/>
+  <ellipse cx="0" cy="-1" rx="30" ry="10.500" fill="#3a3a48"/>
+  <ellipse cx="0" cy="-1" rx="21" ry="7" fill="none" stroke="#fbbf24" stroke-width="2.200" stroke-dasharray="5 4.500"/>
+</g>
+</svg>

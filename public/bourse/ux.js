@@ -7,8 +7,8 @@
   function enhanceSelect(select) {
     if (!select || !select.options?.length) return;
     const signature = [...select.options].map((o) => o.value + ':' + o.textContent).join('|');
-    if (select.dataset.uxEnhanced === signature) {
-      syncSelect(select);
+    if (select.dataset.uxEnhanced === signature && select.nextElementSibling?.classList.contains('ux-range-control')) {
+      select._uxSync?.();
       return;
     }
     const previous = select.nextElementSibling;
@@ -67,6 +67,7 @@
     select.insertAdjacentElement('afterend', wrap);
     wrap.append(header, range, ticks);
     select.addEventListener('change', sync);
+    select._uxSync = sync;
     sync();
   }
 

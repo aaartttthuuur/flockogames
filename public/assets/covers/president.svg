@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#17171f"/><stop offset="1" stop-color="#101016"/></linearGradient>
+<radialGradient id="glow" cx=".5" cy=".42" r=".5"><stop offset="0" stop-color="#8b7cff" stop-opacity=".3"/><stop offset="1" stop-color="#8b7cff" stop-opacity="0"/></radialGradient>
+<linearGradient id="card" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#ebebf1"/></linearGradient>
+<linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fcd34d"/><stop offset="1" stop-color="#f59e0b"/></linearGradient>
+<filter id="sh" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="8" stdDeviation="8" flood-color="#000" flood-opacity=".5"/></filter>
+<path id="spade" d="M0-10C-6-4-10-1-10 3c0 4 4 6 7 5 1-.4 2-1 2.4-2L-2 10h4L.6 6c.4 1 1.4 1.6 2.4 2 3 1 7-1 7-5 0-4-4-7-10-13Z"/>
+<path id="heart" d="M0 9C-12 1-11-8-5-9c3-.5 4.500 1.500 5 3 .5-1.500 2-3.500 5-3 6 1 7 10-5 18Z"/>
+<path id="diamond" d="M0-11 8 0 0 11-8 0Z"/>
+<path id="club" d="M0-11a5 5 0 0 1 4.600 7 5 5 0 1 1-2.600 8.600L3.500 10h-7L-2 4.600A5 5 0 1 1-4.600-4 5 5 0 0 1 0-11Z"/>
+<rect id="c" x="-40" y="-112" width="80" height="112" rx="9" fill="url(#card)" stroke="#c9c9d4" stroke-width="1.2"/>
+</defs>
+<rect width="480" height="300" fill="url(#bg)"/>
+<rect width="480" height="300" fill="url(#glow)"/>
+<g stroke="#ffffff" stroke-opacity=".04"><path d="M0 60h480M0 120h480M0 180h480M0 240h480M80 0v300M160 0v300M240 0v300M320 0v300M400 0v300"/></g>
+<g transform="translate(240 258)" filter="url(#sh)">
+ <g transform="rotate(-30 0 70)"><use href="#c"/><use href="#club" transform="translate(-27 -92) scale(.75)" fill="#18181f"/></g>
+ <g transform="rotate(-15 0 70)"><use href="#c"/><use href="#diamond" transform="translate(-27 -92) scale(.75)" fill="#e5484d"/></g>
+ <g transform="rotate(0 0 70)"><use href="#c"/><use href="#spade" transform="translate(-27 -92) scale(.75)" fill="#18181f"/></g>
+ <g transform="rotate(15 0 70)"><use href="#c"/><use href="#heart" transform="translate(-27 -92) scale(.75)" fill="#e5484d"/></g>
+ <g transform="rotate(30 0 70)"><use href="#c"/>
+  <path d="M-32-104c3-4 9-4 9 1 0 4-9 8-9 12h10" fill="none" stroke="#18181f" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round"/>
+  <use href="#spade" transform="translate(-26 -80) scale(.5)" fill="#18181f"/>
+  <path d="M-12-70c5-8 22-8 22 2 0 9-22 17-22 26h24" fill="none" stroke="#18181f" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+ </g>
+</g>
+<g transform="translate(240 66) scale(.9)" filter="url(#sh)">
+ <path d="M-38 18-46-20l24 16L0-28l22 24 24-16-8 38Z" fill="url(#gold)"/>
+ <rect x="-39" y="18" width="78" height="11" rx="3" fill="#f59e0b"/>
+ <circle cx="-46" cy="-22" r="5" fill="#fcd34d"/><circle cx="0" cy="-31" r="5.500" fill="#fcd34d"/><circle cx="46" cy="-22" r="5" fill="#fcd34d"/>
+ <circle cx="0" cy="4" r="5" fill="#8b7cff"/>
+</g>
+<g fill="#c3bbff" opacity=".8"><path d="M118 70l3 8 8 3-8 3-3 8-3-8-8-3 8-3z"/><path d="M364 112l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" opacity=".7"/></g>
+</svg>

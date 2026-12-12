@@ -3,9 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b0b0f">
   <title>Nouveau jeu · FlockoGames</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/nouveau/style.css">
+  <link rel="preload" href="/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/ui/flocko.css?v=1">
+  <link rel="stylesheet" href="/nouveau/style.css?v=2">
   <script type="importmap">
     {
       "imports": {
@@ -17,8 +20,18 @@
 </head>
 <body>
   <canvas id="scene" aria-label="Scène 3D"></canvas>
-  <a class="back" href="/">← Accueil</a>
+  <header class="fg-topbar nv-top">
+    <a class="fg-brand" href="/" aria-label="FlockoGames, accueil">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#8b7cff"/><path d="M11 23V9h10M11 16h8" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="22.500" cy="22.500" r="2.300" fill="#fff"/></svg>
+      <span><strong>Nouveau jeu</strong></span>
+    </a>
+    <div class="fg-topbar-right">
+      <span class="fg-status nv-soon"><i></i>En préparation</span>
+      <a class="fg-back" href="/">← Tous les jeux</a>
+    </div>
+  </header>
+  <p class="nv-hint">Glisse pour tourner autour de la scène · molette ou pincement pour zoomer</p>
   <script type="module" src="/nouveau/main.js"></script>
-  <script src="/ads.js?v=1" defer></script>
+  <script src="/ads.js?v=2" defer></script>
 </body>
 </html>

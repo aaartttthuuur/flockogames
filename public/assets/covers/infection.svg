@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#15151c"/><stop offset=".7" stop-color="#1b1824"/><stop offset="1" stop-color="#101016"/></linearGradient>
+<radialGradient id="glow" cx=".5" cy=".5" r=".42"><stop offset="0" stop-color="#f87171" stop-opacity=".26"/><stop offset="1" stop-color="#f87171" stop-opacity="0"/></radialGradient>
+<radialGradient id="virus" cx=".38" cy=".34" r=".7"><stop offset="0" stop-color="#fca5a5"/><stop offset=".55" stop-color="#f87171"/><stop offset="1" stop-color="#b42335"/></radialGradient>
+<filter id="sh" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="8" stdDeviation="9" flood-color="#000" flood-opacity=".55"/></filter>
+</defs>
+<rect width="480" height="300" fill="url(#bg)"/>
+<g fill="#0c0c11">
+ <path d="M0 300V222h34v-30h30v38h22v-62h40v54h18v-24h30v52h20V176h46v70h16v-36h28v-22h34v60h22v-48h40v74h26v-58h36v40h38V300Z"/>
+</g>
+<g fill="#8b7cff" opacity=".55">
+ <rect x="96" y="180" width="6" height="8" rx="1"/><rect x="110" y="196" width="6" height="8" rx="1"/><rect x="96" y="212" width="6" height="8" rx="1"/>
+ <rect x="226" y="190" width="6" height="8" rx="1"/><rect x="240" y="206" width="6" height="8" rx="1" opacity=".5"/>
+ <rect x="364" y="204" width="6" height="8" rx="1"/><rect x="378" y="220" width="6" height="8" rx="1" opacity=".6"/>
+</g>
+<rect width="480" height="300" fill="url(#glow)"/>
+<g transform="translate(240 140)">
+ <g filter="url(#sh)">
+  <g stroke="#f87171" stroke-width="5" stroke-linecap="round">
+   <path d="M0-44v-14M0 44v14M-44 0h-14M44 0h14M-31-31l-10-10M31 31l10 10M31-31l10-10M-31 31l-10 10"/>
+  </g>
+  <g fill="#f87171"><circle cx="0" cy="-60" r="6"/><circle cx="0" cy="60" r="6"/><circle cx="-60" cy="0" r="6"/><circle cx="60" cy="0" r="6"/><circle cx="-43" cy="-43" r="6"/><circle cx="43" cy="43" r="6"/><circle cx="43" cy="-43" r="6"/><circle cx="-43" cy="43" r="6"/></g>
+  <circle r="42" fill="url(#virus)"/>
+  <g fill="#7f1d2d" opacity=".55"><circle cx="-14" cy="10" r="7"/><circle cx="16" cy="-8" r="5"/><circle cx="12" cy="20" r="4"/><circle cx="-8" cy="-20" r="3.500"/></g>
+ </g>
+ <g fill="none" stroke="#f4f4f6" stroke-width="2.200" stroke-linecap="round">
+  <circle r="92" stroke-opacity=".85"/>
+  <circle r="118" stroke-opacity=".18" stroke-dasharray="3 9"/>
+  <path d="M0-128v-26M0 128v26M-128 0h-26M128 0h26M0-104v24M0 104v-24M-104 0h24M104 0h-24"/>
+ </g>
+ <circle r="3" fill="#f4f4f6"/>
+</g>
+</svg>

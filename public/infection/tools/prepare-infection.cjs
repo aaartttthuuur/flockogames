@@ -24,7 +24,7 @@ const encoded = chunks.map((name) => fs.readFileSync(path.join(sourceDir, name),
 if (!/^[A-Za-z0-9+/]+={0,2}$/.test(encoded)) throw new Error('Archive Infection Survival : base64 invalide');
 const archive = Buffer.from(encoded, 'base64');
 const digest = crypto.createHash('sha256').update(archive).digest('hex');
-const expectedDigest = '06ac13295348e2570b3bcc3804d97591bc6eccfd4bad1e62d4081621df583157';
+const expectedDigest = '1937b8aeed70a95e7ae3098ac52d1e9e762cbda3f3cdb79de807db4ec9466971';
 if (digest !== expectedDigest) throw new Error(`Archive Infection Survival corrompue (SHA-256 ${digest})`);
 
 const archivePath = path.join(os.tmpdir(), 'flockogames-infection-runtime.tar.xz');
@@ -62,7 +62,7 @@ if (fs.existsSync(mobileUxSource)) {
   let html = fs.readFileSync(gamePage, 'utf8');
   if (!html.includes('/infection/mobile-ux.js')) {
     const scriptTag = '<script src="/infection/mobile-ux.js" defer></script>';
-    html = html.replace(/<\/body>/i, scriptTag + '\\n</body>');
+    html = html.replace(/<\/body>/i, scriptTag + '\n</body>');
     fs.writeFileSync(gamePage, html);
   }
 }

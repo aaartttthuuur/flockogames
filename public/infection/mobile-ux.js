@@ -6,27 +6,36 @@
   style.textContent = `
     html.mobile-fps, html.mobile-fps body { width:100%;height:100%;height:100dvh;overflow:hidden;overscroll-behavior:none; }
     html.mobile-fps body { margin:0; }
-    #flocko-mobile-tools { position:fixed;z-index:2147483000;top:max(10px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right));display:flex;gap:8px;align-items:center;font:600 12px/1.2 system-ui,sans-serif;color:#fff; }
-    #flocko-mobile-tools button,#flocko-mobile-tools summary { border:1px solid #ffffff50;border-radius:12px;background:#101827ef;color:#fff;padding:10px 12px;box-shadow:0 4px 18px #0008;backdrop-filter:blur(10px); }
+    #flocko-mobile-tools { position:fixed;z-index:2147483000;top:max(10px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right));display:flex;gap:6px;align-items:center;font:550 12px/1.2 var(--fg-font,system-ui,sans-serif);color:#f4f4f6; }
+    #flocko-mobile-tools button,#flocko-mobile-tools summary { height:34px;display:flex;align-items:center;border:1px solid rgba(255,255,255,.16);border-radius:10px;background:rgba(11,11,15,.78);color:#f4f4f6;padding:0 12px;font:inherit;list-style:none;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px); }
+    #flocko-mobile-tools summary::-webkit-details-marker { display:none; }
     #flocko-mobile-tools details { position:relative; }
     #flocko-mobile-tools details[open] .mobile-sens-panel { display:grid; }
-    #flocko-mobile-tools .mobile-sens-panel { display:none;position:absolute;right:0;top:calc(100% + 8px);width:min(230px,75vw);gap:10px;padding:13px;border:1px solid #ffffff35;border-radius:14px;background:#101827f5;box-shadow:0 8px 28px #0009; }
-    #flocko-mobile-tools input { width:100%;accent-color:#72f7df; }
-    #flocko-mobile-tools output { color:#72f7df;font-variant-numeric:tabular-nums; }
-    @media (orientation:landscape) { #flocko-mobile-tools { top:max(6px,env(safe-area-inset-top));right:max(6px,env(safe-area-inset-right)); } }
+    #flocko-mobile-tools .mobile-sens-panel { display:none;position:absolute;right:0;top:calc(100% + 8px);width:min(230px,75vw);gap:10px;padding:14px;border:1px solid rgba(255,255,255,.13);border-radius:12px;background:#1a1a21;box-shadow:0 24px 60px -20px rgba(0,0,0,.85); }
+    #flocko-mobile-tools label { display:flex;justify-content:space-between;color:#a5a5b0; }
+    #flocko-mobile-tools small { color:#6e6e7a;font-weight:400; }
+    #flocko-mobile-tools input { width:100%;accent-color:#8b7cff; }
+    #flocko-mobile-tools output { color:#f4f4f6;font-variant-numeric:tabular-nums; }
+    /* menu : l'en-tête FlockoGames reste cliquable (outils sous l'en-tête en portrait, à côté du lien retour en paysage) */
+    body:has(#screen-menu:not(.hidden)) #flocko-mobile-tools { top:calc(64px + env(safe-area-inset-top,0px)); }
+    @media (orientation:landscape) {
+      #flocko-mobile-tools { top:max(6px,env(safe-area-inset-top));right:max(6px,env(safe-area-inset-right)); }
+      body:has(#screen-menu:not(.hidden)) #flocko-mobile-tools { top:calc(15px + env(safe-area-inset-top,0px)); right:152px; }
+      body:has(#screen-menu:not(.hidden)) .fg-status { display:none; }
+    }
   `;
   document.documentElement.classList.add('mobile-fps');
   document.head.append(style);
 
   const tools = document.createElement('div');
   tools.id = 'flocko-mobile-tools';
-  tools.innerHTML = '<button type="button" id="flocko-fs" aria-label="Activer le plein écran">⛶ Plein écran</button><details><summary>Sensibilité</summary><div class="mobile-sens-panel"><label for="flocko-sens">Caméra <output id="flocko-sens-value">2,0×</output></label><input id="flocko-sens" type="range" min="1" max="4" step="0.1" value="2"><small>Glisse pour régler la vitesse de visée</small></div></details>';
+  tools.innerHTML = '<button type="button" id="flocko-fs" aria-label="Activer le plein écran">Plein écran</button><details><summary>Sensibilité</summary><div class="mobile-sens-panel"><label for="flocko-sens">Caméra <output id="flocko-sens-value">2,0×</output></label><input id="flocko-sens" type="range" min="1" max="4" step="0.1" value="2"><small>Glisse pour régler la vitesse de visée</small></div></details>';
   document.body.append(tools);
 
   const fsButton = document.getElementById('flocko-fs');
   const updateFs = () => {
     const active = !!document.fullscreenElement;
-    fsButton.textContent = active ? 'Quitter plein écran' : '⛶ Plein écran';
+    fsButton.textContent = active ? 'Quitter plein écran' : 'Plein écran';
     fsButton.setAttribute('aria-label', active ? 'Quitter le plein écran' : 'Activer le plein écran');
   };
   fsButton.addEventListener('click', async () => {

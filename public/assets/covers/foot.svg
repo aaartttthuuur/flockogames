@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#17171f"/><stop offset="1" stop-color="#121219"/></linearGradient>
+<linearGradient id="pitch" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c1c25"/><stop offset="1" stop-color="#22222d"/></linearGradient>
+<radialGradient id="glow" cx=".5" cy=".46" r=".5"><stop offset="0" stop-color="#8b7cff" stop-opacity=".3"/><stop offset="1" stop-color="#8b7cff" stop-opacity="0"/></radialGradient>
+<radialGradient id="ball" cx=".36" cy=".32" r=".75"><stop offset="0" stop-color="#ffffff"/><stop offset=".7" stop-color="#e6e6ee"/><stop offset="1" stop-color="#a9a9b8"/></radialGradient>
+<clipPath id="bc"><circle r="40"/></clipPath>
+<filter id="sh" x="-40%" y="-40%" width="180%" height="180%"><feDropShadow dx="0" dy="10" stdDeviation="9" flood-color="#000" flood-opacity=".55"/></filter>
+<pattern id="net" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M0 0L10 10M10 0L0 10" stroke="#ffffff" stroke-opacity=".16" stroke-width="1"/></pattern>
+</defs>
+<rect width="480" height="300" fill="url(#bg)"/>
+<path d="M-40 300 100 150h280l140 150Z" fill="url(#pitch)"/>
+<g fill="none" stroke="#ffffff" stroke-opacity=".14" stroke-width="2">
+ <path d="M-40 300 100 150h280l140 150"/>
+ <path d="M150 150 128 196h224l-22-46"/>
+ <path d="M60 300l26-50h308l26 50" stroke-opacity=".08"/>
+</g>
+<g transform="translate(240 112)">
+ <rect x="-82" y="-50" width="164" height="88" fill="url(#net)"/>
+ <path d="M-82 38V-50H82V38" fill="none" stroke="#f4f4f6" stroke-width="5" stroke-linejoin="round"/>
+ <path d="M-82-50l-10 8v80M82-50l10 8v80" fill="none" stroke="#f4f4f6" stroke-opacity=".35" stroke-width="2"/>
+</g>
+<rect width="480" height="300" fill="url(#glow)"/>
+<g stroke="#8b7cff" stroke-linecap="round" fill="none">
+ <path d="M140 238h70" stroke-width="5" stroke-opacity=".9"/>
+ <path d="M112 258h86" stroke-width="4" stroke-opacity=".55"/>
+ <path d="M156 218h46" stroke-width="3" stroke-opacity=".4"/>
+</g>
+<ellipse cx="262" cy="282" rx="40" ry="7" fill="#000" opacity=".45"/>
+<g transform="translate(262 236) rotate(-14)" filter="url(#sh)">
+ <circle r="40" fill="url(#ball)"/>
+ <g clip-path="url(#bc)" fill="#23232c">
+  <path d="M0-13 12-4 8 11H-8L-12-4Z"/>
+  <path d="M0-48 10-38 6-25H-6L-10-38Z"/><path d="M44-14 40 2 28 0 24-12 34-24Z"/><path d="M-44-14-40 2-28 0-24-12-34-24Z"/>
+  <path d="M26 40 14 32 18 18 32 18 38 30Z"/><path d="M-26 40-14 32-18 18-32 18-38 30Z"/>
+ </g>
+ <g stroke="#23232c" stroke-width="2" stroke-linecap="round"><path d="M0-13v-12M12-4l13-6M8 11l8 8M-8 11l-8 8M-12-4l-13-6"/></g>
+ <circle r="40" fill="none" stroke="#000" stroke-opacity=".25" stroke-width="2"/>
+</g>
+</svg>

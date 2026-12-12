@@ -1,0 +1,95 @@
+/* FlockoGames — socle visuel commun à toutes les pages et à tous les jeux.
+   Une seule palette : neutres sombres + une couleur de marque (violet) + couleurs d'état. */
+
+@font-face{font-family:Geist;font-style:normal;font-weight:300 900;font-display:swap;src:url(/fonts/geist-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:Geist;font-style:normal;font-weight:300 900;font-display:swap;src:url(/fonts/geist-latin-ext.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:'Geist Mono';font-style:normal;font-weight:400 700;font-display:swap;src:url(/fonts/geist-mono-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Geist Mono';font-style:normal;font-weight:400 700;font-display:swap;src:url(/fonts/geist-mono-latin-ext.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+
+:root{
+  color-scheme:dark;
+  /* fonds */
+  --fg-bg:#0b0b0f;
+  --fg-bg-2:#0f0f14;
+  --fg-surface:#141419;
+  --fg-surface-2:#1a1a21;
+  --fg-surface-3:#23232c;
+  --fg-overlay:rgba(11,11,15,.82);
+  /* traits */
+  --fg-line:rgba(255,255,255,.075);
+  --fg-line-2:rgba(255,255,255,.13);
+  --fg-line-3:rgba(255,255,255,.22);
+  /* texte */
+  --fg-text:#f4f4f6;
+  --fg-text-2:#a5a5b0;
+  --fg-text-3:#6e6e7a;
+  /* marque */
+  --fg-accent:#8b7cff;
+  --fg-accent-hover:#9d90ff;
+  --fg-accent-press:#7666f2;
+  --fg-accent-soft:rgba(139,124,255,.14);
+  --fg-accent-line:rgba(139,124,255,.45);
+  --fg-accent-text:#c3bbff;
+  --fg-on-accent:#ffffff;
+  /* états */
+  --fg-success:#34d399;
+  --fg-success-soft:rgba(52,211,153,.13);
+  --fg-danger:#f87171;
+  --fg-danger-soft:rgba(248,113,113,.13);
+  --fg-warning:#fbbf24;
+  --fg-warning-soft:rgba(251,191,36,.13);
+  /* cartes à jouer */
+  --fg-card-face:#fbfbfd;
+  --fg-card-ink:#18181f;
+  --fg-card-red:#e5484d;
+  /* formes */
+  --fg-r-sm:8px;
+  --fg-r:12px;
+  --fg-r-lg:16px;
+  --fg-r-xl:22px;
+  --fg-shadow:0 1px 0 rgba(255,255,255,.04) inset,0 18px 40px -18px rgba(0,0,0,.7);
+  --fg-shadow-pop:0 24px 60px -20px rgba(0,0,0,.85),0 0 0 1px var(--fg-line-2);
+  --fg-font:Geist,ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  --fg-mono:'Geist Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --fg-ease:cubic-bezier(.2,.7,.2,1);
+}
+
+/* ---------- En-tête commun ---------- */
+.fg-topbar{position:relative;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:16px;height:64px;padding:0 max(20px,calc((100vw - 1180px)/2));border-bottom:1px solid var(--fg-line);background:rgba(11,11,15,.72);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.fg-brand{display:inline-flex;align-items:center;gap:10px;color:var(--fg-text);text-decoration:none;font:650 16px/1 var(--fg-font);letter-spacing:-.01em}
+.fg-brand svg{width:28px;height:28px;flex:none}
+.fg-brand span b{font-weight:650;color:var(--fg-text-2)}
+.fg-brand-game{display:inline-flex;align-items:center;gap:10px}
+.fg-brand-game::before{content:"";width:1px;height:18px;background:var(--fg-line-3)}
+.fg-brand-game strong{font-weight:600;color:var(--fg-text)}
+.fg-topbar-right{display:flex;align-items:center;gap:8px}
+.fg-back{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;border-radius:var(--fg-r-sm);color:var(--fg-text-2);text-decoration:none;font:500 13px/1 var(--fg-font);border:1px solid var(--fg-line-2);background:transparent;transition:color .15s,background .15s,border-color .15s}
+.fg-back:hover{color:var(--fg-text);background:var(--fg-surface-2);border-color:var(--fg-line-3)}
+.fg-status{display:inline-flex;align-items:center;gap:7px;height:28px;padding:0 10px;border-radius:999px;color:var(--fg-text-2);font:500 12px/1 var(--fg-font);border:1px solid var(--fg-line)}
+.fg-status i{width:6px;height:6px;border-radius:50%;background:var(--fg-success);box-shadow:0 0 0 3px var(--fg-success-soft)}
+@media(max-width:640px){
+  .fg-topbar{height:56px;padding:0 14px}
+  .fg-status{display:none}
+  .fg-back{height:32px;padding:0 10px}
+}
+
+/* ---------- Composants génériques (pages qui les utilisent) ---------- */
+.fg-eyebrow{font:600 11px/1.2 var(--fg-font);letter-spacing:.08em;text-transform:uppercase;color:var(--fg-text-3)}
+.fg-kbd,kbd{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 5px;border-radius:5px;border:1px solid var(--fg-line-2);border-bottom-width:2px;background:var(--fg-surface-2);color:var(--fg-text-2);font:500 11px/1 var(--fg-mono)}
+
+/* ---------- Encart publicitaire (un seul par page) ---------- */
+.flocko-ad-slot{box-sizing:border-box;display:flex;align-items:center;gap:16px;width:min(100% - 32px,720px);margin:28px auto;padding:14px 16px;border:1px solid var(--fg-line);border-radius:var(--fg-r);background:var(--fg-surface);color:var(--fg-text-2);font:400 13px/1.45 var(--fg-font)}
+.flocko-ad-slot:empty{display:none}
+.flocko-ad-slot[hidden]{display:none!important}
+.flocko-ad-label{flex:none;padding:3px 7px;border-radius:5px;background:var(--fg-surface-3);color:var(--fg-text-3);font:600 10px/1.2 var(--fg-font);letter-spacing:.06em;text-transform:uppercase}
+.flocko-ad-copy{flex:1;min-width:0}
+.flocko-ad-copy strong{display:block;color:var(--fg-text);font-weight:600;font-size:13.5px}
+.flocko-ad-link{flex:none;display:inline-flex;align-items:center;height:34px;padding:0 14px;border-radius:var(--fg-r-sm);border:1px solid var(--fg-line-2);background:var(--fg-surface-2);color:var(--fg-text);font:600 12.5px/1 var(--fg-font);text-decoration:none;transition:background .15s,border-color .15s}
+.flocko-ad-link:hover{background:var(--fg-surface-3);border-color:var(--fg-line-3)}
+@media(max-width:640px){
+  .flocko-ad-slot{flex-wrap:wrap;gap:10px 12px}
+  .flocko-ad-copy{flex-basis:calc(100% - 90px)}
+  .flocko-ad-link{width:100%;justify-content:center}
+}
+
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
